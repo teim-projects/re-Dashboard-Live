@@ -3,12 +3,22 @@
 {% block scada_body %}
 <h2>Preventive Maintenance Intelligence</h2>
 <p class="text-muted">Upload the operations and PM inspection workbooks.</p>
-<div class="scada-panel">
+<div class="row g-3 align-items-start"><div class="col-12 col-xl-5"><div class="scada-panel"><h5 class="mb-3">Upload New Data</h5>
 {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
 <form method="post" enctype="multipart/form-data" onsubmit="this.querySelector('button').disabled=true; this.querySelector('button').textContent='Analyzing…';">
 {% csrf_token %}
 <div class="mb-3"><label for="operations_file" class="form-label">Upload Breakdown/Generation Sheet</label><input id="operations_file" name="operations_file" type="file" accept=".xlsx" required class="form-control"></div>
 <div class="mb-3"><label for="pm_file" class="form-label">Upload PM Sheet</label><input id="pm_file" name="pm_file" type="file" accept=".xlsx" required class="form-control"></div>
 <button class="btn btn-dark" type="submit">Analyze</button>
-</form></div>
+</form></div></div><div class="col-12 col-xl-7"><div class="scada-panel">
+<h5>Analysis History</h5><p class="text-muted small">Previously completed reports. Dates refer to source data.</p>
+<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Sr. No.</th><th>Data date</th><th>Provider</th><th>Action</th></tr></thead><tbody>
+{% for item in history %}<tr><td>{{ history.start_index|add:forloop.counter0 }}</td><td>{% if item.data_start %}{{ item.data_start|date:"d M Y" }}{% if item.data_end and item.data_end != item.data_start %} – {{ item.data_end|date:"d M Y" }}{% endif %}{% else %}Not available{% endif %}</td><td>{{ item.provider }}</td><td><a class="btn btn-outline-primary btn-sm" href="{% url 'pm_results' item.run_id %}">See Detailed Report</a></td></tr>
+{% empty %}<tr><td colspan="4" class="text-muted">No previous analyses yet.</td></tr>{% endfor %}
+</tbody></table></div>
+<div class="d-flex justify-content-between align-items-center">
+{% if history.has_previous %}<a href="?page={{ history.previous_page_number }}">Previous</a>{% else %}<span></span>{% endif %}
+<small>Page {{ history.number }} of {{ history.paginator.num_pages }}</small>
+{% if history.has_next %}<a href="?page={{ history.next_page_number }}">Next</a>{% else %}<span></span>{% endif %}
+</div></div></div></div>
 {% endblock %}

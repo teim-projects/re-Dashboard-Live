@@ -5,6 +5,7 @@ Usage: python multi_provider_scada.py input.xlsx --provider suzlon --out results
        python multi_provider_scada.py input.xlsx --provider inox_sadla --out results
 """
 import argparse
+import json
 import re
 from pathlib import Path
 import numpy as np
@@ -271,6 +272,17 @@ def main():
     a = p.parse_args()
     out = Path(a.out) if a.out else Path(a.excel).with_name(Path(a.excel).stem+'_output')
     r = run_provider_analysis(a.excel, out, a.provider, a.turbine_id)
+    # Read only recorded timestamps, not forecast timestamps.
+    header = pd.read_csv(r['csv'], nrows=0).columns
+    column = 'Interval_Start' if 'Interval_Start' in header else 'Timestamp'
+    lo = hi = None
+    for chunk in pd.read_csv(r['csv'], usecols=[column], chunksize=100000):
+        dates = pd.to_datetime(chunk[column], errors='coerce', format='mixed').dropna()
+        if not dates.empty:
+            a_date, b_date = dates.min().date(), dates.max().date()
+            lo = a_date if lo is None else min(lo, a_date)
+            hi = b_date if hi is None else max(hi, b_date)
+    (out/'history_metadata.json').write_text(json.dumps({'data_start':lo.isoformat() if lo else None,'data_end':hi.isoformat() if hi else None}), encoding='utf-8')
     print('Excel:',r['xlsx']); print('CSV:',r['csv'])
     for chart in r['charts']: print('Chart:',chart)
 

@@ -12,6 +12,8 @@ from django.shortcuts import render, redirect
 from django.views.decorators.http import require_http_methods, require_GET
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 
+from .analysis_history import history_page, save_history
+
 logger = logging.getLogger(__name__)
 ROOT = Path(settings.BASE_DIR) / 'private_pm_runs'
 REPORT = 'results/dashboard.json'
@@ -31,12 +33,13 @@ def owned_run(request, run_id):
 @login_required
 @require_http_methods(['GET', 'POST'])
 def pm_data(request):
+    context = {'history': history_page(request, 'pm')}
     if request.method == 'GET':
-        return render(request, 'customer_dashboard/pm_data.html')
+        return render(request, 'customer_dashboard/pm_data.html', context)
     operations = request.FILES.get('operations_file')
     pm = request.FILES.get('pm_file')
     if any(not f or not f.name.lower().endswith('.xlsx') or f.size > 100*1024*1024 for f in (operations, pm)):
-        return render(request, 'customer_dashboard/pm_data.html', {'error': 'Upload both .xlsx workbooks (maximum 100 MB each).'}, status=400)
+        return render(request, 'customer_dashboard/pm_data.html', {**context, 'error': 'Upload both .xlsx workbooks (maximum 100 MB each).'}, status=400)
     run_id = uuid4().hex
     folder = ROOT / run_id
     try:
@@ -51,9 +54,11 @@ def pm_data(request):
         if not (folder / REPORT).is_file():
             raise RuntimeError('Dashboard not generated')
         (folder / 'owner.json').write_text(json.dumps({'owner': str(request.user.pk)}))
+        metadata = json.loads((folder / REPORT).read_text(encoding='utf-8'))['history_metadata']
+        save_history(request, 'pm', run_id, metadata)
     except Exception:
         logger.exception('PM analysis failed: %s', run_id)
-        return render(request, 'customer_dashboard/pm_data.html', {'error': 'Analysis failed. Check workbook formats or contact the administrator.'}, status=400)
+        return render(request, 'customer_dashboard/pm_data.html', {**context, 'error': 'Analysis failed. Check workbook formats or contact the administrator.'}, status=400)
     return redirect('pm_completed', run_id=run_id)
 
 @login_required

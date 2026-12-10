@@ -8,6 +8,8 @@ from django.shortcuts import render, redirect
 from django.utils.text import get_valid_filename
 from django.views.decorators.http import require_GET, require_http_methods
 
+from .analysis_history import history_page, save_history
+
 log = logging.getLogger(__name__)
 PROVIDERS = {'inox_sadla':'INOX - Sadla','inox_savarkundla':'INOX - Savarkundla/INOX - Bhendewadi','suzlon':'Suzlon','senvion':'Senvion'}
 
@@ -28,7 +30,7 @@ def load_run(request, run_id):
 @require_http_methods(['GET','POST'])
 def scada_data(request):
     provider=request.POST.get('provider','')
-    context={'provider_options':PROVIDERS.items(),'selected_provider':provider}
+    context={'provider_options':PROVIDERS.items(),'selected_provider':provider,'history':history_page(request, 'scada')}
     if request.method=='GET': return render(request,'customer_dashboard/scada_data.html',context)
     upload=request.FILES.get('scada_file')
     if provider not in PROVIDERS or not upload or not upload.name.lower().endswith('.xlsx') or upload.size>100*1024*1024:
@@ -54,6 +56,9 @@ def scada_data(request):
         if data['provider']!=provider: raise RuntimeError('Provider mismatch')
         meta={'owner':str(request.user.pk),'provider':PROVIDERS[provider],'turbine':tid,'report':reports[0].name,'csv':csvs[0].name}
         (folder/'metadata.json').write_text(json.dumps(meta),encoding='utf-8')
+        history_meta=json.loads((out/'history_metadata.json').read_text(encoding='utf-8'))
+        history_meta['provider']=PROVIDERS[provider]
+        save_history(request, 'scada', run_id, history_meta)
         return redirect('scada_completed',run_id=run_id)
     except Exception as exc:
         log.exception('SCADA run %s failed',run_id)

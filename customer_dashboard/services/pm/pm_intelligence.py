@@ -906,7 +906,10 @@ def export_dashboard(result):
         if isinstance(v,np.generic): return clean(v.item())
         if isinstance(v,float) and not np.isfinite(v): return None
         return v
-    payload=clean(dict(kpis=kpis,charts=charts,tables=[table('Open PM action register',action[cols],500),table('Data quality and audit indicators',q,500)]))
+    dates = f['PM_Records_All']['event_date'].dropna()
+    providers = sorted({str(v).strip() for v in f['PM_Records_All']['oem'].dropna() if str(v).strip()}, key=str.casefold)
+    metadata = dict(provider=', '.join(providers), data_start=dates.min().date().isoformat() if len(dates) else None, data_end=dates.max().date().isoformat() if len(dates) else None)
+    payload=clean(dict(history_metadata=metadata,kpis=kpis,charts=charts,tables=[table('Open PM action register',action[cols],500),table('Data quality and audit indicators',q,500)]))
     Path(result['out_dir'],'dashboard.json').write_text(json.dumps(payload,allow_nan=False),encoding='utf-8')
 
 if __name__ == '__main__':

@@ -1,8 +1,18 @@
 {% extends 'customer_dashboard/scada_shell.html' %}{% block scada_body %}
 <h2>SCADA Intelligence</h2><p class="text-muted">Upload a turbine recording to generate predictive insights.</p>
 {% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}
-<div class="scada-panel"><form method="post" enctype="multipart/form-data" id="scadaUpload">{% csrf_token %}
+<div class="row g-3 align-items-start"><div class="col-12 col-xl-5"><div class="scada-panel"><h5 class="mb-3">Upload New Data</h5><form method="post" enctype="multipart/form-data" id="scadaUpload">{% csrf_token %}
 <label for="provider" class="form-label">SCADA provider</label><select id="provider" name="provider" class="form-select mb-3" required><option value="">Select provider</option>{% for value,label in provider_options %}<option value="{{ value }}" {% if selected_provider == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-<label for="file" class="form-label">SCADA workbook (.xlsx)</label><input id="file" type="file" name="scada_file" accept=".xlsx" class="form-control mb-3" required><button class="btn btn-dark" id="process">Process SCADA Data</button><p id="waiting" class="mt-3 text-muted" hidden>Processing and training preliminary models. Please keep this page open.</p></form></div>
+<label for="file" class="form-label">SCADA workbook (.xlsx)</label><input id="file" type="file" name="scada_file" accept=".xlsx" class="form-control mb-3" required><button class="btn btn-dark" id="process">Process SCADA Data</button><p id="waiting" class="mt-3 text-muted" hidden>Processing and training preliminary models. Please keep this page open.</p></form></div></div><div class="col-12 col-xl-7"><div class="scada-panel">
+<h5>Analysis History</h5><p class="text-muted small">Previously completed reports. Dates refer to source data.</p>
+<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Sr. No.</th><th>Data date</th><th>Provider</th><th>Action</th></tr></thead><tbody>
+{% for item in history %}<tr><td>{{ history.start_index|add:forloop.counter0 }}</td><td>{% if item.data_start %}{{ item.data_start|date:"d M Y" }}{% if item.data_end and item.data_end != item.data_start %} – {{ item.data_end|date:"d M Y" }}{% endif %}{% else %}Not available{% endif %}</td><td>{{ item.provider }}</td><td><a class="btn btn-outline-primary btn-sm" href="{% url 'scada_overview' item.run_id %}">See Detailed Report</a></td></tr>
+{% empty %}<tr><td colspan="4" class="text-muted">No previous analyses yet.</td></tr>{% endfor %}
+</tbody></table></div>
+<div class="d-flex justify-content-between align-items-center">
+{% if history.has_previous %}<a href="?page={{ history.previous_page_number }}">Previous</a>{% else %}<span></span>{% endif %}
+<small>Page {{ history.number }} of {{ history.paginator.num_pages }}</small>
+{% if history.has_next %}<a href="?page={{ history.next_page_number }}">Next</a>{% else %}<span></span>{% endif %}
+</div></div></div></div>
 <script>document.getElementById('scadaUpload').addEventListener('submit',()=>{document.getElementById('process').disabled=true;document.getElementById('waiting').hidden=false;});</script>
 {% endblock %}
