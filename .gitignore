@@ -7,11 +7,17 @@ ENV/
 env.bak/
 venv.bak/
 
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
 # Python bytecode & cache
 __pycache__/
 *.py[cod]
 *$py.class
 *.pyc
+.pytest_cache/
 
 # Django
 *.log
@@ -19,6 +25,20 @@ local_settings.py
 db.sqlite3
 db.sqlite3-journal
 media/
+
+# PM analysis generated files
+/private_pm_runs/
+/pm_output/
+
+# SCADA analysis generated files
+/private_scada_runs/
+/dashboard.json
+/intelligence.json
+
+# Temporary files
+*.tmp
+~$*.xlsx
+~$*.xls
 
 # Archives & Backups
 *.tar.gz

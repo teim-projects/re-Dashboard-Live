@@ -1,0 +1,14 @@
+{% extends 'basewind.html' %}
+{% block title %}SCADA Intelligence{% endblock %}
+{% block style_css %}<style>
+    .scada-page {
+    padding-top: 40px !important;
+}
+.scada-wrap {
+    padding: 65px 24px 24px 24px;
+    background: #f8fafc;
+    min-height: 85vh;
+    color: #172033;
+}.scada-panel{background:white;border:1px solid #dbe3ec;border-radius:14px;padding:22px;margin-bottom:18px}.scada-kpi{font-size:2rem;font-weight:750}.scada-label{font-size:.85rem;color:#526176}.scada-chart{height:330px;width:100%}.scada-wrap a{text-decoration:none}.scada-choice{display:block;height:100%;color:inherit}.scada-choice:hover{border-color:#2563eb}.scada-wrap table{font-size:.85rem}.scada-wrap h2{font-weight:750}
+</style>{% endblock %}
+{% block content %}<main class="scada-wrap">{% block scada_body %}{% endblock %}</main>{% endblock %}

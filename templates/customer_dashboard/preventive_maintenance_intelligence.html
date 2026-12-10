@@ -1,0 +1,99 @@
+{% extends 'basewind.html' %}
+{% block title %}Preventive Maintenance Intelligence{% endblock %}
+{% block style_css %}
+<style>
+.pm-page{padding:28px;background:#f8fafc;min-height:100vh;color:#152536}
+.pm-card{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:22px;margin:18px 0;box-shadow:0 2px 9px #0f172a08}
+.pm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}
+.pm-kpi{border:1px solid #e2e8f0;border-radius:12px;padding:16px;background:white}
+.pm-kpi strong{font-size:27px;display:block;color:#123b52}
+.pm-kpi span{font-size:13px;color:#526173}
+.pm-table-wrap{overflow:auto;max-height:460px}
+.pm-table{font-size:12px;white-space:nowrap}
+.pm-table th{position:sticky;top:0;background:#eef3f8;z-index:1}
+.pm-chart{height:310px;position:relative}
+.pm-help{font-size:13px;color:#59677a}
+</style>
+{% endblock %}
+{% block content %}
+<div class="pm-page">
+  <h2 class="fw-bold"><i class="fa-solid fa-clipboard-check me-2"></i>Preventive Maintenance Intelligence</h2>
+  <p class="text-secondary">Analyze inspection findings, breakdown history, generation comparisons and maintenance priorities.</p>
+  <div class="pm-card">
+    <h5 class="fw-bold mb-3">Upload two Excel workbooks</h5>
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <div class="row g-3">
+        <div class="col-md-6"><label class="form-label fw-semibold" for="pm_workbook">1. PM inspection workbook (.xlsx)</label>
+          <input class="form-control" type="file" accept=".xlsx" name="pm_workbook" id="pm_workbook" required>
+          <p class="pm-help mt-1">Contains YPM or USS NCS worksheets.</p></div>
+        <div class="col-md-6"><label class="form-label fw-semibold" for="operations_workbook">2. Operations workbook (.xlsx)</label>
+          <input class="form-control" type="file" accept=".xlsx" name="operations_workbook" id="operations_workbook" required>
+          <p class="pm-help mt-1">Must contain Breakdown and Generation worksheets.</p></div>
+      </div>
+      <button type="submit" class="btn btn-dark mt-2"><i class="fa-solid fa-play me-1"></i> Run PM Analysis</button>
+    </form>
+  </div>
+  {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+  {% if success %}
+    <div class="alert alert-success d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <span>Analysis completed successfully.</span>
+      <a class="btn btn-success" href="{% url 'download_pm_report' download_token %}"><i class="fa-solid fa-download me-1"></i> Download full Excel report</a>
+    </div>
+    <div class="pm-grid">
+      {% for label,value in kpis %}<div class="pm-kpi"><strong>{{ value }}</strong><span>{{ label }}</span></div>{% endfor %}
+    </div>
+    <div class="pm-card"><h5 class="fw-bold">Maintenance insights</h5>
+      <div class="row g-3">
+        <div class="col-lg-4"><h6>Open findings by severity</h6><div class="pm-chart"><canvas id="severityChart"></canvas></div></div>
+        <div class="col-lg-4"><h6>Top assets by inspection priority</h6><div class="pm-chart"><canvas id="assetChart"></canvas></div></div>
+        <div class="col-lg-4"><h6>Open findings by component</h6><div class="pm-chart"><canvas id="componentChart"></canvas></div></div>
+      </div>
+    </div>
+    <div class="pm-card"><h5 class="fw-bold">Detailed analysis outputs</h5>
+      <p class="pm-help">Tables show the first 40 rows; download the workbook for complete worksheets. Large transactional details are written as CSV files on the server.</p>
+      <div class="accordion" id="pmTables">
+        {% for section in sections %}
+          <div class="accordion-item">
+            <h2 class="accordion-header" id="pmHeading{{ forloop.counter }}">
+              <button class="accordion-button {% if not forloop.first %}collapsed{% endif %}" type="button" data-bs-toggle="collapse" data-bs-target="#pmPanel{{ forloop.counter }}" aria-expanded="{% if forloop.first %}true{% else %}false{% endif %}">
+                {{ section.title }} {% if section.preview %}({{ section.preview.total }} records){% endif %}
+              </button>
+            </h2>
+            <div id="pmPanel{{ forloop.counter }}" class="accordion-collapse collapse {% if forloop.first %}show{% endif %}" data-bs-parent="#pmTables">
+              <div class="accordion-body">
+                {% if section.preview and section.preview.rows %}
+                <div class="pm-table-wrap"><table class="table table-striped table-bordered pm-table"><thead><tr>{% for col in section.preview.columns %}<th>{{ col }}</th>{% endfor %}</tr></thead>
+                <tbody>{% for row in section.preview.rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+                {% else %}<p class="text-secondary">No rows available for this analysis.</p>{% endif %}
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+    <p class="pm-help">Important: PM completion is not verified by these source workbooks. Before/after results are observational, and inspection priority scores are rule-based triage indicators, not failure probabilities.</p>
+    {{ chart_assets|json_script:'pm-chart-assets' }}
+    {{ chart_severity|json_script:'pm-chart-severity' }}
+    {{ chart_components|json_script:'pm-chart-components' }}
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+{{ block.super }}
+{% if success %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+(function(){
+  if(typeof Chart === 'undefined') return;
+  const configs=[['severityChart','pm-chart-severity'],['assetChart','pm-chart-assets'],['componentChart','pm-chart-components']];
+  for(const [canvasId,dataId] of configs){
+    const data=JSON.parse(document.getElementById(dataId).textContent);
+    if(!data.labels.length) continue;
+    new Chart(document.getElementById(canvasId),{type:'bar',data:{labels:data.labels,datasets:[{label:'Count / score',data:data.values,backgroundColor:'#236985'}]},
+      options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{beginAtZero:true}}}});
+  }
+})();
+</script>
+{% endif %}
+{% endblock %}

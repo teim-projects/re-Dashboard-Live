@@ -1,0 +1,14 @@
+{% extends 'customer_dashboard/scada_shell.html' %}
+{% block title %}Preventive Maintenance{% endblock %}
+{% block scada_body %}
+<h2>Preventive Maintenance Intelligence</h2>
+<p class="text-muted">Upload the operations and PM inspection workbooks.</p>
+<div class="scada-panel">
+{% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+<form method="post" enctype="multipart/form-data" onsubmit="this.querySelector('button').disabled=true; this.querySelector('button').textContent='Analyzing…';">
+{% csrf_token %}
+<div class="mb-3"><label for="operations_file" class="form-label">Upload Breakdown/Generation Sheet</label><input id="operations_file" name="operations_file" type="file" accept=".xlsx" required class="form-control"></div>
+<div class="mb-3"><label for="pm_file" class="form-label">Upload PM Sheet</label><input id="pm_file" name="pm_file" type="file" accept=".xlsx" required class="form-control"></div>
+<button class="btn btn-dark" type="submit">Analyze</button>
+</form></div>
+{% endblock %}

@@ -1,0 +1,83 @@
+import json
+import logging
+import re
+import subprocess
+import sys
+from pathlib import Path
+from uuid import uuid4
+from django.conf import settings
+from django.contrib.auth.decorators import login_required
+from django.http import Http404, FileResponse
+from django.shortcuts import render, redirect
+from django.views.decorators.http import require_http_methods, require_GET
+from django.views.decorators.clickjacking import xframe_options_sameorigin
+
+logger = logging.getLogger(__name__)
+ROOT = Path(settings.BASE_DIR) / 'private_pm_runs'
+REPORT = 'results/dashboard.json'
+
+def owned_run(request, run_id):
+    if not re.fullmatch(r'[0-9a-f]{32}', run_id):
+        raise Http404()
+    folder = ROOT / run_id
+    try:
+        owner = json.loads((folder / 'owner.json').read_text())['owner']
+    except (OSError, ValueError, KeyError):
+        raise Http404()
+    if owner != str(request.user.pk) or not (folder / REPORT).is_file():
+        raise Http404()
+    return folder
+
+@login_required
+@require_http_methods(['GET', 'POST'])
+def pm_data(request):
+    if request.method == 'GET':
+        return render(request, 'customer_dashboard/pm_data.html')
+    operations = request.FILES.get('operations_file')
+    pm = request.FILES.get('pm_file')
+    if any(not f or not f.name.lower().endswith('.xlsx') or f.size > 100*1024*1024 for f in (operations, pm)):
+        return render(request, 'customer_dashboard/pm_data.html', {'error': 'Upload both .xlsx workbooks (maximum 100 MB each).'}, status=400)
+    run_id = uuid4().hex
+    folder = ROOT / run_id
+    try:
+        folder.mkdir(parents=True)
+        for upload, name in [(operations, 'operations.xlsx'), (pm, 'pm.xlsx')]:
+            with (folder / name).open('wb') as dest:
+                for chunk in upload.chunks():
+                    dest.write(chunk)
+        script = Path(__file__).parent / 'services/pm/pm_intelligence.py'
+        with (folder / 'analysis.log').open('w', encoding='utf-8') as log:
+            subprocess.run([sys.executable, str(script), '--pm', str(folder/'pm.xlsx'), '--operations', str(folder/'operations.xlsx'), '--out', str(folder/'results')], cwd=folder, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=900)
+        if not (folder / REPORT).is_file():
+            raise RuntimeError('Dashboard not generated')
+        (folder / 'owner.json').write_text(json.dumps({'owner': str(request.user.pk)}))
+    except Exception:
+        logger.exception('PM analysis failed: %s', run_id)
+        return render(request, 'customer_dashboard/pm_data.html', {'error': 'Analysis failed. Check workbook formats or contact the administrator.'}, status=400)
+    return redirect('pm_completed', run_id=run_id)
+
+@login_required
+@require_GET
+def pm_completed(request, run_id):
+    owned_run(request, run_id)
+    return render(request, 'customer_dashboard/pm_completed.html', {'run_id': run_id})
+
+@login_required
+@require_GET
+def pm_results(request, run_id):
+    folder = owned_run(request, run_id)
+    data = json.loads((folder / REPORT).read_text(encoding='utf-8'))
+    return render(request, 'customer_dashboard/pm_results.html', {'run_id': run_id, 'dashboard': data})
+
+@login_required
+@require_GET
+def pm_report(request, run_id):
+    # Retain URL compatibility; native dashboard no longer uses an iframe.
+    owned_run(request, run_id)
+    return redirect('pm_results', run_id=run_id)
+
+@login_required
+@require_GET
+def pm_download(request, run_id):
+    folder = owned_run(request, run_id)
+    return FileResponse((folder/'results/PM_Intelligence_11_Deliverables.xlsx').open('rb'), as_attachment=True, filename='PM_Intelligence_11_Deliverables.xlsx')

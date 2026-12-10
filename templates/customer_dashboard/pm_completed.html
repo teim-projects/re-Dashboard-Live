@@ -1,0 +1,5 @@
+{% extends 'customer_dashboard/scada_shell.html' %}
+{% block title %}PM Analysis Completed{% endblock %}
+{% block scada_body %}
+<div class="scada-panel text-center"><h2>Analysis Completed</h2><p>Preventive maintenance analysis is ready.</p><a class="btn btn-dark" href="{% url 'pm_results' run_id %}">View Analysis</a> <a class="btn btn-outline-secondary" href="{% url 'pm_data' %}">Back</a></div>
+{% endblock %}

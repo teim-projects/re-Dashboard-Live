@@ -2072,7 +2072,7 @@ def ensure_wtg_table():
                     category TEXT,
                     sub_category TEXT,
                     duration TEXT,
-                    status TEXT DEFAULT 'Pending',
+                    status VARCHAR(50) NOT NULL DEFAULT 'Pending',
                     remarks TEXT,
                     completed_on DATE,
                     FOREIGN KEY (user_id) REFERENCES auth_user(id) ON DELETE CASCADE
@@ -3230,3 +3230,279 @@ def export_dsm_history(request):
     )
     response["Content-Disposition"] = "attachment; filename=dsm_history.xlsx"
     return response
+
+
+import os
+import sys
+import uuid
+import subprocess
+
+import pandas as pd
+
+from pathlib import Path
+from django.conf import settings
+from django.shortcuts import render
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+
+
+
+@login_required
+def scada_data(request):
+    from django.utils.text import get_valid_filename
+
+    provider_options = [
+        ("inox_sadla", "INOX - Sadla"),
+        ("inox_savarkundla", "INOX - Savarkundla/INOX - Bhendewadi"),
+        ("suzlon", "Suzlon"),
+        ("senvion", "Senvion"),
+    ]
+
+    allowed_providers = dict(provider_options)
+
+    context = {
+        "provider_options": provider_options,
+        "selected_provider": "",
+    }
+
+    if request.method != "POST":
+        return render(request, "customer_dashboard/scada_data.html", context)
+
+    provider = request.POST.get("provider", "").strip()
+    context["selected_provider"] = provider
+    uploaded_file = request.FILES.get("scada_file")
+
+    if provider not in allowed_providers:
+        messages.error(request, "Please select a valid SCADA provider.")
+        return render(request, "customer_dashboard/scada_data.html", context)
+
+    if not uploaded_file:
+        messages.error(request, "Please upload a SCADA Excel file.")
+        return render(request, "customer_dashboard/scada_data.html", context)
+
+    if not uploaded_file.name.lower().endswith(".xlsx"):
+        messages.error(request, "Only .xlsx files are supported.")
+        return render(request, "customer_dashboard/scada_data.html", context)
+
+    if uploaded_file.size > 100 * 1024 * 1024:
+        messages.error(request, "File size must not exceed 100 MB.")
+        return render(request, "customer_dashboard/scada_data.html", context)
+
+    run_id = uuid.uuid4().hex
+    run_dir = Path(settings.MEDIA_ROOT) / "scada_runs" / run_id
+    output_dir = run_dir / "results"
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    input_path = run_dir / "uploaded_file.xlsx"
+
+    try:
+        with open(input_path, "wb+") as destination:
+            for chunk in uploaded_file.chunks():
+                destination.write(chunk)
+
+        script_path = (
+            Path(settings.BASE_DIR)
+            / "customer_dashboard"
+            / "services"
+            / "scada"
+            / "multi_provider_scada.py"
+        )
+
+        if not script_path.is_file():
+            raise RuntimeError(
+                f"SCADA processor not found: {script_path}"
+            )
+
+        turbine_id = get_valid_filename(
+            Path(uploaded_file.name).stem
+        )[:100]
+
+        if not turbine_id:
+            turbine_id = "Turbine"
+
+        command = [
+            sys.executable,
+            str(script_path),
+            str(input_path),
+            "--provider", provider,
+            "--out", str(output_dir),
+            "--turbine-id", turbine_id,
+        ]
+
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            timeout=900,
+            cwd=str(settings.BASE_DIR),
+        )
+
+        if result.returncode != 0:
+            raise RuntimeError(
+                (result.stderr or result.stdout or "Unknown error")[-4000:]
+            )
+
+        report_files = list(output_dir.glob("*_analysis.xlsx"))
+
+        if not report_files:
+            raise RuntimeError("Analysis workbook was not generated.")
+
+        report_path = report_files[0]
+
+        # Read the existing sheets and Phase 1-5 additions, when available.
+        with pd.ExcelFile(report_path) as workbook:
+            sheet_names = set(workbook.sheet_names)
+
+            def read_sheet(sheet_name):
+                if sheet_name not in sheet_names:
+                    return pd.DataFrame()
+                return pd.read_excel(workbook, sheet_name=sheet_name)
+
+            summary = read_sheet("Summary")
+            key_readings = read_sheet("Key_Readings")
+            observations = read_sheet("Observations")
+            parameter_groups = read_sheet("Parameter_Groups")
+            quality_log = read_sheet("Rule_Log")
+            parameter_mapping = read_sheet("Parameter_Mapping")
+            data_quality_checklist = read_sheet("Data_Quality_Checklist")
+
+            # Preview limits prevent huge reports from overwhelming the browser.
+            phase_groups = [
+                ("Validation & Readiness", ["Validation_Summary", "Analysis_Readiness", "SCADA_Parameter_Inventory"]),
+                ("Generation & Performance", ["Performance_Summary", "Daily_Performance", "Empirical_Power_Curve", "Performance_Intervals", "Performance_Notes"]),
+                ("Condition Monitoring", ["Condition_Summary", "Condition_Anomalies", "Condition_Notes"]),
+                ("Operational Events", ["Operational_Summary", "Potential_Stoppages", "Repeated_Events", "Operational_Notes"]),
+                ("Anomaly-based Maintenance", ["Predictive_Summary", "Anomaly_Detections", "Maintenance_Indicators", "Predictive_Notes"]),
+            ]
+            phase_frames = []
+            for group_title, names in phase_groups:
+                for name in names:
+                    if name in sheet_names:
+                        # Use a bounded preview; complete data remains in Excel.
+                        frame = pd.read_excel(workbook, sheet_name=name, nrows=100)
+                        phase_frames.append((group_title, name, frame))
+
+        def records(df):
+            if df.empty:
+                return []
+            return df.astype(object).where(pd.notna(df), "").to_dict(
+                orient="records"
+            )
+
+        def table_data(df):
+            return {
+                "columns": list(df.columns),
+                "rows": records(df),
+            }
+
+        # Build URLs only from files generated in this run.
+        from urllib.parse import quote
+
+        media_base = settings.MEDIA_URL.rstrip("/")
+        run_base = f"{media_base}/scada_runs/{run_id}/results"
+
+        def output_url(filename):
+            return f"{run_base}/{quote(filename)}"
+
+        # Include all chart PNGs created by the current analysis run,
+        # including Phase 2-5 plots; do not expose arbitrary uploaded files.
+        charts = []
+        for chart_path in sorted(output_dir.glob("chart_*.png")):
+            if chart_path.is_file():
+                chart_name = chart_path.name
+                charts.append({
+                    "name": chart_name.replace("chart_", "").replace(".png", "").replace("_", " ").title(),
+                    "url": output_url(chart_name),
+                })
+
+        phase_sections = []
+        for group_title, sheet_name, frame in phase_frames:
+            phase_sections.append({
+                "group": group_title,
+                "title": sheet_name.replace("_", " "),
+                "sheet_name": sheet_name,
+                "table": table_data(frame),
+                "has_rows": not frame.empty,
+                "preview_limit": 100,
+            })
+
+        # Only display metrics directly supported by the report. Never
+        # substitute a zero for an unavailable or unverified measurement.
+        def summary_metric(sheet, terms):
+            if sheet not in sheet_names:
+                return None
+            # Reopen the workbook: the earlier ExcelFile context is closed.
+            frame = pd.read_excel(report_path, sheet_name=sheet, nrows=250)
+            if frame.empty or len(frame.columns) < 2:
+                return None
+            first, second = frame.columns[:2]
+            for _, item in frame.iterrows():
+                label = str(item[first]).lower().replace("_", " ")
+                if any(term in label for term in terms):
+                    value = item[second]
+                    if pd.notna(value) and str(value).strip():
+                        return str(value)
+            return None
+
+        dashboard_metrics = []
+        for title, sheet, terms, note in [
+            ("SCADA observations", "Validation_Summary", ["total rows", "observations", "records"], "Source data coverage"),
+            ("Candidate stoppage events", "Operational_Summary", ["candidate event count", "potential stoppage count", "stoppage events", "number of events"], "Not confirmed breakdowns"),
+            ("Estimated candidate event hours", "Operational_Summary", ["estimated event hours", "potential stoppage hours", "total event hours"], "Not contractual downtime"),
+            ("Anomaly observations", "Predictive_Summary", ["anomaly count", "anomalies detected", "flagged observations"], "Statistical screening only"),
+        ]:
+            value = summary_metric(sheet, terms)
+            if value is not None:
+                dashboard_metrics.append({"title": title, "value": value, "note": note})
+
+        csv_files = list(output_dir.glob("*_long_format.csv"))
+
+        context.update({
+            "processed": True,
+            "provider_name": allowed_providers[provider],
+            "turbine_id": turbine_id,
+            "run_id": run_id,
+
+            "summary": records(summary),
+            "key_readings": records(key_readings),
+            "key_readings_table": table_data(key_readings),
+
+            "observations": records(observations),
+            "parameter_groups": records(parameter_groups),
+            "quality_log": records(quality_log),
+
+            "parameter_mapping_table": table_data(parameter_mapping),
+            "quality_checklist_table": table_data(data_quality_checklist),
+
+            "phase_sections": phase_sections,
+            "dashboard_metrics": dashboard_metrics,
+            "charts": charts,
+            "report_url": output_url(report_path.name),
+            "csv_url": (
+                output_url(csv_files[0].name)
+                if csv_files else None
+            ),
+        })
+
+        messages.success(
+            request,
+            f"{allowed_providers[provider]} SCADA analysis completed successfully!"
+        )
+
+    except subprocess.TimeoutExpired:
+        messages.error(
+            request,
+            "SCADA analysis exceeded the 15-minute processing limit."
+        )
+
+    except Exception as e:
+        messages.error(
+            request,
+            f"SCADA processing failed: {str(e)}"
+        )
+
+    return render(
+        request,
+        "customer_dashboard/scada_data.html",
+        context,
+    )

@@ -1,0 +1,51 @@
+{% extends 'customer_dashboard/scada_shell.html' %}{% block scada_body %}
+<style>
+    .graph-description {
+        font-size: 14px;
+        color: #64748b;
+        line-height: 1.6;
+        margin-top: 6px;
+        margin-bottom: 16px;
+    }
+</style>
+<a href="{% url 'scada_overview' run_id %}">← Parameter categories</a><h2 class="mt-3">{{ heading }}</h2><p>{{ meta.provider }} · {{ meta.turbine }}</p>
+<div class="row g-3 mb-3">{% for k in section.engineering_kpis %}<div class="col-sm-6 col-xl-4"><div class="scada-panel h-100"><div class="scada-label">{{ k.label }}</div><div class="scada-kpi">{{ k.value }} <small>{{ k.unit }}</small></div><small>{{ k.note }}</small></div></div>{% empty %}<p>No engineering KPI with explicit source units is available.</p>{% endfor %}</div>
+{% if section.components %}<div class="scada-panel"><h5>Component events</h5><p class="graph-description">
+    This graph shows the number of unusual operating events
+    detected across different turbine components.
+    Higher event counts indicate components that may require
+    further inspection, but do not confirm equipment faults.
+</p><p class="text-muted">Represents unusual operating behaviour detected in turbine components,
+    with consecutive abnormal readings grouped into a single event.
+    These indicate potential areas for inspection, not confirmed faults.</p><div id="components" class="scada-chart"></div></div>{% endif %}
+<div class="scada-panel"><h5>Next 24-hour forecast</h5><p class="graph-description">
+    This graph compares historical SCADA readings with predicted
+    values for the next 24 hours using machine learning.
+    Select a parameter from the dropdown to explore its expected
+    behaviour and potential changes in operating conditions.
+    Forecasts are preliminary estimates.
+</p>{% if forecast_options %}<label for="forecastSelect">Select parameter</label><select class="form-select mb-3" id="forecastSelect">{% for f in forecast_options %}<option value="{{ forloop.counter0 }}">{{ f.parameter }} · {{ f.turbine }}</option>{% endfor %}</select><p id="forecastDetails"></p><div id="forecast" class="scada-chart"></div>{% else %}<p>No eligible forecast series.</p>{% endif %}</div>
+{% if category == 'non_physical' %}<div class="scada-panel"><h5>Empirical power baseline</h5><p class="graph-description">
+    This graph compares actual turbine power output with
+    model-estimated power at different wind speeds.
+    Differences between the two may highlight unusual
+    operating behaviour or performance variations.
+    This is a data-driven baseline, not an OEM power curve.
+</p>{% if dashboard.power_baselines %}<select id="powerSelect" class="form-select mb-3">{% for p in dashboard.power_baselines %}<option value="{{ forloop.counter0 }}">{{ p.turbine }}</option>{% endfor %}</select><p id="powerDetails"></p><div id="power" class="scada-chart"></div><h5 class="mt-4">Actual vs Estimated Power Over Time</h5>
+
+<p class="graph-description">
+    This graph compares recorded power output with model-estimated
+    power across the observed time intervals.
+    Persistent differences between the two lines may indicate
+    operating conditions that require further investigation.
+</p>
+
+<div id="powerTime" class="scada-chart"></div>{% else %}<p>No eligible wind/power baseline.</p>{% endif %}</div>{% endif %}
+<div class="scada-panel"><h5>Top anomaly events for review</h5><p class="text-muted">Up to 10 events, ordered by reading count and robust deviation. Not confirmed faults.</p><div class="table-responsive"><table class="table table-sm"><thead><tr><th>Parameter</th><th>Start</th><th>End</th><th>Readings</th><th>Peak value</th></tr></thead><tbody>{% for e in section.top_events %}<tr><td>{{ e.parameter }}<small class="d-block text-muted">{{ e.turbine }} {{ e.component|default_if_none:'' }}</small></td><td>{{ e.start }}</td><td>{{ e.end }}</td><td>{{ e.readings }}</td><td>{{ e.peak_value|floatformat:3 }}</td></tr>{% empty %}<tr><td colspan="5">No flagged events in screened series.</td></tr>{% endfor %}</tbody></table></div><a href="{% url 'scada_download' run_id 'dashboard' %}">Download all grouped events (JSON)</a></div>
+{{ chart_data|json_script:'scada-chart-data' }}
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.6.0/dist/echarts.min.js"></script><script>
+(()=>{const d=JSON.parse(document.getElementById('scada-chart-data').textContent);const charts=[];const el=id=>document.getElementById(id);const num=x=>Number(x).toPrecision(5);function chart(id,opt){if(!el(id)||!window.echarts)return;let c=echarts.getInstanceByDom(el(id));if(!c){c=echarts.init(el(id));charts.push(c);}c.setOption(opt,true);}const bar=(title,labels,values,unit)=>({title:{text:title,textStyle:{fontSize:14}},tooltip:{trigger:'axis'},grid:{left:65,right:20,bottom:45,containLabel:true},xAxis:{type:'category',data:labels},yAxis:{type:'value',name:unit},series:[{type:'bar',data:values,itemStyle:{color:'#2563eb'}}]});
+if(d.components.length){chart('components',{tooltip:{trigger:'axis'},grid:{left:15,right:35,bottom:25,containLabel:true},xAxis:{type:'value'},yAxis:{type:'category',data:d.components.map(x=>x.name)},series:[{type:'bar',data:d.components.map(x=>x.events),itemStyle:{color:'#b7791f'}}]});}
+function forecast(){const f=d.forecasts[Number(el('forecastSelect').value)];const future=f.display_forecast_series||[[f.forecast_time,f.display_prediction]];const last=future[future.length-1];el('forecastDetails').textContent=`Latest: ${num(f.latest)} ${f.unit} → Predicted at ${last[0]}: ${num(last[1])} ${f.unit} · ${f.display_model}${f.horizon_validated?'':' · Full 24-hour validation unavailable; preliminary forecast'}`;const hist=d.trends[f.parameter]||[];chart('forecast',{tooltip:{trigger:'axis'},legend:{data:['Recorded','Forecast']},xAxis:{type:'time'},yAxis:{type:'value',name:f.unit},dataZoom:[{type:'inside'},{type:'slider'}],series:[{name:'Recorded',type:'line',showSymbol:false,data:hist},{name:'Forecast',type:'line',showSymbol:false,lineStyle:{type:'dashed'},data:[[f.forecast_origin||(hist.length?hist[hist.length-1][0]:f.forecast_time),f.latest],...future]}]});}if(el('forecastSelect')){el('forecastSelect').addEventListener('change',forecast);forecast();}
+function power(){const p=d.power[Number(el('powerSelect').value)];el('powerDetails').textContent='';chart('power',{tooltip:{trigger:'item'},legend:{data:['Actual','Empirical estimate']},grid:{left:60,right:20,bottom:55,containLabel:true},xAxis:{type:'value',name:'Wind (source units)',nameLocation:'middle',nameGap:30},yAxis:{type:'value',name:'Power (source units)'},series:[{name:'Actual',type:'scatter',data:p.points.map(x=>[x.wind,x.actual])},{name:'Empirical estimate',type:'scatter',data:p.points.map(x=>[x.wind,x.expected])}]});chart('powerTime',{tooltip:{trigger:'axis'},legend:{data:['Actual','Empirical estimate']},grid:{left:60,right:20,bottom:65,containLabel:true},xAxis:{type:'category',data:p.points.map(x=>x.time),axisLabel:{show:false}},yAxis:{type:'value',name:'Power (source units)'},dataZoom:[{type:'slider'}],series:[{name:'Actual',type:'line',data:p.points.map(x=>x.actual)},{name:'Empirical estimate',type:'line',data:p.points.map(x=>x.expected)}]});}if(el('powerSelect')){el('powerSelect').addEventListener('change',power);power();}window.addEventListener('resize',()=>charts.forEach(c=>c.resize()));if(!window.echarts){document.querySelectorAll('.scada-chart').forEach(x=>x.textContent='Chart library unavailable. Check internet access.');}})();</script>
+{% endblock %}

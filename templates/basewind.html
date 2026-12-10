@@ -519,6 +519,35 @@ aria-expanded="{% if request.resolver_match.url_name == 'wind_dsm_charges' or re
 
    </div>
 </div>
+<!-- ================= SCADA Data ================= -->
+
+<a class="modern-menu-toggle
+   {% if request.resolver_match.url_name == 'scada_data' or request.resolver_match.url_name == 'scada_completed' or request.resolver_match.url_name == 'scada_overview' or request.resolver_match.url_name == 'scada_category' %}active{% endif %}"
+   href="{% url 'scada_data' %}">
+
+   <span class="modern-menu-left">
+      <i class="fa-solid fa-wave-square"></i>
+      SCADA Data
+   </span>
+
+   <i class="fa-solid fa-angle-right modern-menu-arrow"></i>
+
+</a>
+
+<!-- ================= Preventive Maintenance ================= -->
+
+<a class="modern-menu-toggle
+   {% if request.resolver_match.url_name == 'pm_data' or request.resolver_match.url_name == 'pm_completed' or request.resolver_match.url_name == 'pm_results' %}active{% endif %}"
+   href="{% url 'pm_data' %}">
+
+   <span class="modern-menu-left">
+      <i class="fa-solid fa-clipboard-check"></i>
+      Preventive Maintenance
+   </span>
+
+   <i class="fa-solid fa-angle-right modern-menu-arrow"></i>
+
+</a>
 
 <!-- ================= Reports & Tools ================= -->
 

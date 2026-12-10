@@ -1,7 +1,9 @@
-# your_app/urls.py
 from django.urls import path
 from . import views as local_views
+from . import scada_views
+from . import pm_views
 from customer_dashboard import views as cd_views
+
 
 urlpatterns = [
     # wind_dashboard appears to be in your local views (unchanged)
@@ -40,5 +42,42 @@ urlpatterns = [
     path("recurrence-risk/", cd_views.recurrence_risk, name="recurrence_risk"),
     path("customer_upload_dsm", cd_views.customer_upload_dsm, name="customer_upload_dsm"),
 path("email_breakdown_alerts/", cd_views.email_breakdown_alerts, name="email_breakdown_alerts"),
+path(
+    'scada-data/',
+    scada_views.scada_data,
+    name='scada_data'
+),
+    path('scada-data/<str:run_id>/completed/', scada_views.scada_completed, name='scada_completed'),
+    path('scada-data/<str:run_id>/overview/', scada_views.scada_overview, name='scada_overview'),
+    path('scada-data/<str:run_id>/category/<str:category>/', scada_views.scada_category, name='scada_category'),
+    path('scada-data/<str:run_id>/download/<str:kind>/', scada_views.scada_download, name='scada_download'),
+    path(
+    'pm-intelligence/',
+    pm_views.pm_data,
+    name='pm_data'
+),
 
+path(
+    'pm-intelligence/<str:run_id>/completed/',
+    pm_views.pm_completed,
+    name='pm_completed'
+),
+
+path(
+    'pm-intelligence/<str:run_id>/results/',
+    pm_views.pm_results,
+    name='pm_results'
+),
+
+path(
+    'pm-intelligence/<str:run_id>/report/',
+    pm_views.pm_report,
+    name='pm_report'
+),
+
+path(
+    'pm-intelligence/<str:run_id>/download/',
+    pm_views.pm_download,
+    name='pm_download'
+),
 ]
