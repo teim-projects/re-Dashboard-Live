@@ -356,7 +356,7 @@
 data-bs-toggle="collapse"
 href="#performanceMenu"
 role="button"
-aria-expanded="{% if request.resolver_match.url_name == 'wind_generation_kwh' or request.resolver_match.url_name == 'wind_generation_hours' or request.resolver_match.url_name == 'wind_avg_genration' or request.resolver_match.url_name == 'wind_wtg_plf' or request.resolver_match.url_name == 'wind_drill_down' %}true{% else %}false{% endif %}">
+aria-expanded="{% if request.resolver_match.url_name == 'wind_generation_kwh' or request.resolver_match.url_name == 'wind_generation_hours' or request.resolver_match.url_name == 'wind_avg_genration' or request.resolver_match.url_name == 'wind_wtg_plf' or request.resolver_match.url_name == 'wind_drill_down' or request.resolver_match.url_name == 'wind_trend_analysis' %}true{% else %}false{% endif %}">
 
    <span class="modern-menu-left">
       <i class="fa-solid fa-bolt"></i>
@@ -366,7 +366,7 @@ aria-expanded="{% if request.resolver_match.url_name == 'wind_generation_kwh' or
 <i class="fa-solid fa-angle-right modern-menu-arrow"></i> </a>
 
 <div id="performanceMenu"
-     class="collapse {% if request.resolver_match.url_name == 'wind_generation_kwh' or request.resolver_match.url_name == 'wind_generation_hours' or request.resolver_match.url_name == 'wind_avg_genration' or request.resolver_match.url_name == 'wind_wtg_plf' or request.resolver_match.url_name == 'wind_drill_down' %}show{% endif %}">
+     class="collapse {% if request.resolver_match.url_name == 'wind_generation_kwh' or request.resolver_match.url_name == 'wind_generation_hours' or request.resolver_match.url_name == 'wind_avg_genration' or request.resolver_match.url_name == 'wind_wtg_plf' or request.resolver_match.url_name == 'wind_drill_down' or request.resolver_match.url_name == 'wind_trend_analysis' %}show{% endif %}">
 
    <div class="modern-submenu">
 
@@ -398,6 +398,12 @@ aria-expanded="{% if request.resolver_match.url_name == 'wind_generation_kwh' or
       href="{% url 'wind_drill_down' %}">
       <i class="fa-solid fa-magnifying-glass-chart"></i>
       Drill Down
+   </a>
+
+   <a class="{% if request.resolver_match.url_name == 'wind_trend_analysis' %}active{% endif %}"
+      href="{% url 'wind_trend_analysis' %}">
+      <i class="fa-solid fa-chart-line"></i>
+      Trend Analysis
    </a>
 
    </div>

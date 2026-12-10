@@ -1,1 +1,249 @@
-{% extends 'customer_dashboard/scada_shell.html' %}{% block scada_body %}<a href="{% url 'scada_completed' run_id %}">← Analysis completed</a><h2 class="mt-3">Detailed analysis</h2><p>{{ meta.provider }} · {{ meta.turbine }}</p><div class="row g-3"><div class="col-md-6"><div class="scada-panel h-100"><h4>Physical parameters</h4><p>Component monitoring, temperatures, drivetrain and electrical equipment.</p>{% if physical.kpis.forecast_candidates or physical.kpis.anomaly_events %}<a class="btn btn-dark" href="{% url 'scada_category' run_id 'physical' %}">Explore physical parameters</a>{% else %}<p class="text-muted">No physical series eligible for screening in this run.</p>{% endif %}</div></div><div class="col-md-6"><div class="scada-panel h-100"><h4>Non-physical parameters</h4><p>Wind, power and operational measurements.</p><a class="btn btn-dark" href="{% url 'scada_category' run_id 'non_physical' %}">Explore non-physical parameters</a></div></div></div><div class="scada-panel mt-3"><h5>Downloads</h5><a class="btn btn-outline-secondary" href="{% url 'scada_download' run_id 'report' %}">Excel report</a> <a class="btn btn-outline-secondary" href="{% url 'scada_download' run_id 'csv' %}">Long-format CSV</a> <a class="btn btn-outline-secondary" href="{% url 'scada_download' run_id 'dashboard' %}">Dashboard JSON</a></div>{% endblock %}
+{% extends 'customer_dashboard/scada_shell.html' %}
+{% block title %}Detailed SCADA Analysis{% endblock %}
+{% block scada_body %}
+<style>
+.scada-ov-card {
+    background: #ffffff;
+    border: 1px solid #e3eaf5;
+    border-top: 3px solid #93c5fd;
+    border-radius: 18px;
+    padding: 24px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 6px 24px rgba(100, 116, 139, 0.06);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.scada-ov-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 26px rgba(100, 116, 139, 0.11);
+}
+.scada-ov-card.is-mint { border-top-color: #86efac; }
+.scada-ov-card.is-lavender { border-top-color: #c4b5fd; }
+.scada-ov-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+    background: #e0f2fe;
+    border: 1px solid #bae6fd;
+    color: #0369a1;
+    flex-shrink: 0;
+}
+.scada-ov-card.is-mint .scada-ov-icon {
+    background: #dcfce7;
+    border-color: #bbf7d0;
+    color: #15803d;
+}
+.scada-ov-card.is-lavender .scada-ov-icon {
+    background: #ede9fe;
+    border-color: #ddd6fe;
+    color: #6d28d9;
+}
+.scada-ov-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 14px 0 20px 0;
+}
+.scada-ov-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: #f5f8ff;
+    border: 1px solid #dbeafe;
+    color: #334155;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+.scada-ov-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border-radius: 11px;
+    font-size: 0.86rem;
+    font-weight: 750;
+    color: #ffffff;
+    background: linear-gradient(135deg, #6366f1 0%, #60a5fa 100%);
+    border: 1px solid #a5b4fc;
+    box-shadow: 0 6px 16px rgba(99, 102, 241, 0.2);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    align-self: flex-start;
+}
+.scada-ov-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 10px 20px rgba(99, 102, 241, 0.28);
+    color: #ffffff;
+}
+.scada-ov-btn.is-mint {
+    background: linear-gradient(135deg, #10b981 0%, #38bdf8 100%);
+    border-color: #6ee7b7;
+    box-shadow: 0 6px 16px rgba(16, 185, 129, 0.2);
+}
+.scada-ov-btn.is-mint:hover {
+    box-shadow: 0 10px 20px rgba(16, 185, 129, 0.28);
+}
+.scada-dl-tile {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: #f8fbff;
+    border: 1px solid #e2e8f0;
+    color: #1e293b;
+    transition: all 0.15s ease;
+    height: 100%;
+}
+.scada-dl-tile:hover {
+    background: #eef4ff;
+    border-color: #93c5fd;
+    color: #1d4ed8;
+    transform: translateY(-1px);
+}
+.scada-dl-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    flex-shrink: 0;
+}
+.scada-dl-icon.is-excel { background: #dcfce7; color: #15803d; }
+.scada-dl-icon.is-csv { background: #e0f2fe; color: #0369a1; }
+.scada-dl-icon.is-json { background: #ede9fe; color: #6d28d9; }
+</style>
+
+<div class="intel-container">
+  <div class="intel-hero">
+    <div class="intel-hero-left">
+      <div class="intel-hero-icon"><i class="fa-solid fa-wave-square"></i></div>
+      <div>
+        <h2 class="intel-hero-title">Detailed SCADA Analysis</h2>
+        <p class="intel-hero-sub">Explore component health diagnostics, 24-hour forecasts, and exportable analytical reports.</p>
+        <div class="d-flex flex-wrap gap-2 mt-2">
+          <span class="intel-provider-pill"><span class="intel-provider-dot"></span>{{ meta.provider }}</span>
+          <span class="intel-hero-pill"><i class="fa-solid fa-fan"></i>{{ meta.turbine }}</span>
+        </div>
+      </div>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <a class="intel-page-btn" href="{% url 'scada_data' %}">
+        <i class="fa-solid fa-arrow-left"></i>
+        <span>Back to History</span>
+      </a>
+    </div>
+  </div>
+
+  <div class="row g-4 align-items-stretch">
+    <div class="col-12 col-md-6">
+      <div class="scada-ov-card">
+        <div class="d-flex align-items-center gap-3 mb-3">
+          <span class="scada-ov-icon"><i class="fa-solid fa-temperature-half"></i></span>
+          <div>
+            <h4 class="mb-1 fw-bold">Physical Parameters</h4>
+            <p class="text-muted small mb-0">Component monitoring, temperatures, drivetrain and electrical equipment.</p>
+          </div>
+        </div>
+        <div class="scada-ov-chips">
+          <span class="scada-ov-chip"><i class="fa-solid fa-chart-line text-primary"></i>Forecasts: {{ physical.kpis.successful_forecasts|default:0 }}</span>
+          <span class="scada-ov-chip"><i class="fa-solid fa-bell text-warning"></i>Anomaly events: {{ physical.kpis.anomaly_events|default:0 }}</span>
+        </div>
+        <div class="mt-auto">
+          {% if physical.kpis.forecast_candidates or physical.kpis.anomaly_events %}
+            <a class="scada-ov-btn" href="{% url 'scada_category' run_id 'physical' %}">
+              <span>Explore Physical Parameters</span>
+              <i class="fa-solid fa-arrow-right"></i>
+            </a>
+          {% else %}
+            <div class="intel-note mb-0">
+              <i class="fa-solid fa-circle-info text-primary"></i>
+              <span>No physical series eligible for screening in this run.</span>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-md-6">
+      <div class="scada-ov-card is-mint">
+        <div class="d-flex align-items-center gap-3 mb-3">
+          <span class="scada-ov-icon"><i class="fa-solid fa-wind"></i></span>
+          <div>
+            <h4 class="mb-1 fw-bold">Non-Physical Parameters</h4>
+            <p class="text-muted small mb-0">Wind speed, power output, empirical baseline, and operational measurements.</p>
+          </div>
+        </div>
+        <div class="scada-ov-chips">
+          <span class="scada-ov-chip"><i class="fa-solid fa-chart-line text-success"></i>Forecasts: {{ non_physical.kpis.successful_forecasts|default:0 }}</span>
+          <span class="scada-ov-chip"><i class="fa-solid fa-bolt text-primary"></i>Power baselines: {{ dashboard.power_baselines|length|default:0 }}</span>
+        </div>
+        <div class="mt-auto">
+          <a class="scada-ov-btn is-mint" href="{% url 'scada_category' run_id 'non_physical' %}">
+            <span>Explore Non-Physical Parameters</span>
+            <i class="fa-solid fa-arrow-right"></i>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="scada-ov-card is-lavender mt-4">
+    <div class="d-flex align-items-center gap-3 mb-3">
+      <span class="scada-ov-icon"><i class="fa-solid fa-cloud-arrow-down"></i></span>
+      <div>
+        <h5 class="mb-1 fw-bold">Downloads &amp; Analytical Exports</h5>
+        <p class="text-muted small mb-0">Download the full analytical Excel report, normalized long-format CSV, or dashboard JSON.</p>
+      </div>
+    </div>
+    <div class="row g-3">
+      <div class="col-12 col-md-4">
+        <a class="scada-dl-tile" href="{% url 'scada_download' run_id 'report' %}">
+          <div class="d-flex align-items-center gap-3">
+            <span class="scada-dl-icon is-excel"><i class="fa-regular fa-file-excel"></i></span>
+            <div>
+              <div class="fw-bold small">Excel Report</div>
+              <div class="text-muted" style="font-size: 0.75rem;">Full multi-sheet workbook</div>
+            </div>
+          </div>
+          <i class="fa-solid fa-download text-muted"></i>
+        </a>
+      </div>
+      <div class="col-12 col-md-4">
+        <a class="scada-dl-tile" href="{% url 'scada_download' run_id 'csv' %}">
+          <div class="d-flex align-items-center gap-3">
+            <span class="scada-dl-icon is-csv"><i class="fa-solid fa-file-csv"></i></span>
+            <div>
+              <div class="fw-bold small">Long-Format CSV</div>
+              <div class="text-muted" style="font-size: 0.75rem;">Processed time-series data</div>
+            </div>
+          </div>
+          <i class="fa-solid fa-download text-muted"></i>
+        </a>
+      </div>
+      <div class="col-12 col-md-4">
+        <a class="scada-dl-tile" href="{% url 'scada_download' run_id 'dashboard' %}">
+          <div class="d-flex align-items-center gap-3">
+            <span class="scada-dl-icon is-json"><i class="fa-regular fa-file-code"></i></span>
+            <div>
+              <div class="fw-bold small">Dashboard JSON</div>
+              <div class="text-muted" style="font-size: 0.75rem;">Structured analytics payload</div>
+            </div>
+          </div>
+          <i class="fa-solid fa-download text-muted"></i>
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

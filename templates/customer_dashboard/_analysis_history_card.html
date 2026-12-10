@@ -1,0 +1,205 @@
+<div class="intel-card">
+  <div class="intel-card-head">
+    <div class="intel-card-title-wrap">
+      <span class="intel-card-badge is-lavender"><i class="fa-solid fa-clock-rotate-left"></i></span>
+      <div>
+        <h5 class="intel-card-title">Analysis History</h5>
+        <p class="intel-card-sub">Previously completed reports. Dates refer to source data.</p>
+      </div>
+    </div>
+    <span class="intel-count-pill">
+      <i class="fa-regular fa-folder-open me-1"></i>{{ history.paginator.count }} Report{{ history.paginator.count|pluralize }}
+    </span>
+  </div>
+
+  <div class="intel-table-wrap">
+    <table class="intel-table">
+      <thead>
+        <tr>
+          <th>Sr. No.</th>
+          <th>Data Date</th>
+          <th>Provider</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in history %}
+        <tr>
+          <td>
+            <span class="intel-sr-badge">{{ history.start_index|add:forloop.counter0 }}</span>
+          </td>
+          <td>
+            <div class="intel-date-main">
+              <i class="fa-regular fa-calendar text-primary"></i>
+              <span>
+                {% if item.data_start %}
+                  {{ item.data_start|date:"d M Y" }}{% if item.data_end and item.data_end != item.data_start %} – {{ item.data_end|date:"d M Y" }}{% endif %}
+                {% else %}
+                  Not available
+                {% endif %}
+              </span>
+            </div>
+            <div class="intel-date-sub">Saved {{ item.created_at|date:"d M Y, h:i A" }}</div>
+          </td>
+          <td>
+            <span class="intel-provider-pill">
+              <span class="intel-provider-dot"></span>
+              {{ item.provider|default:"Not specified" }}
+            </span>
+          </td>
+          <td>
+            <div class="intel-actions">
+              <a class="intel-btn-view" href="{% url report_url_name item.run_id %}">
+                <i class="fa-solid fa-chart-line"></i>
+                <span>See Detailed Report</span>
+              </a>
+              <form method="post"
+                    action="{% url delete_url_name item.run_id %}"
+                    class="d-inline js-delete-history-form"
+                    data-provider="{{ item.provider|default:'Report'|escapejs }}"
+                    data-period="{% if item.data_start %}{{ item.data_start|date:'d M Y' }}{% if item.data_end and item.data_end != item.data_start %} – {{ item.data_end|date:'d M Y' }}{% endif %}{% else %}Not available{% endif %}">
+                {% csrf_token %}
+                <input type="hidden" name="page" value="{{ history.number }}">
+                <button type="submit" class="intel-btn-delete" title="Delete analysis report">
+                  <i class="fa-regular fa-trash-can"></i>
+                  <span>Delete</span>
+                </button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="4">
+            <div class="intel-empty">
+              <div class="intel-empty-icon"><i class="fa-regular fa-folder-open"></i></div>
+              <div class="fw-bold text-dark mb-1">No previous analyses yet</div>
+              <div class="small">{{ empty_hint|default:"Upload your workbooks on the left to generate your first report." }}</div>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="intel-pagination flex-wrap">
+    <div class="d-flex align-items-center gap-2">
+      <span class="intel-page-info">
+        Showing {% if history.paginator.count %}{{ history.start_index }}–{{ history.end_index }}{% else %}0{% endif %} of {{ history.paginator.count }}
+      </span>
+      <form method="get" class="d-inline-flex align-items-center gap-1">
+        <label for="historyPerPage" class="small text-muted fw-semibold mb-0">Rows:</label>
+        <select id="historyPerPage" name="per_page" class="form-select form-select-sm intel-select py-1 px-2" style="width: auto; font-size: 0.78rem;" onchange="this.form.submit()">
+          <option value="5" {% if history.per_page_value == 5 %}selected{% endif %}>5</option>
+          <option value="10" {% if history.per_page_value == 10 or not history.per_page_value %}selected{% endif %}>10</option>
+          <option value="25" {% if history.per_page_value == 25 %}selected{% endif %}>25</option>
+          <option value="50" {% if history.per_page_value == 50 %}selected{% endif %}>50</option>
+        </select>
+      </form>
+    </div>
+
+    <div class="d-flex align-items-center flex-wrap gap-1">
+      {% if history.has_previous %}
+        <a class="intel-page-btn" href="?page={{ history.previous_page_number }}{% if history.per_page_value %}&per_page={{ history.per_page_value }}{% endif %}">
+          <i class="fa-solid fa-chevron-left"></i><span>Prev</span>
+        </a>
+      {% else %}
+        <span class="intel-page-btn is-disabled"><i class="fa-solid fa-chevron-left"></i><span>Prev</span></span>
+      {% endif %}
+
+      {% if history.page_range_elided %}
+        {% for p in history.page_range_elided %}
+          {% if p == history.paginator.ELLIPSIS %}
+            <span class="px-1 text-muted small">…</span>
+          {% elif p == history.number %}
+            <span class="intel-page-btn" style="background: #eef2ff; border-color: #a5b4fc; color: #3730a3;">{{ p }}</span>
+          {% else %}
+            <a class="intel-page-btn" href="?page={{ p }}{% if history.per_page_value %}&per_page={{ history.per_page_value }}{% endif %}">{{ p }}</a>
+          {% endif %}
+        {% endfor %}
+      {% else %}
+        <span class="intel-page-info">Page {{ history.number }} of {{ history.paginator.num_pages }}</span>
+      {% endif %}
+
+      {% if history.has_next %}
+        <a class="intel-page-btn" href="?page={{ history.next_page_number }}{% if history.per_page_value %}&per_page={{ history.per_page_value }}{% endif %}">
+          <span>Next</span><i class="fa-solid fa-chevron-right"></i>
+        </a>
+      {% else %}
+        <span class="intel-page-btn is-disabled"><span>Next</span><i class="fa-solid fa-chevron-right"></i></span>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  if (window.__intelUiBound) return;
+  window.__intelUiBound = true;
+
+  document.querySelectorAll('.intel-dropzone').forEach(function (zone) {
+    var input = zone.querySelector('input[type="file"]');
+    var nameEl = zone.querySelector('.intel-dropzone-name');
+    var subEl = zone.querySelector('.intel-dropzone-sub');
+    var defaultName = nameEl ? nameEl.dataset.default : '';
+    var defaultSub = subEl ? subEl.dataset.default : '';
+
+    function updateFileState() {
+      var file = input && input.files && input.files[0];
+      if (file) {
+        zone.classList.add('has-file');
+        if (nameEl) nameEl.textContent = file.name;
+        if (subEl) subEl.textContent = (file.size / (1024 * 1024)).toFixed(2) + ' MB • Ready to upload';
+      } else {
+        zone.classList.remove('has-file');
+        if (nameEl) nameEl.textContent = defaultName;
+        if (subEl) subEl.textContent = defaultSub;
+      }
+    }
+
+    if (input) {
+      input.addEventListener('change', updateFileState);
+    }
+    ['dragenter', 'dragover'].forEach(function (evt) {
+      zone.addEventListener(evt, function () { zone.classList.add('is-dragover'); });
+    });
+    ['dragleave', 'drop'].forEach(function (evt) {
+      zone.addEventListener(evt, function () { zone.classList.remove('is-dragover'); });
+    });
+  });
+
+  document.addEventListener('submit', function (e) {
+    var form = e.target;
+    if (!form || !form.classList || !form.classList.contains('js-delete-history-form')) return;
+    if (form.dataset.confirmed === '1') return;
+    e.preventDefault();
+
+    var provider = form.dataset.provider || 'this report';
+    var period = form.dataset.period || '';
+    var detailText = period ? provider + ' (' + period + ')' : provider;
+
+    if (window.Swal && typeof window.Swal.fire === 'function') {
+      window.Swal.fire({
+        title: 'Delete analysis report?',
+        text: 'This will permanently remove ' + detailText + ' from your Analysis History.',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#dc2626',
+        cancelButtonColor: '#64748b',
+        confirmButtonText: 'Yes, delete it',
+        cancelButtonText: 'Cancel',
+        reverseButtons: true
+      }).then(function (result) {
+        if (result.isConfirmed) {
+          form.dataset.confirmed = '1';
+          form.submit();
+        }
+      });
+    } else if (window.confirm('Delete ' + detailText + ' from Analysis History?')) {
+      form.dataset.confirmed = '1';
+      form.submit();
+    }
+  });
+})();
+</script>

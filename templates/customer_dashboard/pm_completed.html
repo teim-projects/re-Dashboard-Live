@@ -1,5 +1,24 @@
 {% extends 'customer_dashboard/scada_shell.html' %}
 {% block title %}PM Analysis Completed{% endblock %}
 {% block scada_body %}
-<div class="scada-panel text-center"><h2>Analysis Completed</h2><p>Preventive maintenance analysis is ready.</p><a class="btn btn-dark" href="{% url 'pm_results' run_id %}">View Analysis</a> <a class="btn btn-outline-secondary" href="{% url 'pm_data' %}">Back</a></div>
+<div class="intel-container" style="max-width: 720px;">
+  <div class="intel-card text-center py-5 px-4">
+    <div class="mx-auto mb-3 d-inline-flex align-items-center justify-content-center"
+         style="width: 68px; height: 68px; border-radius: 20px; background: #dcfce7; border: 1px solid #bbf7d0; color: #16a34a; font-size: 2rem;">
+      <i class="fa-solid fa-circle-check"></i>
+    </div>
+    <h2 class="fw-bold mb-2">PM Analysis Completed</h2>
+    <p class="text-muted mb-4">Your preventive maintenance and operations diagnostics are ready to inspect and export.</p>
+    <div class="d-flex flex-wrap justify-content-center gap-2">
+      <a class="intel-page-btn" href="{% url 'pm_data' %}">
+        <i class="fa-solid fa-arrow-left"></i>
+        <span>Back to History</span>
+      </a>
+      <a class="intel-submit-btn" style="width: auto; padding: 10px 22px;" href="{% url 'pm_results' run_id %}">
+        <i class="fa-solid fa-chart-line"></i>
+        <span>View Detailed Analysis</span>
+      </a>
+    </div>
+  </div>
+</div>
 {% endblock %}

@@ -1,1 +1,30 @@
-{% extends 'customer_dashboard/scada_shell.html' %}{% block scada_body %}<a href="{% url 'scada_data' %}">← New upload</a><div class="scada-panel mt-3 text-center"><i class="fa-solid fa-circle-check text-success fa-3x mb-3"></i><h2>Analysis completed</h2><p>{{ meta.provider }} · {{ meta.turbine }}</p><p>Physical forecasts: {{ physical.kpis.successful_forecasts }} · Non-physical forecasts: {{ non_physical.kpis.successful_forecasts }}</p><a class="btn btn-dark" href="{% url 'scada_overview' run_id %}">View Detailed Analysis</a></div>{% endblock %}
+{% extends 'customer_dashboard/scada_shell.html' %}
+{% block title %}SCADA Analysis Completed{% endblock %}
+{% block scada_body %}
+<div class="intel-container" style="max-width: 760px;">
+  <div class="intel-card text-center py-5 px-4">
+    <div class="mx-auto mb-3 d-inline-flex align-items-center justify-content-center"
+         style="width: 68px; height: 68px; border-radius: 20px; background: #dcfce7; border: 1px solid #bbf7d0; color: #16a34a; font-size: 2rem;">
+      <i class="fa-solid fa-circle-check"></i>
+    </div>
+    <h2 class="fw-bold mb-2">SCADA Analysis Completed</h2>
+    <p class="text-muted mb-3">Your turbine recording has been processed and predictive insights are ready.</p>
+    <div class="d-flex flex-wrap justify-content-center gap-2 mb-4">
+      <span class="intel-provider-pill"><span class="intel-provider-dot"></span>{{ meta.provider }}</span>
+      <span class="intel-hero-pill"><i class="fa-solid fa-fan"></i>{{ meta.turbine }}</span>
+      <span class="intel-count-pill">Physical forecasts: {{ physical.kpis.successful_forecasts|default:0 }}</span>
+      <span class="intel-count-pill">Non-physical forecasts: {{ non_physical.kpis.successful_forecasts|default:0 }}</span>
+    </div>
+    <div class="d-flex flex-wrap justify-content-center gap-2">
+      <a class="intel-page-btn" href="{% url 'scada_data' %}">
+        <i class="fa-solid fa-arrow-left"></i>
+        <span>New Upload &amp; History</span>
+      </a>
+      <a class="intel-submit-btn" style="width: auto; padding: 10px 22px;" href="{% url 'scada_overview' run_id %}">
+        <i class="fa-solid fa-chart-area"></i>
+        <span>View Detailed Analysis</span>
+      </a>
+    </div>
+  </div>
+</div>
+{% endblock %}

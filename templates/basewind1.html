@@ -251,6 +251,7 @@ padding: 5px;
               FAILURE AND MACHINE AVAILABILITY</a>
             <a class="nav-link navcontent {% if request.path == '/drill-down/' %}active{% endif %}" href="{% url 'wind_drill_down' %}">DRILL
               DOWN</a>
+            <a class="nav-link navcontent {% if request.resolver_match.url_name == 'wind_trend_analysis' %}active{% endif %}" href="{% url 'wind_trend_analysis' %}">TREND ANALYSIS</a>
             <a class="nav-link navcontent {% if request.path == '/total-breakdown/' %}active{% endif %}" href="{% url 'wind_breakdown_hours'%}">TOTAL
               BREAKDOWN HOURS</a>
  

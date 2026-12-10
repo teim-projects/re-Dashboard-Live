@@ -5,10 +5,11 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import Http404, FileResponse
 from django.shortcuts import render, redirect
+from django.urls import reverse
 from django.utils.text import get_valid_filename
-from django.views.decorators.http import require_GET, require_http_methods
+from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
-from .analysis_history import history_page, save_history
+from .analysis_history import delete_history, history_page, save_history
 
 log = logging.getLogger(__name__)
 PROVIDERS = {'inox_sadla':'INOX - Sadla','inox_savarkundla':'INOX - Savarkundla/INOX - Bhendewadi','suzlon':'Suzlon','senvion':'Senvion'}
@@ -95,3 +96,11 @@ def scada_download(request,run_id,kind):
     path=folder/'results'/Path(names[kind]).name
     if not path.is_file(): raise Http404
     return FileResponse(path.open('rb'),as_attachment=True,filename=path.name)
+
+@login_required
+@require_POST
+def scada_delete(request, run_id):
+    delete_history(request, 'scada', run_id, private_root())
+    page = request.POST.get('page') or request.GET.get('page')
+    url = reverse('scada_data')
+    return redirect(f'{url}?page={page}' if page and page.isdigit() else url)

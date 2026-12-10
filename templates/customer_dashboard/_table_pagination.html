@@ -1,0 +1,282 @@
+<style>
+.pm-table-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+.pm-table-search {
+    position: relative;
+    min-width: 220px;
+    max-width: 300px;
+    width: 100%;
+}
+.pm-table-search i {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    font-size: 0.82rem;
+}
+.pm-table-search input {
+    width: 100%;
+    padding: 7px 12px 7px 34px;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    background: #f6f9ff;
+    font-size: 0.83rem;
+    color: #1e293b;
+}
+.pm-table-search input:focus {
+    outline: none;
+    background: #ffffff;
+    border-color: #818cf8;
+    box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.16);
+}
+.pm-pag-size-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8rem;
+    font-weight: 650;
+    color: #64748b;
+    white-space: nowrap;
+}
+.pm-pag-size-select {
+    padding: 6px 10px;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    background: #f6f9ff;
+    color: #1e293b;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.pm-pag-size-select:focus {
+    outline: none;
+    border-color: #818cf8;
+    box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.15);
+}
+.pm-pag-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 14px;
+    margin-top: 14px;
+    border-top: 1px solid #eef2f9;
+}
+.pm-pag-summary {
+    font-size: 0.8rem;
+    font-weight: 650;
+    color: #475569;
+    background: #f4f7fc;
+    border: 1px solid #e2e8f0;
+    padding: 5px 12px;
+    border-radius: 999px;
+}
+.pm-pag-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+}
+.pm-pag-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 9px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.pm-pag-btn:hover:not(:disabled):not(.is-active) {
+    border-color: #93c5fd;
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+.pm-pag-btn.is-active {
+    background: #eef2ff;
+    border-color: #a5b4fc;
+    color: #3730a3;
+}
+.pm-pag-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+.pm-pag-ellipsis {
+    padding: 0 4px;
+    color: #94a3b8;
+    font-size: 0.82rem;
+    font-weight: 700;
+}
+</style>
+<script>
+(function () {
+  if (window.__pmTablePagInit) return;
+  window.__pmTablePagInit = true;
+
+  const badgeClasses = {
+    CRITICAL: 'pm-badge-critical',
+    OPEN: 'pm-badge-open',
+    HIGH: 'pm-badge-high',
+    MEDIUM: 'pm-badge-medium',
+    LOW: 'pm-badge-low',
+    CLOSED: 'pm-badge-closed',
+    UNKNOWN: 'pm-badge-neutral',
+    UNSPECIFIED: 'pm-badge-neutral'
+  };
+
+  function getPageRange(current, total) {
+    if (total <= 7) {
+      return Array.from({ length: total }, function (_, i) { return i + 1; });
+    }
+    const pages = [1];
+    const start = Math.max(2, current - 1);
+    const end = Math.min(total - 1, current + 1);
+    if (start > 2) pages.push('...');
+    for (let i = start; i <= end; i++) pages.push(i);
+    if (end < total - 1) pages.push('...');
+    pages.push(total);
+    return pages;
+  }
+
+  document.querySelectorAll('.js-paginated-table-card').forEach(function (card) {
+    const table = card.querySelector('.js-pm-data-table');
+    if (!table) return;
+    const tbody = table.querySelector('tbody');
+    if (!tbody) return;
+
+    const filterInput = card.querySelector('.js-table-filter');
+    const sizeSelect = card.querySelector('.js-page-size');
+    const countEl = card.querySelector('.js-visible-count');
+    const summaryEl = card.querySelector('.js-pag-summary');
+    const buttonsEl = card.querySelector('.js-pag-buttons');
+    const colCount = table.querySelectorAll('thead th').length || 1;
+
+    const dataRows = Array.from(tbody.querySelectorAll('tr')).filter(function (tr) {
+      return !tr.classList.contains('js-empty-row');
+    });
+
+    dataRows.forEach(function (tr) {
+      tr.querySelectorAll('td').forEach(function (td) {
+        const val = td.textContent.trim().toUpperCase();
+        if (badgeClasses[val]) {
+          const span = document.createElement('span');
+          span.className = 'pm-badge-pill ' + badgeClasses[val];
+          span.textContent = td.textContent.trim();
+          td.textContent = '';
+          td.appendChild(span);
+        }
+      });
+    });
+
+    let noMatchRow = tbody.querySelector('.js-no-match-row');
+    if (!noMatchRow && dataRows.length > 0) {
+      noMatchRow = document.createElement('tr');
+      noMatchRow.className = 'js-no-match-row';
+      noMatchRow.style.display = 'none';
+      const td = document.createElement('td');
+      td.colSpan = colCount;
+      td.className = 'text-center text-muted py-4';
+      td.textContent = 'No matching records found.';
+      noMatchRow.appendChild(td);
+      tbody.appendChild(noMatchRow);
+    }
+
+    let currentPage = 1;
+
+    function render() {
+      const q = filterInput ? filterInput.value.trim().toLowerCase() : '';
+      const rawSize = sizeSelect ? sizeSelect.value : '10';
+      const filtered = dataRows.filter(function (tr) {
+        return !q || tr.textContent.toLowerCase().includes(q);
+      });
+
+      const totalFiltered = filtered.length;
+      const pageSize = rawSize === 'all' ? Math.max(totalFiltered, 1) : (parseInt(rawSize, 10) || 10);
+      const totalPages = Math.max(1, Math.ceil(totalFiltered / pageSize));
+      if (currentPage > totalPages) currentPage = totalPages;
+      if (currentPage < 1) currentPage = 1;
+
+      const startIdx = (currentPage - 1) * pageSize;
+      const endIdx = Math.min(startIdx + pageSize, totalFiltered);
+      const visibleSet = new Set(filtered.slice(startIdx, endIdx));
+
+      dataRows.forEach(function (tr) {
+        tr.style.display = visibleSet.has(tr) ? '' : 'none';
+      });
+      if (noMatchRow) {
+        noMatchRow.style.display = totalFiltered === 0 ? '' : 'none';
+      }
+
+      if (countEl) countEl.textContent = totalFiltered;
+      if (summaryEl) {
+        if (totalFiltered === 0) {
+          summaryEl.textContent = 'Showing 0 of 0 entries';
+        } else {
+          const suffix = q ? ' (filtered from ' + dataRows.length + ')' : '';
+          summaryEl.textContent = 'Showing ' + (startIdx + 1) + '–' + endIdx + ' of ' + totalFiltered + ' entries' + suffix;
+        }
+      }
+
+      if (!buttonsEl) return;
+      buttonsEl.innerHTML = '';
+
+      function makeBtn(label, targetPage, disabled, active) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'pm-pag-btn' + (active ? ' is-active' : '');
+        btn.innerHTML = label;
+        btn.disabled = !!disabled;
+        if (!disabled && !active) {
+          btn.addEventListener('click', function () {
+            currentPage = targetPage;
+            render();
+          });
+        }
+        return btn;
+      }
+
+      buttonsEl.appendChild(makeBtn('<i class="fa-solid fa-chevron-left"></i> Prev', currentPage - 1, currentPage <= 1, false));
+
+      getPageRange(currentPage, totalPages).forEach(function (item) {
+        if (item === '...') {
+          const span = document.createElement('span');
+          span.className = 'pm-pag-ellipsis';
+          span.textContent = '…';
+          buttonsEl.appendChild(span);
+        } else {
+          buttonsEl.appendChild(makeBtn(String(item), item, false, item === currentPage));
+        }
+      });
+
+      buttonsEl.appendChild(makeBtn('Next <i class="fa-solid fa-chevron-right"></i>', currentPage + 1, currentPage >= totalPages, false));
+    }
+
+    if (filterInput) {
+      filterInput.addEventListener('input', function () {
+        currentPage = 1;
+        render();
+      });
+    }
+    if (sizeSelect) {
+      sizeSelect.addEventListener('change', function () {
+        currentPage = 1;
+        render();
+      });
+    }
+
+    render();
+  });
+})();
+</script>

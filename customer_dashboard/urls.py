@@ -41,43 +41,19 @@ urlpatterns = [
     path("breakdown_analysis", cd_views.breakdown_analysis, name="breakdown_analysis"),
     path("recurrence-risk/", cd_views.recurrence_risk, name="recurrence_risk"),
     path("customer_upload_dsm", cd_views.customer_upload_dsm, name="customer_upload_dsm"),
-path("email_breakdown_alerts/", cd_views.email_breakdown_alerts, name="email_breakdown_alerts"),
-path(
-    'scada-data/',
-    scada_views.scada_data,
-    name='scada_data'
-),
+    path("email_breakdown_alerts/", cd_views.email_breakdown_alerts, name="email_breakdown_alerts"),
+    path("wind_trend_analysis/", cd_views.wind_trend_analysis, name="wind_trend_analysis"),
+    path("api/wind-trend-analysis/", cd_views.api_wind_trend_analysis, name="api_wind_trend_analysis"),
+    path('scada-data/', scada_views.scada_data, name='scada_data'),
     path('scada-data/<str:run_id>/completed/', scada_views.scada_completed, name='scada_completed'),
     path('scada-data/<str:run_id>/overview/', scada_views.scada_overview, name='scada_overview'),
     path('scada-data/<str:run_id>/category/<str:category>/', scada_views.scada_category, name='scada_category'),
     path('scada-data/<str:run_id>/download/<str:kind>/', scada_views.scada_download, name='scada_download'),
-    path(
-    'pm-intelligence/',
-    pm_views.pm_data,
-    name='pm_data'
-),
-
-path(
-    'pm-intelligence/<str:run_id>/completed/',
-    pm_views.pm_completed,
-    name='pm_completed'
-),
-
-path(
-    'pm-intelligence/<str:run_id>/results/',
-    pm_views.pm_results,
-    name='pm_results'
-),
-
-path(
-    'pm-intelligence/<str:run_id>/report/',
-    pm_views.pm_report,
-    name='pm_report'
-),
-
-path(
-    'pm-intelligence/<str:run_id>/download/',
-    pm_views.pm_download,
-    name='pm_download'
-),
+    path('scada-data/<str:run_id>/delete/', scada_views.scada_delete, name='scada_delete'),
+    path('pm-intelligence/', pm_views.pm_data, name='pm_data'),
+    path('pm-intelligence/<str:run_id>/completed/', pm_views.pm_completed, name='pm_completed'),
+    path('pm-intelligence/<str:run_id>/results/', pm_views.pm_results, name='pm_results'),
+    path('pm-intelligence/<str:run_id>/report/', pm_views.pm_report, name='pm_report'),
+    path('pm-intelligence/<str:run_id>/download/', pm_views.pm_download, name='pm_download'),
+    path('pm-intelligence/<str:run_id>/delete/', pm_views.pm_delete, name='pm_delete'),
 ]

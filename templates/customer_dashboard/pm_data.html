@@ -1,24 +1,117 @@
 {% extends 'customer_dashboard/scada_shell.html' %}
-{% block title %}Preventive Maintenance{% endblock %}
+{% block title %}Preventive Maintenance Intelligence{% endblock %}
 {% block scada_body %}
-<h2>Preventive Maintenance Intelligence</h2>
-<p class="text-muted">Upload the operations and PM inspection workbooks.</p>
-<div class="row g-3 align-items-start"><div class="col-12 col-xl-5"><div class="scada-panel"><h5 class="mb-3">Upload New Data</h5>
-{% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
-<form method="post" enctype="multipart/form-data" onsubmit="this.querySelector('button').disabled=true; this.querySelector('button').textContent='Analyzing…';">
-{% csrf_token %}
-<div class="mb-3"><label for="operations_file" class="form-label">Upload Breakdown/Generation Sheet</label><input id="operations_file" name="operations_file" type="file" accept=".xlsx" required class="form-control"></div>
-<div class="mb-3"><label for="pm_file" class="form-label">Upload PM Sheet</label><input id="pm_file" name="pm_file" type="file" accept=".xlsx" required class="form-control"></div>
-<button class="btn btn-dark" type="submit">Analyze</button>
-</form></div></div><div class="col-12 col-xl-7"><div class="scada-panel">
-<h5>Analysis History</h5><p class="text-muted small">Previously completed reports. Dates refer to source data.</p>
-<div class="table-responsive"><table class="table table-hover align-middle"><thead><tr><th>Sr. No.</th><th>Data date</th><th>Provider</th><th>Action</th></tr></thead><tbody>
-{% for item in history %}<tr><td>{{ history.start_index|add:forloop.counter0 }}</td><td>{% if item.data_start %}{{ item.data_start|date:"d M Y" }}{% if item.data_end and item.data_end != item.data_start %} – {{ item.data_end|date:"d M Y" }}{% endif %}{% else %}Not available{% endif %}</td><td>{{ item.provider }}</td><td><a class="btn btn-outline-primary btn-sm" href="{% url 'pm_results' item.run_id %}">See Detailed Report</a></td></tr>
-{% empty %}<tr><td colspan="4" class="text-muted">No previous analyses yet.</td></tr>{% endfor %}
-</tbody></table></div>
-<div class="d-flex justify-content-between align-items-center">
-{% if history.has_previous %}<a href="?page={{ history.previous_page_number }}">Previous</a>{% else %}<span></span>{% endif %}
-<small>Page {{ history.number }} of {{ history.paginator.num_pages }}</small>
-{% if history.has_next %}<a href="?page={{ history.next_page_number }}">Next</a>{% else %}<span></span>{% endif %}
-</div></div></div></div>
+<div class="intel-container">
+  <div class="intel-hero">
+    <div class="intel-hero-left">
+      <div class="intel-hero-icon"><i class="fa-solid fa-screwdriver-wrench"></i></div>
+      <div>
+        <h2 class="intel-hero-title">Preventive Maintenance Intelligence</h2>
+        <p class="intel-hero-sub">Upload the operations and PM inspection workbooks to run automated diagnostics and reliability tracking.</p>
+      </div>
+    </div>
+    <span class="intel-hero-pill">
+      <i class="fa-solid fa-file-excel"></i>
+      <span>.XLSX Automated Pipeline</span>
+    </span>
+  </div>
+
+  {% if messages %}
+    {% for message in messages %}
+      <div class="alert alert-{{ message.tags|default:'info' }} intel-alert mb-3">
+        <i class="fa-solid fa-circle-check"></i>
+        <span>{{ message }}</span>
+      </div>
+    {% endfor %}
+  {% endif %}
+
+  <div class="row g-4 align-items-stretch">
+    <div class="col-12 col-xl-5">
+      <div class="intel-card">
+        <div class="intel-card-head">
+          <div class="intel-card-title-wrap">
+            <span class="intel-card-badge"><i class="fa-solid fa-cloud-arrow-up"></i></span>
+            <div>
+              <h5 class="intel-card-title">Upload New Data</h5>
+              <p class="intel-card-sub">Select both Excel workbooks (up to 100 MB each).</p>
+            </div>
+          </div>
+        </div>
+
+        {% if error %}
+          <div class="alert alert-danger intel-alert mb-3">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <span>{{ error }}</span>
+          </div>
+        {% endif %}
+
+        <form method="post" enctype="multipart/form-data" id="pmUploadForm" class="d-flex flex-column flex-grow-1">
+          {% csrf_token %}
+          <div class="mb-3">
+            <label for="operations_file" class="intel-field-label">
+              <span>Breakdown / Generation Sheet</span>
+              <span class="intel-field-hint">Required (.xlsx)</span>
+            </label>
+            <div class="intel-dropzone">
+              <input id="operations_file" name="operations_file" type="file" accept=".xlsx" required>
+              <div class="intel-dropzone-row">
+                <span class="intel-dropzone-icon"><i class="fa-regular fa-file-excel"></i></span>
+                <div class="intel-dropzone-meta">
+                  <div class="intel-dropzone-name" data-default="Choose operations workbook…">Choose operations workbook…</div>
+                  <div class="intel-dropzone-sub" data-default="Click to browse or drag &amp; drop .xlsx">Click to browse or drag &amp; drop .xlsx</div>
+                </div>
+                <span class="intel-dropzone-browse">Browse</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="mb-4">
+            <label for="pm_file" class="intel-field-label">
+              <span>PM Inspection Sheet</span>
+              <span class="intel-field-hint">Required (.xlsx)</span>
+            </label>
+            <div class="intel-dropzone">
+              <input id="pm_file" name="pm_file" type="file" accept=".xlsx" required>
+              <div class="intel-dropzone-row">
+                <span class="intel-dropzone-icon"><i class="fa-regular fa-file-excel"></i></span>
+                <div class="intel-dropzone-meta">
+                  <div class="intel-dropzone-name" data-default="Choose PM inspection workbook…">Choose PM inspection workbook…</div>
+                  <div class="intel-dropzone-sub" data-default="Click to browse or drag &amp; drop .xlsx">Click to browse or drag &amp; drop .xlsx</div>
+                </div>
+                <span class="intel-dropzone-browse">Browse</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-auto">
+            <button id="pmAnalyzeBtn" class="intel-submit-btn" type="submit">
+              <i class="fa-solid fa-wand-magic-sparkles"></i>
+              <span>Analyze Workbooks</span>
+            </button>
+            <div id="pmWaitingNote" class="intel-note">
+              <i class="fa-regular fa-clock text-primary"></i>
+              <span>Large workbooks may take a few minutes to process. Keep this tab open until completion.</span>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="col-12 col-xl-7">
+      {% include 'customer_dashboard/_analysis_history_card.html' with report_url_name='pm_results' delete_url_name='pm_delete' empty_hint='Upload your Breakdown/Generation and PM workbooks on the left to generate your first report.' %}
+    </div>
+  </div>
+</div>
+
+<script>
+document.getElementById('pmUploadForm').addEventListener('submit', function () {
+  var btn = document.getElementById('pmAnalyzeBtn');
+  var note = document.getElementById('pmWaitingNote');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span><span>Analyzing Workbooks…</span>';
+  if (note) {
+    note.classList.add('border-primary-subtle', 'bg-primary-subtle', 'text-primary-emphasis');
+  }
+});
+</script>
 {% endblock %}

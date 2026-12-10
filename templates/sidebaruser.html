@@ -906,20 +906,26 @@ body.dark-mode .nav-link.active {
   function setTheme(theme) {
     if (theme === 'dark') {
       body.classList.add('dark-mode');
-      themeIcon.classList.remove('fa-moon');
-      themeIcon.classList.add('fa-sun');
+      if (themeIcon) {
+        themeIcon.classList.remove('fa-moon');
+        themeIcon.classList.add('fa-sun');
+      }
     } else {
       body.classList.remove('dark-mode');
-      themeIcon.classList.remove('fa-sun');
-      themeIcon.classList.add('fa-moon');
+      if (themeIcon) {
+        themeIcon.classList.remove('fa-sun');
+        themeIcon.classList.add('fa-moon');
+      }
     }
     localStorage.setItem('theme', theme);
   }
 
-  themeToggleBtn.addEventListener('click', () => {
-    const isDark = body.classList.contains('dark-mode');
-    setTheme(isDark ? 'light' : 'dark');
-  });   
+  if (themeToggleBtn) {
+    themeToggleBtn.addEventListener('click', () => {
+      const isDark = body.classList.contains('dark-mode');
+      setTheme(isDark ? 'light' : 'dark');
+    });
+  }
 
   // Load theme on page load
   window.addEventListener('DOMContentLoaded', () => {

@@ -3506,3 +3506,79 @@ def scada_data(request):
         "customer_dashboard/scada_data.html",
         context,
     )
+
+
+# ==============================================================================
+# 🔥 WIND TREND ANALYSIS VIEWS
+# ==============================================================================
+
+@login_required
+def wind_trend_analysis(request):
+    """
+    Renders the Wind Trend Analysis Dashboard with full multi-year,
+    monthly, and machine-wise metrics.
+    """
+    from customer_dashboard.data_service import get_wind_trend_analysis_data
+    import json
+
+    year_filter = request.GET.get("year", "").strip()
+    month_filter = request.GET.get("month", "").strip()
+    wtg_filter = request.GET.get("wtg", "").strip()
+    site_filter = request.GET.get("site", "").strip()
+    provider_filter = request.GET.get("provider", "").strip()
+    customer_filter = request.GET.get("customer", "").strip()
+    state_filter = request.GET.get("state", "").strip()
+    date_from = request.GET.get("date_from", "").strip()
+    date_to = request.GET.get("date_to", "").strip()
+
+    data = get_wind_trend_analysis_data(
+        request.user,
+        year_filter=year_filter or None,
+        month_filter=month_filter or None,
+        wtg_filter=wtg_filter or None,
+        site_filter=site_filter or None,
+        provider_filter=provider_filter or None,
+        customer_filter=customer_filter or None,
+        state_filter=state_filter or None,
+        date_from=date_from or None,
+        date_to=date_to or None,
+    )
+
+    context = {
+        **data,
+        "charts_json": json.dumps(data["charts"]),
+    }
+    return render(request, "wind_trend_analysis.html", context)
+
+
+@login_required
+def api_wind_trend_analysis(request):
+    """
+    API endpoint for dynamic AJAX filtering on the Wind Trend Analysis Dashboard.
+    """
+    from customer_dashboard.data_service import get_wind_trend_analysis_data
+    from django.http import JsonResponse
+
+    year_filter = request.GET.get("year", "").strip()
+    month_filter = request.GET.get("month", "").strip()
+    wtg_filter = request.GET.get("wtg", "").strip()
+    site_filter = request.GET.get("site", "").strip()
+    provider_filter = request.GET.get("provider", "").strip()
+    customer_filter = request.GET.get("customer", "").strip()
+    state_filter = request.GET.get("state", "").strip()
+    date_from = request.GET.get("date_from", "").strip()
+    date_to = request.GET.get("date_to", "").strip()
+
+    data = get_wind_trend_analysis_data(
+        request.user,
+        year_filter=year_filter or None,
+        month_filter=month_filter or None,
+        wtg_filter=wtg_filter or None,
+        site_filter=site_filter or None,
+        provider_filter=provider_filter or None,
+        customer_filter=customer_filter or None,
+        state_filter=state_filter or None,
+        date_from=date_from or None,
+        date_to=date_to or None,
+    )
+    return JsonResponse(data)

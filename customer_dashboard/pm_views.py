@@ -9,10 +9,11 @@ from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.http import Http404, FileResponse
 from django.shortcuts import render, redirect
-from django.views.decorators.http import require_http_methods, require_GET
+from django.urls import reverse
+from django.views.decorators.http import require_http_methods, require_GET, require_POST
 from django.views.decorators.clickjacking import xframe_options_sameorigin
 
-from .analysis_history import history_page, save_history
+from .analysis_history import delete_history, history_page, save_history
 
 logger = logging.getLogger(__name__)
 ROOT = Path(settings.BASE_DIR) / 'private_pm_runs'
@@ -86,3 +87,11 @@ def pm_report(request, run_id):
 def pm_download(request, run_id):
     folder = owned_run(request, run_id)
     return FileResponse((folder/'results/PM_Intelligence_11_Deliverables.xlsx').open('rb'), as_attachment=True, filename='PM_Intelligence_11_Deliverables.xlsx')
+
+@login_required
+@require_POST
+def pm_delete(request, run_id):
+    delete_history(request, 'pm', run_id, ROOT)
+    page = request.POST.get('page') or request.GET.get('page')
+    url = reverse('pm_data')
+    return redirect(f'{url}?page={page}' if page and page.isdigit() else url)
