@@ -40,3 +40,34 @@ class AnalysisHistory(models.Model):
         ordering = ['-created_at', '-pk']
         constraints = [models.UniqueConstraint(fields=['analysis_type','run_id'], name='unique_analysis_history_run')]
         indexes = [models.Index(fields=['user','analysis_type','-created_at'], name='analysis_history_user_idx')]
+
+
+class ScadaProvider(models.Model):
+    FORMAT_CHOICES = [
+        ('auto', 'Auto-detect (.xlsx)'),
+        ('inox_wide', 'INOX Wide Interval Format'),
+        ('suzlon_rows', 'Suzlon Row Format (Local Time)'),
+        ('senvion_rows', 'Senvion Row Format (timestampvalue)'),
+        ('generic_rows', 'Generic Row-wise SCADA (.xlsx)'),
+    ]
+    MAPPING_CHOICES = [
+        ('auto', 'Smart Auto-Mapping'),
+        ('inox_sadla', 'INOX Sadla Mapping'),
+        ('inox_savarkundla', 'INOX Savarkundla / Bhendewadi Mapping'),
+        ('inox_vaspeth', 'INOX Vaspeth Mapping'),
+        ('suzlon', 'Suzlon Mapping'),
+        ('senvion', 'Senvion Mapping'),
+    ]
+
+    slug = models.SlugField(max_length=64, unique=True)
+    name = models.CharField(max_length=120)
+    workbook_format = models.CharField(max_length=24, choices=FORMAT_CHOICES, default='auto')
+    mapping_profile = models.CharField(max_length=32, choices=MAPPING_CHOICES, default='auto')
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name

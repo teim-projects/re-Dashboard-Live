@@ -150,7 +150,7 @@ def append_rows_performance(report_path, outdir, provider, times, numeric, tags)
         return numeric[col] if col is not None else None
     energy = None
     note = 'No confirmed interval energy tag'
-    if provider == 'suzlon':
+    if provider == 'suzlon' or any(v[0] == 'energy_counter' for v in tags.values()):
         counter = get('energy_counter')
         if counter is not None:
             t = pd.to_datetime(pd.Series(times).reset_index(drop=True), errors='coerce')

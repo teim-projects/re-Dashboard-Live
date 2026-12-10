@@ -39,10 +39,16 @@
         <form method="post" enctype="multipart/form-data" id="scadaUpload" class="d-flex flex-column flex-grow-1">
           {% csrf_token %}
           <div class="mb-3">
-            <label for="provider" class="intel-field-label">
-              <span>SCADA Provider</span>
-              <span class="intel-field-hint">Required</span>
-            </label>
+            <div class="intel-field-label">
+              <label for="provider" class="mb-0">SCADA Provider</label>
+              <button type="button"
+                      class="btn btn-sm py-1 px-2 fw-bold"
+                      style="border-radius: 9px; background: #ede9fe; border: 1px solid #ddd6fe; color: #5b21b6; font-size: 0.76rem;"
+                      data-bs-toggle="modal"
+                      data-bs-target="#addProviderModal">
+                <i class="fa-solid fa-plus me-1"></i>Add Provider
+              </button>
+            </div>
             <select id="provider" name="provider" class="form-select intel-select" required>
               <option value="">Select provider</option>
               {% for value,label in provider_options %}
@@ -85,6 +91,94 @@
 
     <div class="col-12 col-xl-7">
       {% include 'customer_dashboard/_analysis_history_card.html' with report_url_name='scada_overview' delete_url_name='scada_delete' empty_hint='Select a provider and upload a SCADA workbook on the left to generate your first report.' %}
+    </div>
+  </div>
+</div>
+
+<!-- Add Custom SCADA Provider Modal -->
+<div class="modal fade" id="addProviderModal" tabindex="-1" aria-labelledby="addProviderModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="border-radius: 18px; border: 1px solid #e3eaf5; overflow: hidden;">
+      <div class="modal-header" style="background: linear-gradient(135deg, #eef4ff 0%, #f5fbf8 100%); border-bottom: 1px solid #e2e8f0;">
+        <div class="d-flex align-items-center gap-2">
+          <span class="intel-card-badge is-lavender" style="width: 34px; height: 34px;"><i class="fa-solid fa-plus"></i></span>
+          <div>
+            <h5 class="modal-title fw-bold mb-0" id="addProviderModalLabel">Add SCADA Provider</h5>
+            <div class="text-muted" style="font-size: 0.78rem;">Add a new OEM or site format to your SCADA dropdown.</div>
+          </div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4">
+        <form method="post" action="{% url 'scada_add_provider' %}">
+          {% csrf_token %}
+          <div class="mb-3">
+            <label for="newProviderName" class="intel-field-label">
+              <span>Provider / Site Name</span>
+              <span class="intel-field-hint">Required</span>
+            </label>
+            <input id="newProviderName" name="provider_name" type="text" maxlength="120" required
+                   class="form-control intel-select" placeholder="e.g., INOX - Vaspeth, Vestas V110, Gamesa">
+          </div>
+
+          <div class="mb-3">
+            <label for="newProviderFormat" class="intel-field-label">
+              <span>Workbook Format</span>
+              <span class="intel-field-hint">Auto-detect recommended</span>
+            </label>
+            <select id="newProviderFormat" name="workbook_format" class="form-select intel-select">
+              {% for val, label in provider_format_choices %}
+                <option value="{{ val }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label for="newProviderMapping" class="intel-field-label">
+              <span>Parameter Mapping Profile</span>
+              <span class="intel-field-hint">Smart Auto-Mapping recommended</span>
+            </label>
+            <select id="newProviderMapping" name="mapping_profile" class="form-select intel-select">
+              {% for val, label in provider_mapping_choices %}
+                <option value="{{ val }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="intel-note mb-3">
+            <i class="fa-solid fa-circle-info text-primary"></i>
+            <span>Keep <strong>Auto-detect</strong> and <strong>Smart Auto-Mapping</strong> for new OEMs/sites — standard timestamped Excel sheets are parsed automatically.</span>
+          </div>
+
+          <button type="submit" class="intel-submit-btn">
+            <i class="fa-solid fa-check"></i>
+            <span>Save Provider</span>
+          </button>
+        </form>
+
+        {% if custom_providers %}
+        <hr class="my-4" style="border-color: #e2e8f0;">
+        <div class="intel-field-label mb-2">
+          <span>Custom Providers ({{ custom_providers|length }})</span>
+        </div>
+        <div class="d-flex flex-column gap-2">
+          {% for cp in custom_providers %}
+          <div class="d-flex align-items-center justify-content-between gap-2 px-3 py-2 rounded-3" style="background: #f8fafc; border: 1px solid #e2e8f0;">
+            <div class="min-width-0">
+              <div class="fw-bold small text-dark text-truncate">{{ cp.name }}</div>
+              <div class="text-muted" style="font-size: 0.72rem;">{{ cp.get_workbook_format_display }} · {{ cp.get_mapping_profile_display }}</div>
+            </div>
+            <form method="post" action="{% url 'scada_delete_provider' cp.slug %}" class="d-inline">
+              {% csrf_token %}
+              <button type="submit" class="intel-btn-delete py-1 px-2" title="Remove provider">
+                <i class="fa-regular fa-trash-can"></i>
+              </button>
+            </form>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
     </div>
   </div>
 </div>

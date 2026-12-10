@@ -5,14 +5,15 @@ import pandas as pd
 from intelligence import registry,classify,norm
 
 def enrich(csv,data):
-    reg=registry(Path(__file__).with_name('parameter_mapping.xlsx'),data['provider']); d=pd.read_csv(csv,low_memory=False)
+    profile=data.get('mapping_profile') or data['provider']
+    reg=registry(Path(__file__).with_name('parameter_mapping.xlsx'),profile); d=pd.read_csv(csv,low_memory=False)
     t='Timestamp' if 'Timestamp' in d else 'Interval_End'; tag='Parameter_Name' if 'Parameter_Name' in d else 'Source_Tag'
     d[t]=pd.to_datetime(d[t],errors='coerce');d['Parameter_Value']=pd.to_numeric(d.Parameter_Value,errors='coerce').replace([np.inf,-np.inf],np.nan)
     d=d[d.Data_Quality_Flag.astype(str).str.lower().isin(['valid','unvalidated'])].dropna(subset=[t,'Parameter_Value'])
     if d.Turbine_ID.nunique()>1: raise ValueError('One turbine per workbook required')
     rows=[]
     for name,g in d.groupby(tag):
-        cat,base,_,agg=classify(name,data['provider'],reg)
+        cat,base,_,agg=classify(name,profile,reg)
         if cat=='unmapped' or g[t].duplicated().any():continue
         u=str(g.Unit.iloc[0]) if pd.notna(g.Unit.iloc[0]) else ''
         rows.append((str(name),cat,norm(base),agg,u,g.set_index(t).Parameter_Value.sort_index()))

@@ -8,9 +8,18 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.pipeline import make_pipeline
 from sklearn.ensemble import RandomForestRegressor, IsolationForest
 
-SHEETS={'inox_sadla':'inox sadla','inox_savarkundla':'inox bhendewadi and savarkundla','inox_bhendewadi':'inox bhendewadi and savarkundla','senvion':'senvion','suzlon':'suzlon'}
+SHEETS = {
+    'inox_sadla': 'inox sadla',
+    'inox_savarkundla': 'inox bhendewadi and savarkundla',
+    'inox_bhendewadi': 'inox bhendewadi and savarkundla',
+    'inox_vaspeth': 'inox vaspeth',
+    'senvion': 'senvion',
+    'suzlon': 'suzlon',
+}
 def norm(s): return ' '.join(str(s).replace('\\','').lower().split())
 def registry(path, provider):
+    if provider not in SHEETS:
+        return {}
     d=pd.read_excel(path,sheet_name=SHEETS[provider],header=None)
     out={}
     if provider=='suzlon':
@@ -24,15 +33,46 @@ def registry(path, provider):
                     out[(norm(r.iloc[i]),a)]=(cat,str(r.iloc[i]),str(r.iloc[i+2]))
     return out
 
+def _classify_generic(tag):
+    s = norm(str(tag).split(' | ')[0])
+    m = re.search(r'(?:\s*-\s*|_)(ave|avg|max|min|sum)(?:\s*\[.*\])?$', s)
+    if m:
+        agg = 'avg' if m[1] == 'ave' else m[1]
+        base = s[:m.start()].strip()
+    elif 'maximum' in s or 'max' in s.split():
+        agg = 'max'
+        base = re.sub(r'\s*\[.*\]$', '', s).strip()
+    elif 'minimum' in s or 'min' in s.split():
+        agg = 'min'
+        base = re.sub(r'\s*\[.*\]$', '', s).strip()
+    elif 'absolute' in s or 'energy' in s or 'kwh' in s:
+        agg = 'counter'
+        base = re.sub(r'\s*\[.*\]$', '', s).strip()
+    else:
+        agg = 'avg'
+        base = re.sub(r'\s*\[.*\]$', '', s).strip()
+
+    if 'wind' in base and 'speed' in base:
+        return ('non_physical', 'wind speed', 'Wind speed measurement', agg)
+    if ('active power' in base or 'power output' in base or 'powact' in base) and 'reactive' not in base:
+        return ('non_physical', 'active power', 'Active electrical power output', agg)
+    if re.search(r'energy|kwh|kvarh|reactive|power factor|frequency|grid|voltage|current|prod', base):
+        return ('non_physical', base, str(tag), agg)
+    if re.search(r'temp|thermal|vibrat|accel|bearing|gearbox|generator|rotor|blade|pitch|yaw|nacelle|oil|hydraulic|converter|igbt|cooling|choke|brake|hub|shaft|tower', base):
+        return ('physical', base, str(tag), agg)
+    return ('non_physical', base, str(tag), agg)
+
 def classify(tag,provider,reg):
     if provider=='suzlon':
         for k,v in reg.items():
             if k in norm(tag): return (*v,'avg' if 'average' in k else 'max' if 'maximum' in k else 'counter')
-    else:
+    elif provider in SHEETS:
         s=norm(str(tag).split(' | ')[0]); m=re.search(r'(?:\s*-\s*|_)(ave|avg|max|min|sum)(?:\s*\[.*\])?$',s)
         if m:
             a='avg' if m[1]=='ave' else m[1]; v=reg.get((s[:m.start()].strip(),a))
             if v: return (*v,a)
+    else:
+        return _classify_generic(tag)
     return ('unmapped',str(tag),'','')
 
 def forecast(s):
@@ -98,14 +138,15 @@ def forecast(s):
             'forecast_series':[[str(t),v] for t,v in zip(times,values)],
             'validation_windows':vc,'horizon_validated':bool(vc and tc)}
 
-def analyze(csv, provider, mapping, output):
-    reg=registry(mapping,provider); d=pd.read_csv(csv,low_memory=False)
+def analyze(csv, provider, mapping, output, mapping_profile='auto'):
+    profile = mapping_profile if mapping_profile and mapping_profile != 'auto' else (provider if provider in SHEETS else 'generic')
+    reg=registry(mapping,profile); d=pd.read_csv(csv,low_memory=False)
     t='Timestamp' if 'Timestamp' in d else 'Interval_End'; tag='Parameter_Name' if 'Parameter_Name' in d else 'Source_Tag'
     d[t]=pd.to_datetime(d[t],errors='coerce'); d['Parameter_Value']=pd.to_numeric(d.Parameter_Value,errors='coerce').replace([np.inf,-np.inf],np.nan)
     if 'Data_Quality_Flag' in d: d.loc[~d.Data_Quality_Flag.astype(str).str.lower().isin(['valid','unvalidated']),'Parameter_Value']=np.nan
     results=[]; events=[]; pairs={}; unmapped=[]
     for (tid,name),g in d.groupby(['Turbine_ID',tag],sort=False):
-        cat,base,meaning,agg=classify(name,provider,reg)
+        cat,base,meaning,agg=classify(name,profile,reg)
         if cat=='unmapped': unmapped.append(str(name)); continue
         if agg!='avg' or re.search(r'\b(state|status|validity|stall|error signal)\b',base+' '+meaning,re.I): continue
         g=g.dropna(subset=[t]).sort_values(t)
@@ -134,8 +175,8 @@ def analyze(csv, provider, mapping, output):
         if len(test)<10: continue
         pred=model.predict(test[['wind']]); mae=float(np.mean(abs(test.power-pred)))
         power.append({'turbine':tid,'status':'uploaded-day empirical baseline, not OEM expected power','test_mae':mae,'test_count':len(test),'points':[{'time':str(ts),'wind':float(w),'actual':float(y),'expected':float(e)} for (ts,w,y),e in zip(test[['wind','power']].itertuples(name=None),pred)]})
-    payload={'provider':provider,'forecasts':results,'power_baselines':power,'anomalies':sorted(events,key=lambda x:x['robust_z'],reverse=True),'anomaly_count':len(events),'unmapped':sorted(set(unmapped)),'notes':['Units and sensor mappings require OEM confirmation.','Forecasts refer to the end of the uploaded recording, not current time.','Anomalies are screening candidates, not faults.']}
+    payload={'provider':provider,'mapping_profile':profile,'forecasts':results,'power_baselines':power,'anomalies':sorted(events,key=lambda x:x['robust_z'],reverse=True),'anomaly_count':len(events),'unmapped':sorted(set(unmapped)),'notes':['Units and sensor mappings require OEM confirmation.','Forecasts refer to the end of the uploaded recording, not current time.','Anomalies are screening candidates, not faults.']}
     Path(output).write_text(json.dumps(payload,indent=2,allow_nan=False),encoding='utf-8'); return payload
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser(); p.add_argument('csv'); p.add_argument('--provider',choices=SHEETS,required=True); p.add_argument('--mapping',default=str(Path(__file__).with_name('parameter_mapping.xlsx'))); p.add_argument('--out',default='intelligence.json'); a=p.parse_args(); r=analyze(a.csv,a.provider,a.mapping,a.out); print('Forecast candidates:',len(r['forecasts']),'Power baselines:',len(r['power_baselines']),'Anomaly readings:',r['anomaly_count'])
+    p=argparse.ArgumentParser(); p.add_argument('csv'); p.add_argument('--provider',required=True); p.add_argument('--mapping-profile',default='auto'); p.add_argument('--mapping',default=str(Path(__file__).with_name('parameter_mapping.xlsx'))); p.add_argument('--out',default='intelligence.json'); a=p.parse_args(); r=analyze(a.csv,a.provider,a.mapping,a.out,mapping_profile=a.mapping_profile); print('Forecast candidates:',len(r['forecasts']),'Power baselines:',len(r['power_baselines']),'Anomaly readings:',r['anomaly_count'])

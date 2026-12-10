@@ -3,16 +3,40 @@ from pathlib import Path
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import DatabaseError
 from django.http import Http404, FileResponse
-from django.shortcuts import render, redirect
+from django.shortcuts import get_object_or_404, render, redirect
 from django.urls import reverse
 from django.utils.text import get_valid_filename
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
 from .analysis_history import delete_history, history_page, save_history
+from .models import ScadaProvider
 
 log = logging.getLogger(__name__)
-PROVIDERS = {'inox_sadla':'INOX - Sadla','inox_savarkundla':'INOX - Savarkundla/INOX - Bhendewadi','suzlon':'Suzlon','senvion':'Senvion'}
+BUILTIN_PROVIDERS = {
+    'inox_sadla': {'label': 'INOX - Sadla', 'format': 'inox_wide', 'mapping': 'inox_sadla'},
+    'inox_savarkundla': {'label': 'INOX - Savarkundla/INOX - Bhendewadi', 'format': 'inox_wide', 'mapping': 'inox_savarkundla'},
+    'suzlon': {'label': 'Suzlon', 'format': 'suzlon_rows', 'mapping': 'suzlon'},
+    'senvion': {'label': 'Senvion', 'format': 'senvion_rows', 'mapping': 'senvion'},
+}
+PROVIDERS = {k: v['label'] for k, v in BUILTIN_PROVIDERS.items()}
+
+
+def get_provider_registry():
+    registry = {k: dict(v) for k, v in BUILTIN_PROVIDERS.items()}
+    custom = []
+    try:
+        for obj in ScadaProvider.objects.all():
+            custom.append(obj)
+            registry[obj.slug] = {
+                'label': obj.name,
+                'format': obj.workbook_format,
+                'mapping': obj.mapping_profile,
+            }
+    except DatabaseError:
+        pass
+    return registry, custom
 
 def private_root():
     return Path(getattr(settings, 'SCADA_PRIVATE_ROOT', Path(settings.BASE_DIR)/'private_scada_runs'))
@@ -30,13 +54,22 @@ def load_run(request, run_id):
 @login_required
 @require_http_methods(['GET','POST'])
 def scada_data(request):
-    provider=request.POST.get('provider','')
-    context={'provider_options':PROVIDERS.items(),'selected_provider':provider,'history':history_page(request, 'scada')}
+    registry, custom_providers = get_provider_registry()
+    provider = request.POST.get('provider') or request.GET.get('provider', '')
+    context = {
+        'provider_options': [(slug, cfg['label']) for slug, cfg in registry.items()],
+        'selected_provider': provider,
+        'custom_providers': custom_providers,
+        'provider_format_choices': ScadaProvider.FORMAT_CHOICES,
+        'provider_mapping_choices': ScadaProvider.MAPPING_CHOICES,
+        'history': history_page(request, 'scada'),
+    }
     if request.method=='GET': return render(request,'customer_dashboard/scada_data.html',context)
     upload=request.FILES.get('scada_file')
-    if provider not in PROVIDERS or not upload or not upload.name.lower().endswith('.xlsx') or upload.size>100*1024*1024:
+    if provider not in registry or not upload or not upload.name.lower().endswith('.xlsx') or upload.size>100*1024*1024:
         messages.error(request,'Select a supported provider and an XLSX workbook up to 100 MB.')
         return render(request,'customer_dashboard/scada_data.html',context)
+    cfg = registry[provider]
     run_id=uuid.uuid4().hex; folder=private_root()/run_id; out=folder/'results'
     try:
         out.mkdir(parents=True,exist_ok=False)
@@ -47,18 +80,18 @@ def scada_data(request):
         scripts=Path(settings.BASE_DIR)/'customer_dashboard/services/scada'
         def run(script,*args):
             subprocess.run([sys.executable,str(scripts/script),*map(str,args)],cwd=str(settings.BASE_DIR),capture_output=True,text=True,check=True,timeout=900)
-        run('multi_provider_scada.py',src,'--provider',provider,'--out',out,'--turbine-id',tid)
+        run('multi_provider_scada.py',src,'--provider',provider,'--format',cfg['format'],'--out',out,'--turbine-id',tid)
         csvs=list(out.glob('*_long_format.csv')); reports=list(out.glob('*_analysis.xlsx'))
         if len(csvs)!=1 or len(reports)!=1: raise RuntimeError('Expected one report and one CSV')
-        run('intelligence.py',csvs[0],'--provider',provider,'--out',out/'intelligence.json')
+        run('intelligence.py',csvs[0],'--provider',provider,'--mapping-profile',cfg['mapping'],'--out',out/'intelligence.json')
         run('dashboard_engine.py',out/'intelligence.json','--out',out/'dashboard.json')
         run('kpi_engine.py',csvs[0],out/'dashboard.json')
         data=json.loads((out/'dashboard.json').read_text(encoding='utf-8'))
         if data['provider']!=provider: raise RuntimeError('Provider mismatch')
-        meta={'owner':str(request.user.pk),'provider':PROVIDERS[provider],'turbine':tid,'report':reports[0].name,'csv':csvs[0].name}
+        meta={'owner':str(request.user.pk),'provider':cfg['label'],'turbine':tid,'report':reports[0].name,'csv':csvs[0].name}
         (folder/'metadata.json').write_text(json.dumps(meta),encoding='utf-8')
         history_meta=json.loads((out/'history_metadata.json').read_text(encoding='utf-8'))
-        history_meta['provider']=PROVIDERS[provider]
+        history_meta['provider']=cfg['label']
         save_history(request, 'scada', run_id, history_meta)
         return redirect('scada_completed',run_id=run_id)
     except Exception as exc:
@@ -104,3 +137,48 @@ def scada_delete(request, run_id):
     page = request.POST.get('page') or request.GET.get('page')
     url = reverse('scada_data')
     return redirect(f'{url}?page={page}' if page and page.isdigit() else url)
+
+@login_required
+@require_POST
+def scada_add_provider(request):
+    name = (request.POST.get('provider_name') or '').strip()
+    workbook_format = request.POST.get('workbook_format') or 'auto'
+    mapping_profile = request.POST.get('mapping_profile') or 'auto'
+    valid_formats = {k for k, _ in ScadaProvider.FORMAT_CHOICES}
+    valid_mappings = {k for k, _ in ScadaProvider.MAPPING_CHOICES}
+    if not name or len(name) > 120 or workbook_format not in valid_formats or mapping_profile not in valid_mappings:
+        messages.error(request, 'Enter a valid provider name, workbook format, and mapping profile.')
+        return redirect('scada_data')
+
+    existing = ScadaProvider.objects.filter(name__iexact=name).first()
+    if existing:
+        messages.info(request, f'Provider "{existing.name}" already exists and has been selected.')
+        return redirect(f"{reverse('scada_data')}?provider={existing.slug}")
+
+    base_slug = re.sub(r'[^a-z0-9]+', '_', name.lower()).strip('_') or 'custom_provider'
+    base_slug = base_slug[:55]
+    slug = base_slug
+    idx = 2
+    used = set(BUILTIN_PROVIDERS) | set(ScadaProvider.objects.values_list('slug', flat=True))
+    while slug in used:
+        slug = f'{base_slug[:50]}_{idx}'
+        idx += 1
+
+    obj = ScadaProvider.objects.create(
+        slug=slug,
+        name=name,
+        workbook_format=workbook_format,
+        mapping_profile=mapping_profile,
+        created_by=request.user,
+    )
+    messages.success(request, f'Provider "{obj.name}" added and ready to use.')
+    return redirect(f"{reverse('scada_data')}?provider={obj.slug}")
+
+@login_required
+@require_POST
+def scada_delete_provider(request, slug):
+    obj = get_object_or_404(ScadaProvider, slug=slug)
+    label = obj.name
+    obj.delete()
+    messages.success(request, f'Custom provider "{label}" removed.')
+    return redirect('scada_data')

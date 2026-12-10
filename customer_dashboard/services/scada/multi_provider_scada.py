@@ -27,9 +27,29 @@ PROVIDERS = {
 }
 
 
+GENERIC_TIME_COLS = {
+    'timestamp', 'timestampvalue', 'local time', 'datetime', 'date time',
+    'date_time', 'date', 'time', 'log time', 'interval_start', 'interval_end',
+}
+METADATA_COLS = {
+    'systemid', 'system_name', 'turbine', 'turbine_id', 'wtg', 'wtg_id', 'site', 'site_name',
+}
+
+
+def _find_time_column(columns):
+    normalized = {c: str(c).strip().lower().replace('\n', ' ') for c in columns}
+    for col, low in normalized.items():
+        if low in GENERIC_TIME_COLS:
+            return col
+    for col, low in normalized.items():
+        if any(tok in low for tok in ('timestamp', 'date_time', 'datetime', 'local time')):
+            return col
+    return None
+
+
 def inspect_format(path):
     """Inspect a small sample without loading large files into memory."""
-    sample = pd.read_excel(path, sheet_name=0, nrows=3, header=None)
+    sample = pd.read_excel(path, sheet_name=0, nrows=5, header=None)
     first = [str(x).strip().lower().replace('\n', ' ') for x in sample.iloc[0]]
     if len(first) == 1 and first[0] == 'variable':
         return 'empty_variable_only'
@@ -39,57 +59,91 @@ def inspect_format(path):
         return 'suzlon_rows'
     if any(re.fullmatch(r'\d{1,2}:\d{2}:\d{2}\s*-\s*\d{1,2}:\d{2}:\d{2}', x) for x in first):
         return 'inox_wide'
+    if _find_time_column(first) is not None:
+        return 'generic_rows'
+    if len(sample) > 1:
+        col0 = pd.to_datetime(sample.iloc[1:, 0], errors='coerce')
+        if col0.notna().mean() >= 0.7:
+            return 'generic_rows'
     return 'unknown'
 
 
-def field_map(provider, columns):
+def field_map(provider, columns, fmt=None):
     """Canonical parameters; retain every other original tag in the long CSV."""
     result = {}
     for c in columns:
         s = str(c).lower().replace('\n', ' ').strip()
         canonical = None
         unit = ''
-        if provider == 'suzlon':
+        if provider == 'suzlon' or fmt == 'suzlon_rows':
             if 'wind speed average' in s: canonical, unit = 'wind_speed_avg', 'm/s'
             elif 'wind speed maximum' in s: canonical, unit = 'wind_speed_max', 'm/s'
             elif 'active power average' in s: canonical, unit = 'active_power_avg', 'kW'
             elif 'active power maximum' in s: canonical, unit = 'active_power_max', 'kW'
             elif 'active power out absolute' in s: canonical, unit = 'energy_counter', 'kWh'
             elif s == 'prod': canonical = 'prod_unverified'
-        elif provider == 'senvion':
+        elif provider == 'senvion' or fmt == 'senvion_rows':
             # Only map unambiguous fields; OEM-specific units must be confirmed.
             if 'wind speed' in s and s.endswith('_avg'): canonical = 'wind_speed_avg'
             elif 'wind speed' in s and s.endswith('_max'): canonical = 'wind_speed_max'
             elif ('active power' in s or 'power output' in s) and s.endswith('_avg'): canonical = 'active_power_avg'
             elif 'rotor speed' in s and s.endswith('_avg'): canonical = 'rotor_speed_avg'
             elif 'generator speed' in s and s.endswith('_avg'): canonical = 'generator_speed_avg'
+
+        if canonical is None:
+            if 'wind' in s and 'speed' in s:
+                canonical, unit = ('wind_speed_max', 'm/s') if 'max' in s else ('wind_speed_avg', 'm/s')
+            elif ('active power' in s or 'power output' in s or 'powact' in s) and 'reactive' not in s:
+                if 'absolute' in s or 'energy' in s or 'kwh' in s:
+                    canonical, unit = 'energy_counter', 'kWh'
+                else:
+                    canonical, unit = ('active_power_max', 'kW') if 'max' in s else ('active_power_avg', 'kW')
+            elif 'energy' in s or 'kwh' in s:
+                canonical, unit = 'energy_counter', 'kWh'
+            elif 'rotor' in s and 'speed' in s:
+                canonical, unit = 'rotor_speed_avg', 'rpm'
+            elif 'generator' in s and 'speed' in s:
+                canonical, unit = 'generator_speed_avg', 'rpm'
         result[c] = (canonical, unit)
     return result
 
 
-def load_rows(path, provider):
+def load_rows(path, provider, fmt=None):
     df = pd.read_excel(path, sheet_name=0)
     df.columns = [str(c).strip() for c in df.columns]
-    timecol = 'timestampvalue' if provider == 'senvion' else next((c for c in df if c.lower().replace('\n', ' ').strip() == 'local time'), None)
+    if fmt == 'senvion_rows' or (fmt is None and provider == 'senvion'):
+        timecol = next((c for c in df if c.lower().replace('\n', ' ').strip() == 'timestampvalue'), None)
+    elif fmt == 'suzlon_rows' or (fmt is None and provider == 'suzlon'):
+        timecol = next((c for c in df if c.lower().replace('\n', ' ').strip() == 'local time'), None)
+    else:
+        timecol = _find_time_column(df.columns)
+        if timecol is None and len(df.columns) > 1:
+            parsed = pd.to_datetime(df.iloc[:, 0], errors='coerce')
+            if parsed.notna().mean() >= 0.7:
+                timecol = df.columns[0]
     if timecol is None or timecol not in df:
         raise ValueError('Timestamp column not found for selected provider.')
     df[timecol] = pd.to_datetime(df[timecol], errors='coerce')
     if df[timecol].notna().sum() == 0:
         raise ValueError('No valid timestamps were found.')
     df = df.loc[df[timecol].notna()].copy().sort_values(timecol, kind='stable').reset_index(drop=True)
-    metadata = {timecol, 'systemid', 'system_name'} if provider == 'senvion' else {timecol}
+    metadata = {c for c in df.columns if c == timecol or c.lower() in METADATA_COLS}
     cols = [c for c in df if c not in metadata]
     if not cols: raise ValueError('No SCADA parameter columns found.')
     numeric = df[cols].apply(pd.to_numeric, errors='coerce')
     return df, timecol, numeric
 
 
-def run_rows(src, outdir, provider, turbine_id):
-    df, timecol, numeric = load_rows(src, provider)
+def run_rows(src, outdir, provider, turbine_id, fmt='generic_rows'):
+    df, timecol, numeric = load_rows(src, provider, fmt=fmt)
     times = df[timecol]
-    tags = field_map(provider, numeric.columns)
-    if provider == 'senvion' and not turbine_id and 'system_name' in df:
-        turbine_id = str(df['system_name'].dropna().iloc[0]) if df['system_name'].notna().any() else None
+    tags = field_map(provider, numeric.columns, fmt=fmt)
+    if not turbine_id:
+        for tcol in ('system_name', 'turbine_id', 'turbine', 'wtg'):
+            match = next((c for c in df.columns if c.lower() == tcol), None)
+            if match and df[match].notna().any():
+                turbine_id = str(df[match].dropna().iloc[0])
+                break
     turbine_id = turbine_id or src.stem
     # Original columns remain available, including unmapped tags.
     stats = pd.DataFrame({
@@ -107,7 +161,7 @@ def run_rows(src, outdir, provider, turbine_id):
     positive_deltas = deltas[deltas > 0]
     interval = float(positive_deltas.mode().iloc[0]) if not positive_deltas.empty else np.nan
     summary_rows = [
-        ('Provider', provider), ('Turbine ID', turbine_id), ('Input format', provider + '_rows'),
+        ('Provider', provider), ('Turbine ID', turbine_id), ('Input format', fmt),
         ('Rows', len(df)), ('Parameter columns', len(numeric.columns)),
         ('First timestamp', str(times.min())), ('Last timestamp', str(times.max())),
         ('Typical interval minutes (observed)', interval), ('Duplicate timestamps', duplicate_timestamps),
@@ -126,7 +180,7 @@ def run_rows(src, outdir, provider, turbine_id):
         ('Duplicate timestamps', str(duplicate_timestamps), 'Review source'),
     ]
     energy_check = None
-    if provider == 'suzlon':
+    if provider == 'suzlon' or any(v[0] == 'energy_counter' for v in tags.values()):
         counter_cols = [c for c in numeric if tags[c][0] == 'energy_counter']
         if counter_cols:
             counter = numeric[counter_cols[0]]
@@ -196,26 +250,38 @@ def run_rows(src, outdir, provider, turbine_id):
 
 
 
-def run_provider_analysis(src, outdir, provider, turbine_id=None):
+def run_provider_analysis(src, outdir, provider, turbine_id=None, workbook_format='auto'):
     src, outdir = Path(src), Path(outdir)
     provider = provider.strip().lower()
-
-    if provider not in PROVIDERS:
-        raise ValueError(
-            f"Unknown provider {provider!r}. "
-            f"Choose from: {', '.join(PROVIDERS)}"
-        )
+    if not re.fullmatch(r'[a-z0-9_-]+', provider):
+        raise ValueError(f"Invalid provider identifier {provider!r}.")
 
     if not src.is_file():
         raise FileNotFoundError(src)
 
-    expected = PROVIDERS[provider]
+    actual = inspect_format(src)
+    if actual == "empty_variable_only":
+        raise ValueError(
+            "The workbook contains only a Variable header "
+            "and no usable SCADA data."
+        )
 
-    # INOX Bhendewadi and Vaspeth require populated samples.
+    fmt = (workbook_format or 'auto').strip().lower()
+    if fmt == 'auto':
+        expected = PROVIDERS.get(provider, actual)
+    else:
+        expected = fmt
+
+    # INOX Bhendewadi and Vaspeth require populated samples unless overridden.
     if expected == "inox_pending":
         raise ValueError(
             "This INOX site format is not configured yet. "
             "A populated sample workbook is required."
+        )
+
+    if expected == "unknown":
+        raise ValueError(
+            f"Could not detect a supported SCADA workbook format for {provider}."
         )
 
     outdir.mkdir(parents=True, exist_ok=True)
@@ -231,26 +297,23 @@ def run_provider_analysis(src, outdir, provider, turbine_id=None):
         result['charts'].extend(append_inox_predictive(src, result['xlsx'], outdir, provider))
         return result
 
-    # Other providers use their specific format detection.
-    actual = inspect_format(src)
-
-    if actual == "empty_variable_only":
-        raise ValueError(
-            "The workbook contains only a Variable header "
-            "and no usable SCADA data."
-        )
-
-    if actual != expected:
+    if expected in ("suzlon_rows", "senvion_rows") and actual != expected:
         raise ValueError(
             f"Wrong workbook structure for {provider}: "
             f"expected {expected}, detected {actual}."
         )
 
-    result = run_rows(src, outdir, provider, turbine_id)
+    if expected == "generic_rows" and actual not in ("generic_rows", "suzlon_rows", "senvion_rows"):
+        raise ValueError(
+            f"Wrong workbook structure for {provider}: "
+            f"expected row-wise timestamped SCADA sheet, detected {actual}."
+        )
+
+    result = run_rows(src, outdir, provider, turbine_id, fmt=expected)
     result['validation'] = create_validation_report(result['xlsx'], provider, outdir)
     # Reuse the row loader for Phase 2; original processing remains unchanged.
-    df, timecol, numeric = load_rows(src, provider)
-    tags = field_map(provider, numeric.columns)
+    df, timecol, numeric = load_rows(src, provider, fmt=expected)
+    tags = field_map(provider, numeric.columns, fmt=expected)
     result['charts'].extend(append_rows_performance(
         result['xlsx'], outdir, provider, df[timecol], numeric, tags))
     result['charts'].extend(append_rows_condition(
@@ -266,12 +329,13 @@ def run_provider_analysis(src, outdir, provider, turbine_id=None):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('excel')
-    p.add_argument('--provider', required=True, choices=list(PROVIDERS))
+    p.add_argument('--provider', required=True)
+    p.add_argument('--format', default='auto', choices=['auto', 'inox_wide', 'suzlon_rows', 'senvion_rows', 'generic_rows'])
     p.add_argument('--out')
     p.add_argument('--turbine-id')
     a = p.parse_args()
     out = Path(a.out) if a.out else Path(a.excel).with_name(Path(a.excel).stem+'_output')
-    r = run_provider_analysis(a.excel, out, a.provider, a.turbine_id)
+    r = run_provider_analysis(a.excel, out, a.provider, a.turbine_id, workbook_format=a.format)
     # Read only recorded timestamps, not forecast timestamps.
     header = pd.read_csv(r['csv'], nrows=0).columns
     column = 'Interval_Start' if 'Interval_Start' in header else 'Timestamp'

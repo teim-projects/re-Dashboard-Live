@@ -28,7 +28,7 @@ def build(data):
             peak=max(b,key=lambda a:a['robust_z'])
             events.append(dict(turbine=tid,parameter=param,category=cat,component=component(param) if cat=='physical' else None,start=b[0]['time'],end=b[-1]['time'],readings=len(b),peak_value=peak['value'],peak_robust_z=peak['robust_z'],reason=peak['reason']))
     events.sort(key=lambda e:(e['readings'],e['peak_robust_z']),reverse=True)
-    result={'provider':data['provider'],'notes':data['notes'],'categories':{},'power_baselines':data['power_baselines'],'all_events':events}
+    result={'provider':data['provider'],'mapping_profile':data.get('mapping_profile',data['provider']),'notes':data['notes'],'categories':{},'power_baselines':data['power_baselines'],'all_events':events}
     for cat in ('physical','non_physical'):
         fs=[f for f in forecasts if f['category']==cat]; es=[e for e in events if e['category']==cat]; valid=[]
         for f in fs:
