@@ -1,143 +1,177 @@
 {% extends "basesolar.html" %}
 {% load static %}
+{% load humanize %}
+
+{% block title %}Solar Capacity & OEM Breakup{% endblock %}
+
+{% block style_css %}
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
+<style>
+  :root {
+    --pastel-bg: #f8fafc;
+    --card-shadow-soft: 0 8px 24px -4px rgba(100, 116, 139, 0.06), 0 2px 6px -1px rgba(100, 116, 139, 0.02);
+    --card-hover-soft: 0 16px 32px -4px rgba(99, 102, 241, 0.09), 0 4px 10px -2px rgba(100, 116, 139, 0.03);
+  }
+  body { background-color: var(--pastel-bg); color: #334155; }
+  .hero-pastel-card {
+    background: linear-gradient(135deg, #f0f4ff 0%, #fbf5ff 45%, #fff7ed 100%);
+    border: 1px solid rgba(199, 210, 254, 0.6);
+    border-radius: 24px;
+    padding: 28px 34px;
+    box-shadow: 0 10px 28px -6px rgba(99, 102, 241, 0.08);
+  }
+  .pastel-badge-pill {
+    background: #ffffff;
+    border: 1px solid #e0e7ff;
+    padding: 6px 14px;
+    border-radius: 30px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #4338ca;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .detail-card-pastel {
+    background: #ffffff;
+    border: 1px solid #f1f5f9;
+    border-radius: 20px;
+    box-shadow: var(--card-shadow-soft);
+    overflow: hidden;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  .detail-card-pastel:hover { box-shadow: var(--card-hover-soft); border-color: #e2e8f0; }
+  .detail-card-header-pastel {
+    background: #ffffff;
+    border-bottom: 1px solid #f1f5f9;
+    padding: 18px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .detail-card-body-pastel { padding: 20px; flex: 1; }
+  .table-pastel thead th {
+    background: #f8fafc;
+    color: #64748b;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 12px 16px;
+    border-bottom: 1px solid #e2e8f0;
+  }
+  .table-pastel tbody td { padding: 13px 16px; border-bottom: 1px solid #f1f5f9; }
+</style>
+{% endblock %}
 
 {% block content %}
-<div class="container my-4 mt-5">
-   <hr class="mb-5">
+<div class="container-fluid px-4 py-3" style="margin-top: 85px;">
 
-  <div class="row">
-    <!-- Chart 1 -->
-    <div class="col-md-6 mb-4">
-      <div class="card shadow-lg border-0 h-100 chart-card">
-        <div class="card-header form-heading">
-          <strong>Solar Loc No. Count By Power Sale</strong>
+  <div class="hero-pastel-card mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <span class="pastel-badge-pill"><i class="fa-solid fa-chart-column"></i> Capacity &amp; OEM Intelligence</span>
         </div>
-        <div class="card-body">
-          <canvas id="powerSaleChart" style="height:250px; width:100%"></canvas>
+        <h2 class="fw-bold text-dark mb-1">Solar Capacity &amp; Land Overview</h2>
+        <p class="text-muted mb-0">Power sale distribution, land footprint, solar location yield &amp; OEM portfolio breakup</p>
+      </div>
+      <a href="{% url 'solar_summary1' %}" class="btn btn-dark rounded-pill px-4 py-2 fw-semibold shadow-sm">
+        <i class="fa-solid fa-diagram-project me-2"></i>Project Details
+      </a>
+    </div>
+  </div>
+
+  {% include "includes/solar_filter_bar.html" %}
+
+  <div class="row g-4">
+    <div class="col-lg-6">
+      <div class="detail-card-pastel">
+        <div class="detail-card-header-pastel">
+          <div>
+            <h5 class="fw-bold text-dark mb-0"><i class="fa-solid fa-bolt text-primary me-2"></i>Solar Locations by Power Sale</h5>
+            <small class="text-muted">Offtake distribution across PPA types</small>
+          </div>
+        </div>
+        <div class="detail-card-body-pastel">
+          <div style="height:260px;"><canvas id="powerSaleChart"></canvas></div>
         </div>
       </div>
     </div>
 
-    <!-- Chart 2 -->
-    <div class="col-md-6 mb-4">
-      <div class="card shadow-lg border-0 h-100 chart-card">
-        <div class="card-header form-heading">
-          <strong>Count of Solar Loc No. By Land</strong>
+    <div class="col-lg-6">
+      <div class="detail-card-pastel">
+        <div class="detail-card-header-pastel">
+          <div>
+            <h5 class="fw-bold text-dark mb-0"><i class="fa-solid fa-mountain-sun text-success me-2"></i>Solar Locations by Land Type</h5>
+            <small class="text-muted">Land allocation breakdown</small>
+          </div>
         </div>
-        <div class="card-body">
-          <canvas id="landChart" style="height:250px; width:100%"></canvas>
-        </div>
-      </div>
-    </div>
-
-    <!-- Solar Locations Table -->
-    <div class="col-md-6 mb-4">
-      <div class="card shadow-lg border-0 h-100">
-        <div class="card-header form-heading">
-          <strong>Solar Locations</strong>
-        </div>
-        <div class="card-body">
-          <table id="solarTable" class="table table-bordered table-striped table-hover text-center">
-            <thead class="table-light">
-              <tr>
-                <th>Solar Loc No.</th>
-                <th>Avg. Estimate Generation</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for row in solar_locations %}
-              <tr>
-                <td>{{ row.0 }}</td>
-                <td>{{ row.1 }}</td>
-              </tr>
-              {% empty %}
-              <tr><td colspan="2">No Data Available</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
+        <div class="detail-card-body-pastel">
+          <div style="height:260px;"><canvas id="landChart"></canvas></div>
         </div>
       </div>
     </div>
 
-    <!-- OEM Wise -->
-    <div class="col-md-6 mb-4">
-      <div class="card shadow-lg border-0 h-100">
-        <div class="card-header form-heading">
-          <strong>OEM Solar Wise Breakup</strong>
+    <div class="col-lg-6">
+      <div class="detail-card-pastel">
+        <div class="detail-card-header-pastel">
+          <div>
+            <h5 class="fw-bold text-dark mb-0"><i class="fa-solid fa-solar-panel text-warning me-2"></i>Solar Locations</h5>
+            <small class="text-muted">Estimated / average generation by solar plant</small>
+          </div>
         </div>
-        <div class="card-body">
-          <table id="oemTable" class="table table-bordered table-striped table-hover text-center">
-            <thead class="table-light">
-              <tr>
-                <th>Capacity (MW)</th>
-                <th>Firm</th>
-                <th>Make</th>
-                <th>Solar Loc. Count</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for row in oem_breakup %}
-              <tr>
-                <td>{{ row.0 }}</td>
-                <td>{{ row.1 }}</td>
-                <td>{{ row.2 }}</td>
-                <td>{{ row.3 }}</td>
-              </tr>
-              {% empty %}
-              <tr><td colspan="4">No Data Available</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
+        <div class="detail-card-body-pastel">
+          <div class="table-responsive">
+            <table id="solarTable" class="table table-pastel w-100">
+              <thead><tr><th>Solar Location</th><th class="text-end">Avg Generation (kWh)</th></tr></thead>
+              <tbody>
+                {% for row in solar_locations %}
+                <tr><td class="fw-semibold">{{ row.0 }}</td><td class="text-end font-monospace fw-bold text-success">{{ row.1|intcomma }}</td></tr>
+                {% empty %}
+                <tr><td colspan="2" class="text-center text-muted py-3">No Data Available</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>
 
+    <div class="col-lg-6">
+      <div class="detail-card-pastel">
+        <div class="detail-card-header-pastel">
+          <div>
+            <h5 class="fw-bold text-dark mb-0"><i class="fa-solid fa-industry text-info me-2"></i>OEM Solar Wise Breakup</h5>
+            <small class="text-muted">Manufacturer &amp; site count summary</small>
+          </div>
+        </div>
+        <div class="detail-card-body-pastel">
+          <div class="table-responsive">
+            <table id="oemTable" class="table table-pastel w-100">
+              <thead><tr><th>Capacity (MW)</th><th>Firm</th><th>Make</th><th class="text-end">Locations</th></tr></thead>
+              <tbody>
+                {% for row in oem_breakup %}
+                <tr><td>{{ row.0 }}</td><td class="fw-semibold">{{ row.1 }}</td><td>{{ row.2 }}</td><td class="text-end font-monospace fw-bold">{{ row.3 }}</td></tr>
+                {% empty %}
+                <tr><td colspan="4" class="text-center text-muted py-3">No Data Available</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
-{% if no_data %}
-<script>
-    Swal.fire({
-        icon: 'info',
-        title: 'No Data Available',
-        text: '{{ no_data_msg }}',
-        confirmButtonColor: '#3085d6'
-    });
-</script>
-{% endif %}
-
-<!-- Styles -->
-<style>
-  .chart-card { border-radius: 15px; }
-  .dataTables_wrapper .dataTables_paginate .paginate_button {
-    padding: 4px 10px;
-    margin: 2px;
-    border-radius: 6px;
-    background: #f8f9fa;
-  }
-  .dataTables_wrapper .dataTables_filter input {
-    border-radius: 8px;
-    padding: 5px 10px;
-    border: 1px solid #ccc;
-  }
-
-  .form-heading {
-    background: linear-gradient(to right, #7b2cbf, #9d4edd);
-    color: #fff;
-    padding: 15px 25px;
-    border-top-left-radius: 15px !important;
-    border-top-right-radius: 15px !important;
-    font-size: 18px;
-    font-weight: 500;
-    text-align: center !important;
-  }
-</style>
-
-<!-- Scripts -->
+<script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels"></script>
-<script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
-
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
 <script>
   const chartData = JSON.parse('{{ data|escapejs }}');
 
@@ -145,10 +179,10 @@
     new Chart(document.getElementById(id), {
       type: 'doughnut',
       data: {
-        labels: labels,
+        labels: labels.length ? labels : ['No Data'],
         datasets: [{
-          data: counts,
-          backgroundColor: colors,
+          data: counts.length ? counts : [1],
+          backgroundColor: counts.length ? colors : ['#e2e8f0'],
           borderWidth: 2,
           borderColor: "#fff"
         }]
@@ -157,6 +191,7 @@
       options: {
         plugins: {
           legend: { position: "bottom" },
+          datalabels: { display: counts.length > 0, color: '#fff', font: { weight: 'bold' } }
         },
         cutout: "65%",
         responsive: true,
@@ -169,8 +204,16 @@
   createDoughnutChart("landChart", chartData.land_labels, chartData.land_counts, ["#a78bfa", "#38bdf8", "#34d399", "#fdba74"]);
 
   $(document).ready(function() {
-    $('#solarTable').DataTable({ pageLength: 5 });
-    $('#oemTable').DataTable({ pageLength: 5 });
+    const dtOpts = {
+      pageLength: 5,
+      lengthMenu: [[5, 10, 25, 50], [5, 10, 25, 50]],
+      lengthChange: true,
+      searching: true,
+      info: true,
+      pagingType: "simple_numbers"
+    };
+    if ($('#solarTable tbody tr td').length > 1) $('#solarTable').DataTable(dtOpts);
+    if ($('#oemTable tbody tr td').length > 1) $('#oemTable').DataTable(dtOpts);
   });
 </script>
 {% endblock %}

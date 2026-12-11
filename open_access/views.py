@@ -3,6 +3,8 @@ from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.http import JsonResponse
+from django.urls import reverse
+from core.energy_context import get_base_template, resolve_energy_context
 from .models import CalculationRecord
 
 
@@ -277,9 +279,10 @@ def calculate_open_access(params):
 
 
 def calculator_view(request):
-    selected_plant_type = request.GET.get("plant_type", "wind")
+    energy = resolve_energy_context(request)
+    selected_plant_type = request.GET.get("plant_type") or energy
     if selected_plant_type not in ["wind", "solar"]:
-        selected_plant_type = "wind"
+        selected_plant_type = energy
 
     default_data = {
         "plant_type": selected_plant_type,
@@ -305,7 +308,12 @@ def calculator_view(request):
         "electricity_duty": 0.0,
     }
 
-    context = {"input": default_data, "result": None}
+    context = {
+        "input": default_data,
+        "result": None,
+        "energy_type": energy,
+        "base_template": get_base_template(energy),
+    }
 
     # Initialize a baseline calculation for defaults
     calc_params = {}
@@ -423,39 +431,41 @@ def calculator_view(request):
                 assured_savings=result["assured_savings"],
             )
 
-            messages.success(request, f"{result.get('plant_type', 'wind').capitalize()} Open Access calculation saved successfully!")
-            return redirect("calculation_history")
+            saved_type = result.get("plant_type", energy)
+            messages.success(request, f"{saved_type.capitalize()} Open Access calculation saved successfully!")
+            return redirect(f"{reverse('calculation_history')}?energy={energy}&plant_type={saved_type}")
 
     return render(request, "calculator.html", context)
 
 
 @login_required
 def calculation_history(request):
+    energy = resolve_energy_context(request)
     per_page = request.GET.get("per_page", 10)
     try:
         per_page = int(per_page)
     except (ValueError, TypeError):
         per_page = 10
 
-    plant_type_filter = request.GET.get("plant_type", "all")
+    plant_type_filter = request.GET.get("plant_type") or energy
     user_records = CalculationRecord.objects.filter(user=request.user)
     
     total_records_count = user_records.count()
     wind_count = user_records.filter(plant_type="wind").count()
     solar_count = user_records.filter(plant_type="solar").count()
     
+    all_records = user_records
+    if plant_type_filter in ["wind", "solar"]:
+        all_records = all_records.filter(plant_type=plant_type_filter)
+    all_records = all_records.order_by("-created_at")
+
     from django.db.models import Avg, Sum
-    stats = user_records.aggregate(
+    stats = all_records.aggregate(
         avg_saving=Avg("per_unit_savings"),
         total_savings=Sum("estimated_savings")
     )
     avg_saving = stats.get("avg_saving") or 0.0
     total_savings = stats.get("total_savings") or 0.0
-
-    all_records = user_records
-    if plant_type_filter in ["wind", "solar"]:
-        all_records = all_records.filter(plant_type=plant_type_filter)
-    all_records = all_records.order_by("-created_at")
 
     paginator = Paginator(all_records, per_page)
     page_number = request.GET.get("page")
@@ -474,16 +484,19 @@ def calculation_history(request):
             "solar_count": solar_count,
             "avg_saving": round(avg_saving, 2),
             "total_savings": round(total_savings, 2),
+            "energy_type": energy,
+            "base_template": get_base_template(energy),
         },
     )
 
 
 @login_required
 def delete_record(request, pk):
+    energy = resolve_energy_context(request)
     record = get_object_or_404(CalculationRecord, id=pk, user=request.user)
     record.delete()
     messages.success(request, "Record deleted successfully!")
-    return redirect("calculation_history")
+    return redirect(f"{reverse('calculation_history')}?energy={energy}")
 
 
 @login_required

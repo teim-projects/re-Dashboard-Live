@@ -510,10 +510,10 @@ body.dark-mode .nav-link.active {
                name="energy_type" 
                id="energy_btn{{ energy.id }}" 
                class="energy-input d-none"
-               {% if request.path == '/'|add:energy.name|lower|add:'/' %}checked{% endif %}>
+               {% if energy.name|lower == 'solar' and '/solar/' in request.path or request.path == '/'|add:energy.name|lower|add:'/' %}checked{% endif %}>
         
         <label for="energy_btn{{ energy.id }}"
-               class="energy-label {% if request.path == '/'|add:energy.name|lower|add:'/' %}active{% endif %}"
+               class="energy-label {% if energy.name|lower == 'solar' and '/solar/' in request.path or request.path == '/'|add:energy.name|lower|add:'/' %}active{% endif %}"
                onclick="window.location.href='{% url energy.name|lower|add:'_dashboard' %}'">
           <i class="fas fa-bolt"></i> {{ energy.name }}
           <span class="check-icon"><i class="fas fa-check"></i></span>
@@ -586,8 +586,43 @@ body.dark-mode .nav-link.active {
       </a>
     </li>
     <li class="nav-item">
-      <a class="nav-link" href="{% url 'wind_dashboard' %}">
+      <a class="nav-link" href="{% url 'solar_dashboard' %}">
         <i class="fas fa-chart-line"></i>&nbsp; Interactive Dashboard
+      </a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link" href="{% url 'user_generation_info' %}">
+        <i class="fas fa-user"></i>&nbsp; Profile Information
+      </a>
+    </li>
+    <li class="nav-item mt-1">
+      <a class="nav-link" data-toggle="collapse" href="#solarGenerationData" role="button">
+        <i class="fas fa-bolt"></i> Generation Data
+        <i class="fas fa-caret-down float-right"></i>
+      </a>
+      <div class="collapse ml-3" id="solarGenerationData">
+        <ul class="nav flex-column">
+          <li class="nav-item">
+            <a class="nav-link" href="{% url 'customer_upload' %}?energy=solar">
+              <i class="fas fa-cloud-upload-alt"></i> Upload Data
+            </a>
+          </li>
+          <li class="nav-item">
+            <a class="nav-link" href="{% url 'Modifydata' %}?energy=solar">
+              <i class="fas fa-edit"></i> Modify Data
+            </a>
+          </li>
+        </ul>
+      </div>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link" href="{% url 'my_preventive_maintenance' %}?energy=solar">
+        <i class="fas fa-database"></i> Manage PM Records
+      </a>
+    </li>
+    <li class="nav-item">
+      <a class="nav-link" href="{% url 'customer_upload_dsm' %}?energy=solar">
+        <i class="fas fa-balance-scale"></i> Upload DSM Data
       </a>
     </li>
     <!-- AI ANALYSIS ICON -->
@@ -599,11 +634,6 @@ body.dark-mode .nav-link.active {
   </div>
   <div class="ai-label">AI Analysis</div>
 </div>
-    <li class="nav-item">
-      <a class="nav-link" href="{% url 'user_generation_info' %}">
-        <i class="fas fa-user"></i>&nbsp; Profile Information
-      </a>
-    </li>
      
 
     <!-- Logout -->
@@ -650,22 +680,22 @@ body.dark-mode .nav-link.active {
       </div>
 
       <div class="modal-body">
-        <a href="{% url 'breakdown_analysis' %}" class="ai-option">
+        <a href="{% url 'breakdown_analysis' %}?energy=solar" class="ai-option">
           <i class="fa-solid fa-triangle-exclamation"></i>
           Breakdown Analysis
         </a>
 
-        <a href="{% url 'user_pm_report_dashboard' %}" class="ai-option">
+        <a href="{% url 'user_pm_report_dashboard' %}?energy=solar" class="ai-option">
           <i class="fa-solid fa-tools"></i>
           Preventive Maintenance
         </a>
 
-        <a href="{% url 'calculation_history' %}" class="ai-option">
+        <a href="{% url 'calculation_history' %}?energy=solar" class="ai-option">
           <i class="fa-solid fa-calculator"></i>
           Open Access Calculator
         </a>
 
-        <a href="#" class="ai-option">
+        <a href="{% url 'dsm_dashboard' %}?energy=solar" class="ai-option">
           <i class="fas fa-balance-scale"></i>
           DSM Charges
         </a>

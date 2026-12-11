@@ -1,65 +1,387 @@
 {% extends "basesolar.html" %}
 {% load static %}
-{% block title %}Solar Installation Summary{% endblock %}
+{% load humanize %}
+
+{% block title %}Solar Executive Fleet Overview{% endblock %}
+
+{% block style_css %}
+{% include "includes/solar_theme_css.html" %}
+{% endblock %}
 
 {% block content %}
-<div class="row gimg">
-  <div class="col-md-12  d-flex justify-content-center align-items-center text-white"
-       style="background-image: url('{% static 'images/solardashboard.webp' %}');
-              background-size: cover;
-              background-repeat: no-repeat;
-              background-position: center;
-              height: 100vh;">
-<h1 class="animated-text text-center">
-  Hello, {{ request.user.username }}!<br>
-  Welcome to Solar Dashboard<i class="fas fa-fan spinning-fan ms-3"></i>
-</h1>
+<div class="container-fluid solar-page-wrap">
 
-
-
+  <!-- EXECUTIVE BANNER -->
+  <div class="exec-banner">
+    <div class="row align-items-center">
+      <div class="col-lg-8 col-md-7">
+        <div class="d-flex align-items-center gap-2 mb-2">
+          <span class="badge bg-warning text-dark px-3 py-1 fw-bold" style="font-size: 11px;">
+            <i class="fa-solid fa-gauge-high me-1"></i> EXECUTIVE FLEET OVERVIEW
+          </span>
+          <span class="text-white-50 small">Solar Plant Intelligence</span>
+        </div>
+        <h2 class="fw-bold mb-1">
+          Welcome back, {{ request.user.username }}!
+          <i class="fa-solid fa-sun spin-sun ms-2 text-warning opacity-75"></i>
+        </h2>
+        <p class="text-white-50 mb-0 small">
+          Unified solar fleet generation monitoring, PLF efficiency tracking, weather impact &amp; outage analytics across active plants.
+        </p>
+      </div>
+      <div class="col-lg-4 col-md-5 text-md-end mt-3 mt-md-0">
+        <div class="d-inline-flex gap-2 flex-wrap">
+          <a href="{% url 'solar_dashboard_genration' %}" class="btn btn-primary btn-sm px-3 py-2 rounded-pill shadow-sm">
+            <i class="fa-solid fa-bolt-lightning me-1"></i> Energy Analysis
+          </a>
+          <a href="{% url 'solar_overall_breakdown_analysis' %}" class="btn btn-outline-light btn-sm px-3 py-2 rounded-pill">
+            <i class="fa-solid fa-screwdriver-wrench me-1"></i> Breakdown
+          </a>
+        </div>
+      </div>
+    </div>
   </div>
+
+  <!-- UNIFIED 6-PILL FILTER BAR (Matches Wind Filter Bar) -->
+  {% include "includes/solar_filter_bar.html" %}
+
+  <!-- 6-METRIC KPI DECK -->
+  <div class="row g-3 mb-4">
+    <div class="col-xl-2 col-md-4 col-sm-6">
+      <div class="kpi-stat-card">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Total Yield</span>
+          <div class="stat-bubble bg-success-subtle text-success"><i class="fa-solid fa-bolt-lightning"></i></div>
+        </div>
+        <h4 class="fw-bold text-dark mb-0 font-monospace">{{ total_generation|intcomma }}</h4>
+        <small class="text-success fw-semibold mt-1 d-block"><i class="fa-solid fa-circle-check me-1"></i>kWh Generated</small>
+      </div>
+    </div>
+
+    <div class="col-xl-2 col-md-4 col-sm-6">
+      <div class="kpi-stat-card">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Avg Daily</span>
+          <div class="stat-bubble bg-warning-subtle text-warning"><i class="fa-solid fa-sun"></i></div>
+        </div>
+        <h4 class="fw-bold text-dark mb-0 font-monospace">{{ avg_daily_generation|intcomma }}</h4>
+        <small class="text-warning fw-semibold mt-1 d-block"><i class="fa-solid fa-chart-simple me-1"></i>kWh / Day</small>
+      </div>
+    </div>
+
+    <div class="col-xl-2 col-md-4 col-sm-6">
+      <div class="kpi-stat-card">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Fleet PLF</span>
+          <div class="stat-bubble bg-info-subtle text-info"><i class="fa-solid fa-percent"></i></div>
+        </div>
+        <h3 class="fw-bold text-dark mb-0 font-monospace">{{ fleet_plf }}%</h3>
+        <small class="text-info fw-semibold mt-1 d-block"><i class="fa-solid fa-chart-line me-1"></i>Load Factor</small>
+      </div>
+    </div>
+
+    <div class="col-xl-2 col-md-4 col-sm-6">
+      <div class="kpi-stat-card">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Plant Avail.</span>
+          <div class="stat-bubble bg-primary-subtle text-primary"><i class="fa-solid fa-shield-halved"></i></div>
+        </div>
+        <h3 class="fw-bold text-dark mb-0 font-monospace">{{ fleet_avail }}%</h3>
+        <small class="text-primary fw-semibold mt-1 d-block"><i class="fa-solid fa-check me-1"></i>Availability</small>
+      </div>
+    </div>
+
+    <div class="col-xl-2 col-md-4 col-sm-6">
+      <div class="kpi-stat-card">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Total Downtime</span>
+          <div class="stat-bubble bg-danger-subtle text-danger"><i class="fa-solid fa-hourglass-half"></i></div>
+        </div>
+        <h4 class="fw-bold text-dark mb-0 font-monospace">{{ total_downtime|intcomma }}</h4>
+        <small class="text-danger fw-semibold mt-1 d-block"><i class="fa-solid fa-clock-rotate-left me-1"></i>Hours Outage</small>
+      </div>
+    </div>
+
+    <div class="col-xl-2 col-md-4 col-sm-6">
+      <div class="kpi-stat-card">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Active Sites</span>
+          <div class="stat-bubble bg-secondary-subtle text-secondary"><i class="fa-solid fa-solar-panel"></i></div>
+        </div>
+        <h3 class="fw-bold text-dark mb-0 font-monospace">{{ site_count }}</h3>
+        <small class="text-muted fw-semibold mt-1 d-block"><i class="fa-solid fa-network-wired me-1"></i>Solar Plants</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHARTS ROW 1: SITE RANKING & MONTHLY TREND -->
+  <div class="row g-4 mb-4">
+    <div class="col-xl-5 col-lg-12">
+      <div class="chart-box h-100 d-flex flex-column mb-0">
+        <div class="chart-box-header d-flex justify-content-between align-items-center">
+          <div>
+            <div class="d-flex align-items-center gap-2">
+              <i class="fa-solid fa-trophy text-warning"></i>
+              <h5 class="fw-bold text-dark mb-0">Site Generation Ranking</h5>
+            </div>
+            <small class="text-muted">Total energy yield distribution across sites</small>
+          </div>
+          <span class="badge bg-warning-subtle text-warning px-3 py-1 fw-bold">Site Bar</span>
+        </div>
+        <div class="card-body p-3 flex-grow-1">
+          <div id="solarSiteRankChart" style="min-height: 360px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-7 col-lg-12">
+      <div class="chart-box h-100 d-flex flex-column mb-0">
+        <div class="chart-box-header d-flex justify-content-between align-items-center">
+          <div>
+            <div class="d-flex align-items-center gap-2">
+              <i class="fa-solid fa-chart-area text-success"></i>
+              <h5 class="fw-bold text-dark mb-0">Monthly Generation Trend</h5>
+            </div>
+            <small class="text-muted">Monthly kWh trajectory across reporting cycle</small>
+          </div>
+          <span class="badge bg-success-subtle text-success px-3 py-1 fw-bold">Area Spline</span>
+        </div>
+        <div class="card-body p-3 flex-grow-1">
+          <div id="solarMonthlyTrendChart" style="min-height: 360px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHARTS ROW 2: YEARLY YIELD & DOWNTIME SPLIT -->
+  <div class="row g-4 mb-4">
+    <div class="col-xl-6 col-lg-12">
+      <div class="chart-box h-100 d-flex flex-column mb-0">
+        <div class="chart-box-header d-flex justify-content-between align-items-center">
+          <div>
+            <div class="d-flex align-items-center gap-2">
+              <i class="fa-solid fa-calendar-check text-primary"></i>
+              <h5 class="fw-bold text-dark mb-0">Yearly Generation Comparison</h5>
+            </div>
+            <small class="text-muted">Annual cumulative solar yield (kWh)</small>
+          </div>
+          <span class="badge bg-primary-subtle text-primary px-3 py-1 fw-bold">Annual</span>
+        </div>
+        <div class="card-body p-3 flex-grow-1">
+          <div id="solarYearlyChart" style="min-height: 300px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-6 col-lg-12">
+      <div class="chart-box h-100 d-flex flex-column mb-0">
+        <div class="chart-box-header d-flex justify-content-between align-items-center">
+          <div>
+            <div class="d-flex align-items-center gap-2">
+              <i class="fa-solid fa-clock text-danger"></i>
+              <h5 class="fw-bold text-dark mb-0">Downtime Loss Breakdown</h5>
+            </div>
+            <small class="text-muted">Grid Fault (GF), Forced Maint (FM), Scheduled (S), Unplanned (U)</small>
+          </div>
+          <span class="badge bg-danger-subtle text-danger px-3 py-1 fw-bold">Outage Mix</span>
+        </div>
+        <div class="card-body p-3 flex-grow-1">
+          <div id="solarDowntimeChart" style="min-height: 300px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RECENT GENERATION LOG & NAVIGATION HUB -->
+  <div class="row g-4">
+    <div class="col-xl-7 col-lg-12">
+      <div class="chart-box h-100 mb-0">
+        <div class="chart-box-header d-flex justify-content-between align-items-center">
+          <div>
+            <div class="d-flex align-items-center gap-2">
+              <i class="fa-solid fa-table-list text-info"></i>
+              <h5 class="fw-bold text-dark mb-0">Recent Solar Generation Records</h5>
+            </div>
+            <small class="text-muted">Latest daily plant generation entries</small>
+          </div>
+          <a href="{% url 'solar_dashboard_genration' %}" class="btn btn-sm btn-link text-primary text-decoration-none fw-bold">
+            Full Analytics &rarr;
+          </a>
+        </div>
+        <div class="card-body p-3 pb-0">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <span id="recentCountBadge" class="badge bg-light text-secondary border fw-semibold px-3 py-2">{{ recent_rows|length }} records</span>
+            <div class="solar-pg-toolbar">
+              <input type="search" id="recentSearch" class="solar-pg-search" placeholder="Search site or date...">
+              <select id="recentPageSize" class="solar-pg-select" aria-label="Rows per page">
+                <option value="5">5 / page</option>
+                <option value="10" selected>10 / page</option>
+                <option value="25">25 / page</option>
+                <option value="50">50 / page</option>
+              </select>
+              <button type="button" id="recentCsvBtn" class="solar-pg-csv"><i class="fa-solid fa-download me-1"></i>CSV</button>
+            </div>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-sm table-hover align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Site</th>
+                  <th class="text-end">Generation (kWh)</th>
+                  <th class="text-end">PLF (%)</th>
+                </tr>
+              </thead>
+              <tbody id="recentTableBody">
+                {% for row in recent_rows|slice:":10" %}
+                <tr>
+                  <td class="font-monospace text-muted small">{{ row.date }}</td>
+                  <td><strong class="text-dark">{{ row.site }}</strong></td>
+                  <td class="text-end font-monospace fw-bold text-success">{{ row.generation|intcomma }}</td>
+                  <td class="text-end font-monospace">{{ row.plf }}%</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" class="text-center text-muted py-4">No solar generation records found.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="solar-pg-footer">
+          <span id="recentRangeInfo" class="solar-pg-range">Showing 0 of 0 records</span>
+          <div id="recentPagination" class="solar-pg-nav"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-5 col-lg-12">
+      <div class="chart-box h-100 p-4 mb-0">
+        <h5 class="fw-bold text-dark mb-3"><i class="fa-solid fa-compass text-primary me-2"></i>Solar Analytics Modules</h5>
+        <div class="d-flex flex-column gap-3">
+          <a href="{% url 'solar_dashboard_genration' %}" class="quick-link-card">
+            <div class="stat-bubble bg-primary-subtle text-primary"><i class="fa-solid fa-bolt-lightning"></i></div>
+            <div class="flex-grow-1">
+              <strong class="text-dark d-block">Generation Analytics</strong>
+              <small class="text-muted">Yearly treemap, monthly distribution &amp; raw table</small>
+            </div>
+            <i class="fa-solid fa-chevron-right text-muted"></i>
+          </a>
+
+          <a href="{% url 'solar_plf_dashboard' %}" class="quick-link-card">
+            <div class="stat-bubble bg-info-subtle text-info"><i class="fa-solid fa-percent"></i></div>
+            <div class="flex-grow-1">
+              <strong class="text-dark d-block">PLF Performance</strong>
+              <small class="text-muted">Quarterly, monthly &amp; yearly plant load factor</small>
+            </div>
+            <i class="fa-solid fa-chevron-right text-muted"></i>
+          </a>
+
+          <a href="{% url 'solar_trend_analysis' %}" class="quick-link-card">
+            <div class="stat-bubble bg-success-subtle text-success"><i class="fa-solid fa-chart-line"></i></div>
+            <div class="flex-grow-1">
+              <strong class="text-dark d-block">Trend &amp; Radiation Analysis</strong>
+              <small class="text-muted">Multi-year yield, availability &amp; radiation scatter</small>
+            </div>
+            <i class="fa-solid fa-chevron-right text-muted"></i>
+          </a>
+
+          <a href="{% url 'solar_generation_report' %}" class="quick-link-card">
+            <div class="stat-bubble bg-warning-subtle text-warning"><i class="fa-solid fa-file-lines"></i></div>
+            <div class="flex-grow-1">
+              <strong class="text-dark d-block">Generation Pivot Report</strong>
+              <small class="text-muted">Quarter-wise &amp; month-wise structured summary</small>
+            </div>
+            <i class="fa-solid fa-chevron-right text-muted"></i>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
 </div>
 
-<!-- Animation Styles -->       
-<style>
-  .gimg {
-  margin: 0;
-  padding: 0;
-  overflow-x: hidden; /* Prevent horizontal scrollbar */
-}
-  .animated-text {
-    animation: fadeInUp 2s ease-out;
-    font-size: 2.5rem;
-    font-weight: bold;
-    text-shadow: 2px 2px 8px rgba(0, 0, 0, 0.6);
+{% include "includes/solar_table_paginator.html" %}
+<script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const recentRows = {{ recent_rows_json|default:"[]"|safe }};
+  if (window.SolarTablePaginator) {
+    SolarTablePaginator.create({
+      rows: recentRows,
+      tbodyId: "recentTableBody",
+      searchInputId: "recentSearch",
+      pageSizeSelectId: "recentPageSize",
+      countBadgeId: "recentCountBadge",
+      rangeInfoId: "recentRangeInfo",
+      paginationNavId: "recentPagination",
+      csvBtnId: "recentCsvBtn",
+      csvFilename: "solar_recent_generation.csv",
+      csvHeaders: ["Date", "Site", "Generation (kWh)", "PLF (%)"],
+      getCsvRow: (r) => [r.date, r.site, r.generation, r.plf],
+      getSearchText: (r) => `${r.date} ${r.site}`,
+      defaultPageSize: 10,
+      emptyColspan: 4,
+      emptyMessage: "No solar generation records found.",
+      renderRow: (r, _idx, esc) => `
+        <tr>
+          <td class="font-monospace text-muted small">${esc(r.date)}</td>
+          <td><strong class="text-dark">${esc(r.site)}</strong></td>
+          <td class="text-end font-monospace fw-bold text-success">${Number(r.generation || 0).toLocaleString()}</td>
+          <td class="text-end font-monospace">${Number(r.plf || 0).toFixed(2)}%</td>
+        </tr>`,
+    });
   }
+  const siteLabels = JSON.parse('{{ site_labels_json|escapejs }}');
+  const siteValues = JSON.parse('{{ site_values_json|escapejs }}');
+  const monthlyLabels = JSON.parse('{{ monthly_labels_json|escapejs }}');
+  const monthlyValues = JSON.parse('{{ monthly_values_json|escapejs }}');
+  const yearlyLabels = JSON.parse('{{ yearly_labels_json|escapejs }}');
+  const yearlyValues = JSON.parse('{{ yearly_values_json|escapejs }}');
+  const downtimeValues = JSON.parse('{{ downtime_values_json|escapejs }}');
 
-  .spinning-fan {
-    font-size: 2.5rem;
-    color: #ffffff;
-    animation: spinFan 6s linear infinite;
-    text-shadow: 0px 0px 5px  black;
-  }
- 
-  @keyframes spinFan {
-    from {
-      transform: rotate(0deg);
-    }
-    to {
-      transform: rotate(360deg);
-    }
-  }
+  new ApexCharts(document.querySelector("#solarSiteRankChart"), {
+    chart: { type: "bar", height: 350, toolbar: { show: false } },
+    series: [{ name: "Generation (kWh)", data: siteValues }],
+    xaxis: { categories: siteLabels },
+    plotOptions: { bar: { horizontal: true, borderRadius: 6, distributed: true } },
+    colors: ["#818cf8", "#34d399", "#fbbf24", "#38bdf8", "#a78bfa"],
+    dataLabels: { enabled: true, formatter: v => Math.round(v).toLocaleString() },
+    legend: { show: false },
+    noData: { text: "No site generation data available" }
+  }).render();
 
-  @keyframes fadeInUp {
-    0% {
-      opacity: 0;
-      transform: translateY(30px);
-    }
-    100% {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-  
-</style>
+  new ApexCharts(document.querySelector("#solarMonthlyTrendChart"), {
+    chart: { type: "area", height: 350, toolbar: { show: false } },
+    series: [{ name: "Monthly Yield (kWh)", data: monthlyValues }],
+    xaxis: { categories: monthlyLabels },
+    stroke: { curve: "smooth", width: 3 },
+    colors: ["#34d399"],
+    fill: { type: "gradient", gradient: { shadeIntensity: 1, opacityFrom: 0.45, opacityTo: 0.05 } },
+    dataLabels: { enabled: false },
+    yaxis: { labels: { formatter: v => Math.round(v).toLocaleString() } },
+    noData: { text: "No monthly trend data available" }
+  }).render();
+
+  new ApexCharts(document.querySelector("#solarYearlyChart"), {
+    chart: { type: "bar", height: 290, toolbar: { show: false } },
+    series: [{ name: "Annual Generation (kWh)", data: yearlyValues }],
+    xaxis: { categories: yearlyLabels },
+    plotOptions: { bar: { borderRadius: 8, columnWidth: "45%", distributed: true } },
+    colors: ["#818cf8", "#38bdf8", "#34d399", "#fbbf24"],
+    dataLabels: { enabled: true, formatter: v => Math.round(v).toLocaleString() },
+    legend: { show: false },
+    noData: { text: "No yearly data available" }
+  }).render();
+
+  const dtTotal = downtimeValues.reduce((a, b) => a + b, 0);
+  new ApexCharts(document.querySelector("#solarDowntimeChart"), {
+    chart: { type: "donut", height: 290 },
+    series: dtTotal > 0 ? downtimeValues : [],
+    labels: ["GF (Grid Fault)", "FM (Forced Maint.)", "S (Scheduled)", "U (Unplanned)"],
+    colors: ["#818cf8", "#fb7185", "#fbbf24", "#34d399"],
+    legend: { position: "bottom" },
+    noData: { text: "No downtime hours recorded" }
+  }).render();
+});
+</script>
 {% endblock %}

@@ -1,503 +1,610 @@
 {% extends "basesolar.html" %}
 {% load static %}
 
-{% block content %}
+{% block title %}Solar Generation Report{% endblock %}
 
-<script src="https://d3js.org/d3.v7.min.js"></script>
-
+{% block style_css %}
+{% include "includes/solar_theme_css.html" %}
 <style>
-
-:root{
-    --bg:#f2f0ff;
-    --card:#e6e2ff;
-    --panel:#d2cbff;
-    --primary:#4a3aff;
-    --kpi-bg:#c4baff;
-    --text:#1d1b33;
-}
-
-.container{
-    max-width:1350px;
-    margin:30px auto;
-    padding:10px;
-}
-
-/* ---------- KPI CARDS ---------- */
-.kpi-grid{
-    display:grid;
-    grid-template-columns:repeat(3,1fr);
-    gap:16px;
-}
-
-.kpi{
-    background:var(--kpi-bg);
-    padding:20px;
-    border-radius:14px;
-    box-shadow:0 4px 16px rgba(0,0,0,0.15);
-}
-.kpi-title{
-    font-size:14px;
-    font-weight:600;
-    color:#2d2b3c;
-}
-.kpi-value{
-    font-size:46px;
-    font-weight:800;
-    margin-top:3px;
-    color:#02021b;
-}
-
-/* ---------- FILTER PANEL ---------- */
-.filter-panel{
-    background:var(--panel);
-    padding:16px;
-    border-radius:14px;
-    display:flex;
-    gap:14px;
-    align-items:flex-end;
-    flex-wrap:wrap; /* FIX: prevents overflow */
-    box-shadow:0 4px 16px rgba(0,0,0,0.15);
-}
-
-.filter-panel label{
-    font-size:13px;
-    font-weight:700;
-    color:#2b2a3a;
-}
-.filter-panel select{
-    padding:8px;
-    border-radius:8px;
-    border:1px solid #ccc;
-    background:white;
-    min-width:110px;
-}
-
-/* Buttons always stay inside layout */
-.btn-group{
-    display:flex;
-    gap:10px;
-    margin-left:auto;
-}
-
-.filter-panel button{
-    padding:8px 16px;
-    background:var(--primary);
-    color:white;
-    font-weight:600;
-    border-radius:8px;
-    border:none;
-    white-space:nowrap;
-}
-
-/* ---------- MAIN GRID ---------- */
-.main-grid{
-    display:grid;
-    grid-template-columns:1fr 520px;
-    gap:16px;
-    margin-top:20px;
-}
-
-.card{
-    background:var(--card);
-    padding:16px;
-    border-radius:14px;
-    box-shadow:0 4px 16px rgba(0,0,0,0.15);
-}
-
-.card-title{
-    font-weight:700;
-    margin-bottom:8px;
-    font-size:16px;
-}
-
-/* ---------- PIVOT ---------- */
-.pivot{
-    max-height:260px;
-    overflow-y:auto;
-    background:white;
-    border-radius:12px;
-    padding:12px;
-    font-size:14px;
-}
-.pivot-year{
-    font-weight:800;
-    font-size:15px;
-    margin-top:10px;
-}
-.pivot-quarter{
-    margin-left:16px;
-    font-weight:700;
-    margin-top:4px;
-}
-.pivot-month{
-    margin-left:34px;
-}
-
-/* ---------- TOOLTIP ---------- */
-.tooltip{
-    position:fixed;
-    padding:12px 16px;
-    background:white;
-    border-radius:12px;
-    box-shadow:0 6px 22px rgba(0,0,0,0.25);
-    display:none;
-    opacity:0;
-    transition:opacity 0.1s ease-in-out;
-    font-size:14px;
-    z-index:9999;
-}
-.tooltip.visible{
-    display:block;
-    opacity:1;
-}
-
+  .pivot-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .pivot-search {
+    position: relative;
+    min-width: 210px;
+  }
+  .pivot-search i {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    font-size: 0.82rem;
+  }
+  .pivot-search input {
+    width: 100%;
+    padding: 6px 12px 6px 32px;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    font-size: 0.82rem;
+    color: #1e293b;
+  }
+  .pivot-search input:focus {
+    outline: none;
+    background: #ffffff;
+    border-color: #6366f1;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
+  }
+  .pivot-pill-group {
+    display: inline-flex;
+    background: #f1f5f9;
+    padding: 3px;
+    border-radius: 10px;
+    gap: 2px;
+  }
+  .pivot-pill-btn {
+    border: none;
+    background: transparent;
+    color: #64748b;
+    font-size: 0.76rem;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .pivot-pill-btn.active {
+    background: #ffffff;
+    color: #4338ca;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+  }
+  .pivot-row-quarter {
+    background: linear-gradient(90deg, #eef2ff 0%, #f8fafc 100%) !important;
+    border-left: 4px solid #6366f1;
+  }
+  .pivot-row-quarter td {
+    font-weight: 700;
+    color: #1e293b;
+  }
+  .pivot-row-month td {
+    border-left: 4px solid transparent;
+  }
+  .pivot-row-month:hover {
+    background-color: #f8fafc;
+  }
+  .pivot-year-badge {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    background: #e0e7ff;
+    color: #3730a3;
+  }
+  .pivot-qtr-badge {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 8px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    background: #ecfeff;
+    color: #0e7490;
+    border: 1px solid #cffafe;
+  }
+  .pivot-share-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 130px;
+  }
+  .pivot-share-track {
+    flex: 1;
+    height: 7px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .pivot-share-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.35s ease;
+  }
+  .pivot-pag-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-top: 14px;
+    margin-top: 14px;
+    border-top: 1px solid #eef2f9;
+  }
+  .pivot-pag-summary {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #475569;
+    background: #f4f7fc;
+    border: 1px solid #e2e8f0;
+    padding: 5px 12px;
+    border-radius: 999px;
+  }
+  .pivot-pag-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+  }
+  .pivot-pag-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 9px;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #334155;
+    font-size: 0.8rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .pivot-pag-btn:hover:not(:disabled) {
+    border-color: #818cf8;
+    color: #4338ca;
+    background: #eef2ff;
+  }
+  .pivot-pag-btn.active {
+    background: #4f46e5;
+    border-color: #4f46e5;
+    color: #ffffff;
+  }
+  .pivot-pag-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .rep-kpi-card {
+    position: relative;
+    overflow: hidden;
+    border-top: 3px solid transparent;
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+  }
+  .rep-kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+  }
+  .rep-kpi-green  { border-top-color: #10b981; }
+  .rep-kpi-blue   { border-top-color: #3b82f6; }
+  .rep-kpi-amber  { border-top-color: #f59e0b; }
+  .rep-kpi-indigo { border-top-color: #6366f1; }
+  .rep-stat-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: 999px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #334155;
+  }
 </style>
+{% endblock %}
 
-<div class="container">
+{% block content %}
+<div class="container-fluid solar-page-wrap">
 
-    <!-- KPI + Filters -->
-    <div style="display:flex; gap:16px; margin-top:60px;">
-        
-        <!-- KPI Cards -->
-        <div style="flex:1;">
-            <div class="kpi-grid">
-                <div class="kpi">
-                    <div class="kpi-title">Daily Avg</div>
-                    <div class="kpi-value" id="kpi-daily">0</div>
-                </div>
-                <div class="kpi">
-                    <div class="kpi-title">Monthly Avg</div>
-                    <div class="kpi-value" id="kpi-monthly">0</div>
-                </div>
-                <div class="kpi">
-                    <div class="kpi-title">Yearly Avg</div>
-                    <div class="kpi-value" id="kpi-yearly">0</div>
-                </div>
-            </div>
+  <div class="page-header-card">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-primary-subtle text-primary fw-bold px-2 py-1" style="font-size: 11px;">
+            <i class="fa-solid fa-file-lines me-1"></i>STRUCTURED GENERATION REPORT
+          </span>
+          <span class="text-muted small">Quarter &amp; Monthly Pivot Summary</span>
         </div>
+        <h3 class="fw-bold text-dark mt-1 mb-0">Solar Generation Report</h3>
+        <p class="text-muted small mb-0">Average daily/monthly/yearly benchmarks, quarterly pivot breakdown &amp; multi-year trend</p>
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="rep-stat-chip"><i class="fa-solid fa-solar-panel text-primary"></i><span id="hdr-sites">0 Sites</span></span>
+        <span class="rep-stat-chip"><i class="fa-solid fa-calendar text-success"></i><span id="hdr-years">0 Years</span></span>
+        <span class="rep-stat-chip"><i class="fa-solid fa-database text-info"></i><span id="hdr-records">0 Records</span></span>
+      </div>
+    </div>
+  </div>
 
-        <!-- Filters -->
-        <div style="width:380px;">
-            <div class="filter-panel">
+  {% include "includes/solar_filter_bar.html" %}
 
-                <div>
-                    <label>Year</label>
-                    <select id="filter-year"><option value="">All</option></select>
-                </div>
-
-                <div>
-                    <label>Quarter</label>
-                    <select id="filter-quarter">
-                        <option value="">All</option>
-                        <option value="Q1">Q1</option>
-                        <option value="Q2">Q2</option>
-                        <option value="Q3">Q3</option>
-                        <option value="Q4">Q4</option>
-                    </select>
-                </div>
-
-                <div>
-                    <label>Day</label>
-                    <select id="filter-day"><option value="">All</option></select>
-                </div>
-
-                <!-- FIXED BUTTON SECTION -->
-                <div class="btn-group">
-                    <button id="btn-apply">Apply</button>
-                    <button id="btn-reset" style="background:#444;">Reset</button>
-                </div>
-
-            </div>
+  <!-- 4-CARD KPI DECK -->
+  <div class="row g-3 mb-4">
+    <div class="col-xl-3 col-md-6">
+      <div class="kpi-card rep-kpi-card rep-kpi-green h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Avg Daily Generation</span>
+          <div class="kpi-icon-bubble bg-success-subtle text-success"><i class="fa-solid fa-sun"></i></div>
         </div>
+        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpi-daily">0</h3>
+        <small class="text-success fw-semibold mt-2 d-block">kWh / Day Average</small>
+      </div>
     </div>
 
-    <!-- MAIN GRID: Pivot + Yearly + Monthly -->
-    <div class="main-grid">
-
-        <div style="display:grid; gap:16px;">
-
-            <!-- Pivot Table -->
-            <div class="card">
-                <div class="card-title">Pivot Table (Year → Quarter → Month)</div>
-                <div id="pivot-table" class="pivot"></div>
-            </div>
-
-            <!-- Yearly Chart -->
-            <div class="card">
-                <div class="card-title">Yearly Generation & PLF</div>
-                <div id="yearly-chart" style="height:280px;"></div>
-            </div>
-
+    <div class="col-xl-3 col-md-6">
+      <div class="kpi-card rep-kpi-card rep-kpi-blue h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Avg Monthly Generation</span>
+          <div class="kpi-icon-bubble bg-primary-subtle text-primary"><i class="fa-solid fa-calendar-check"></i></div>
         </div>
-
-        <!-- Monthly Chart -->
-        <div class="card">
-            <div class="card-title">Monthly Generation</div>
-            <div id="monthly-chart" style="height:550px;"></div>
-        </div>
-
+        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpi-monthly">0</h3>
+        <small class="text-primary fw-semibold mt-2 d-block">kWh / Month Average</small>
+      </div>
     </div>
+
+    <div class="col-xl-3 col-md-6">
+      <div class="kpi-card rep-kpi-card rep-kpi-amber h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Avg Yearly Generation</span>
+          <div class="kpi-icon-bubble bg-warning-subtle text-warning"><i class="fa-solid fa-chart-line"></i></div>
+        </div>
+        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpi-yearly">0</h3>
+        <small class="text-warning fw-semibold mt-2 d-block">kWh / Year Average</small>
+      </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6">
+      <div class="kpi-card rep-kpi-card rep-kpi-indigo h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Total Cumulative Yield</span>
+          <div class="kpi-icon-bubble bg-info-subtle text-info"><i class="fa-solid fa-bolt"></i></div>
+        </div>
+        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpi-total">0</h3>
+        <small class="text-info fw-semibold mt-2 d-block">Total kWh Across Selection</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHARTS -->
+  <div class="row g-4 mb-4">
+    <div class="col-xl-7">
+      <div class="visual-card h-100 mb-0">
+        <div class="visual-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <h5 class="fw-bold text-dark mb-0">Monthly Generation Trend</h5>
+            <small class="text-muted">Year-wise monthly generation curves (kWh)</small>
+          </div>
+          <div class="pivot-pill-group" role="group" aria-label="Monthly chart mode">
+            <button type="button" class="pivot-pill-btn active" data-monthly-mode="area">Smooth Area</button>
+            <button type="button" class="pivot-pill-btn" data-monthly-mode="bar">Monthly Bar</button>
+          </div>
+        </div>
+        <div class="card-body p-3"><div id="monthlyChart" style="min-height: 340px;"></div></div>
+      </div>
+    </div>
+    <div class="col-xl-5">
+      <div class="visual-card h-100 mb-0">
+        <div class="visual-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <h5 class="fw-bold text-dark mb-0">Yearly Generation Total</h5>
+            <small class="text-muted">Annual cumulative yield comparison (kWh)</small>
+          </div>
+          <span id="yoyBadge" class="badge bg-success-subtle text-success px-3 py-1 fw-bold">Annual Sum</span>
+        </div>
+        <div class="card-body p-3"><div id="yearlyChart" style="min-height: 340px;"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PIVOT TABLE -->
+  <div class="visual-card mb-0">
+    <div class="visual-card-header d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <div class="d-flex align-items-center gap-2">
+          <h5 class="fw-bold text-dark mb-0">Quarter &amp; Month Pivot Breakdown</h5>
+          <span class="badge bg-primary-subtle text-primary rounded-pill px-2 py-1" id="pivotTotalBadge" style="font-size:0.72rem;">0 rows</span>
+        </div>
+        <small class="text-muted">Hierarchical generation totals with share % &amp; pagination</small>
+      </div>
+
+      <div class="pivot-toolbar">
+        <div class="pivot-pill-group" role="group" aria-label="Row level filter">
+          <button type="button" class="pivot-pill-btn active" data-pivot-level="all">All</button>
+          <button type="button" class="pivot-pill-btn" data-pivot-level="quarter">Quarters</button>
+          <button type="button" class="pivot-pill-btn" data-pivot-level="month">Months</button>
+        </div>
+
+        <div class="pivot-search">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="text" id="pivotSearchInput" placeholder="Search year, quarter, month...">
+        </div>
+
+        <div class="d-inline-flex align-items-center gap-1">
+          <span class="small fw-semibold text-muted">Rows:</span>
+          <select id="pivotPageSize" class="form-select form-select-sm" style="width:auto; border-radius:9px; font-weight:700;">
+            <option value="8">8</option>
+            <option value="12" selected>12</option>
+            <option value="20">20</option>
+            <option value="50">50</option>
+          </select>
+        </div>
+
+        <button type="button" id="pivotExportBtn" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-semibold">
+          <i class="fa-solid fa-file-csv me-1"></i> Export CSV
+        </button>
+      </div>
+    </div>
+
+    <div class="card-body p-3">
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Year</th>
+              <th>Quarter</th>
+              <th>Month / Level</th>
+              <th style="min-width:160px;">Share of Max</th>
+              <th class="text-end">Total Generation (kWh)</th>
+            </tr>
+          </thead>
+          <tbody id="pivotBody"></tbody>
+        </table>
+      </div>
+
+      <div class="pivot-pag-footer">
+        <div class="pivot-pag-summary" id="pivotPagSummary">Showing 0 of 0 rows</div>
+        <div class="pivot-pag-buttons" id="pivotPagButtons"></div>
+      </div>
+    </div>
+  </div>
 </div>
 
-<!-- Global Tooltip -->
-<div id="tooltip" class="tooltip"></div>
-
+<script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
 <script>
-/* ---------------- Tooltip ---------------- */
-const tooltip = d3.select("#tooltip");
-
-function showTooltip(event, html){
-    const [x,y] = d3.pointer(event, document.body);
-    tooltip.html(html)
-        .style("left",(x+20)+"px")
-        .style("top",(y+20)+"px")
-        .classed("visible",true);
-}
-function hideTooltip(){
-    tooltip.classed("visible",false);
-}
-
-/* ---------------- API ---------------- */
-// ✅ Correct URL from Django
 const API = "{% url 'api_generation_report' %}";
+let monthlyChart = null, yearlyChart = null, lastReportData = null, monthlyChartMode = "area";
+let allPivotRows = [], pivotLevelFilter = "all", pivotSearchQuery = "", pivotPage = 1, pivotPageSize = 12, maxPivotVal = 1;
 
-let state = {};
-
-/* ---------------- Helpers ---------------- */
-function fmtNumber(n){
-    n = Number(n) || 0;
-    if(n >= 1e6) return (n/1e6).toFixed(2)+"M";
-    if(n >= 1e3) return (n/1e3).toFixed(1)+"K";
-    return n.toLocaleString();
+function fmtNumber(n) {
+  n = Number(n) || 0;
+  if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + "K";
+  return Math.round(n).toLocaleString();
 }
 
-/* ---------------- Filters ---------------- */
-const filterYear = document.getElementById("filter-year");
-const filterQuarter = document.getElementById("filter-quarter");
-const filterDay = document.getElementById("filter-day");
-
-function populateFilters(){
-    if(!state.years) return;
-    filterYear.innerHTML = "<option value=''>All</option>";
-    state.years.forEach(y=>{
-        filterYear.innerHTML += `<option value="${y}">${y}</option>`;
-    });
+function getFilteredPivotRows() {
+  const q = pivotSearchQuery.trim().toLowerCase();
+  return allPivotRows.filter(r => {
+    if (pivotLevelFilter !== "all" && r.type !== pivotLevelFilter) return false;
+    if (!q) return true;
+    const text = `${r.year} ${r.quarter} ${r.type === "quarter" ? "Quarter Subtotal" : r.month}`.toLowerCase();
+    return text.includes(q);
+  });
 }
 
-/* ---------------- Fetch Data ---------------- */
-async function fetchData(){
-    try {
-        const params = new URLSearchParams();
-        if(filterYear.value) params.append("year", filterYear.value);
-        if(filterQuarter.value) params.append("quarter", filterQuarter.value);
-        if(filterDay.value) params.append("day", filterDay.value);
+function renderPivotTable() {
+  const tbody = document.getElementById("pivotBody");
+  const filtered = getFilteredPivotRows();
+  const total = filtered.length;
+  const totalPages = Math.max(1, Math.ceil(total / pivotPageSize));
+  if (pivotPage > totalPages) pivotPage = totalPages;
 
-        const url = API + "?" + params.toString();
-        console.log("Fetching:", url);
+  const startIdx = (pivotPage - 1) * pivotPageSize;
+  const slice = filtered.slice(startIdx, startIdx + pivotPageSize);
 
-        const res = await fetch(url);
-        if(!res.ok) throw new Error("HTTP " + res.status);
+  document.getElementById("pivotTotalBadge").textContent = `${total} row${total === 1 ? "" : "s"}`;
 
-        const data = await res.json();
-        console.log("API DATA:", data);
+  tbody.innerHTML = slice.length ? slice.map(r => {
+    const val = Number(r.type === "quarter" ? r.quarter_total : r.total_daily_generation) || 0;
+    const sharePct = maxPivotVal > 0 ? Math.min(100, Math.round((val / maxPivotVal) * 100)) : 0;
 
-        state = data;
-
-        populateFilters();
-        renderKPIs();
-        renderPivot();
-        renderYearlyChart();
-        renderMonthlyChart();
-
-    } catch(err){
-        console.error("Fetch failed:", err);
-    }
-}
-
-/* ---------------- KPI Rendering ---------------- */
-function renderKPIs(){
-    if(!state.kpis) return;
-    document.getElementById("kpi-daily").innerHTML = fmtNumber(state.kpis.daily_avg);
-    document.getElementById("kpi-monthly").innerHTML = fmtNumber(state.kpis.monthly_avg);
-    document.getElementById("kpi-yearly").innerHTML = fmtNumber(state.kpis.yearly_avg);
-}
-
-/* ---------------- Pivot Rendering ---------------- */
-function renderPivot(){
-    const div = document.getElementById("pivot-table");
-    div.innerHTML = "";
-
-    if(!state.pivot_rows || !state.pivot_rows.length){
-        div.innerHTML = "<em>No data</em>";
-        return;
+    if (r.type === "quarter") {
+      return `
+        <tr class="pivot-row-quarter">
+          <td><span class="pivot-year-badge">${r.year}</span></td>
+          <td><span class="pivot-qtr-badge">${r.quarter}</span></td>
+          <td><span class="text-primary fw-bold"><i class="fa-solid fa-layer-group me-1"></i>Quarter Subtotal</span></td>
+          <td>
+            <div class="pivot-share-wrap">
+              <div class="pivot-share-track"><div class="pivot-share-fill" style="width:${sharePct}%; background:linear-gradient(90deg,#6366f1,#38bdf8);"></div></div>
+              <span class="small font-monospace fw-bold text-primary">${sharePct}%</span>
+            </div>
+          </td>
+          <td class="text-end font-monospace fw-bold text-primary">${val.toLocaleString()}</td>
+        </tr>`;
     }
 
-    const grouped = {};
+    return `
+      <tr class="pivot-row-month">
+        <td class="text-muted fw-semibold">${r.year}</td>
+        <td class="text-muted small">${r.quarter}</td>
+        <td><span class="ps-2 text-dark fw-semibold"><i class="fa-regular fa-calendar-days text-success me-2"></i>${r.month}</span></td>
+        <td>
+          <div class="pivot-share-wrap">
+            <div class="pivot-share-track"><div class="pivot-share-fill" style="width:${sharePct}%; background:#34d399;"></div></div>
+            <span class="small font-monospace text-muted">${sharePct}%</span>
+          </div>
+        </td>
+        <td class="text-end font-monospace fw-semibold text-dark">${val.toLocaleString()}</td>
+      </tr>`;
+  }).join("") : '<tr><td colspan="5" class="text-center text-muted py-4">No matching pivot records found.</td></tr>';
 
-    state.pivot_rows.forEach(row=>{
-        if(!grouped[row.year]) grouped[row.year] = {};
-        if(!grouped[row.year][row.quarter])
-            grouped[row.year][row.quarter] = {total:0, months:[]};
+  const showingFrom = total ? startIdx + 1 : 0;
+  const showingTo = Math.min(total, startIdx + slice.length);
+  document.getElementById("pivotPagSummary").textContent = `Showing ${showingFrom}–${showingTo} of ${total} rows (Page ${pivotPage} of ${totalPages})`;
 
-        if(row.type === "quarter"){
-            grouped[row.year][row.quarter].total = row.quarter_total;
-        } else {
-            grouped[row.year][row.quarter].months.push(row);
-        }
+  renderPivotPagination(totalPages);
+}
+
+function renderPivotPagination(totalPages) {
+  const wrap = document.getElementById("pivotPagButtons");
+  if (totalPages <= 1) {
+    wrap.innerHTML = "";
+    return;
+  }
+  const btns = [];
+  btns.push(`<button type="button" class="pivot-pag-btn" ${pivotPage <= 1 ? "disabled" : ""} data-page="${pivotPage - 1}"><i class="fa-solid fa-chevron-left"></i></button>`);
+
+  const pages = new Set([1, totalPages, pivotPage, pivotPage - 1, pivotPage + 1]);
+  const sorted = [...pages].filter(p => p >= 1 && p <= totalPages).sort((a, b) => a - b);
+  let prev = 0;
+  sorted.forEach(p => {
+    if (p - prev > 1) btns.push('<span class="px-1 text-muted small">…</span>');
+    btns.push(`<button type="button" class="pivot-pag-btn ${p === pivotPage ? "active" : ""}" data-page="${p}">${p}</button>`);
+    prev = p;
+  });
+
+  btns.push(`<button type="button" class="pivot-pag-btn" ${pivotPage >= totalPages ? "disabled" : ""} data-page="${pivotPage + 1}"><i class="fa-solid fa-chevron-right"></i></button>`);
+  wrap.innerHTML = btns.join("");
+
+  wrap.querySelectorAll("[data-page]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const target = Number(btn.getAttribute("data-page"));
+      if (target >= 1 && target <= totalPages) {
+        pivotPage = target;
+        renderPivotTable();
+      }
     });
-
-    Object.keys(grouped).forEach(year=>{
-        div.innerHTML += `<div class="pivot-year">${year}</div>`;
-        Object.keys(grouped[year]).forEach(q=>{
-            div.innerHTML += `
-                <div class="pivot-quarter">${q} — Total: ${fmtNumber(grouped[year][q].total)}</div>
-            `;
-            grouped[year][q].months.forEach(m=>{
-                div.innerHTML += `
-                    <div class="pivot-month">
-                        ${m.month}: ${fmtNumber(m.total_daily_generation)}
-                    </div>
-                `;
-            });
-        });
-    });
+  });
 }
 
-/* ---------------- Yearly Chart ---------------- */
-function renderYearlyChart(){
-    const el = document.getElementById("yearly-chart");
-    el.innerHTML = "";
+async function fetchData() {
+  const res = await fetch(API + window.location.search);
+  const data = await res.json();
 
-    if(!state.yearly_trend || !state.yearly_trend.length) return;
+  document.getElementById("kpi-daily").textContent = fmtNumber(data.kpis?.daily_avg);
+  document.getElementById("kpi-monthly").textContent = fmtNumber(data.kpis?.monthly_avg);
+  document.getElementById("kpi-yearly").textContent = fmtNumber(data.kpis?.yearly_avg);
+  document.getElementById("kpi-total").textContent = fmtNumber(data.kpis?.total_generation);
 
-    const data = state.yearly_trend;
-    const width = el.clientWidth - 80;
-    const height = 220;
+  const siteCount = Number(data.kpis?.site_count || (data.sites || []).length || 0);
+  const yearCount = (data.years || []).length;
+  const recCount = Number(data.kpis?.total_records || 0);
+  document.getElementById("hdr-sites").textContent = `${siteCount} ${siteCount === 1 ? "Site" : "Sites"}`;
+  document.getElementById("hdr-years").textContent = `${yearCount} ${yearCount === 1 ? "Year" : "Years"}`;
+  document.getElementById("hdr-records").textContent = `${recCount.toLocaleString()} Records`;
 
-    const svg = d3.select(el).append("svg")
-        .attr("width", width + 100)
-        .attr("height", height + 60);
-
-    const g = svg.append("g").attr("transform","translate(50,20)");
-
-    const x = d3.scalePoint()
-        .domain(data.map(d=>d.year))
-        .range([0,width]);
-
-    const yGen = d3.scaleLinear()
-        .domain([0, d3.max(data,d=>d.yearly_sum)*1.2])
-        .range([height,0]);
-
-    const yPLF = d3.scaleLinear()
-        .domain([0, d3.max(data,d=>d.plf_yearly)*1.2])
-        .range([height,0]);
-
-    g.append("g").attr("transform",`translate(0,${height})`).call(d3.axisBottom(x));
-    g.append("g").call(d3.axisLeft(yGen).tickFormat(fmtNumber));
-    g.append("g").attr("transform",`translate(${width},0)`)
-        .call(d3.axisRight(yPLF));
-
-    const genLine = d3.line()
-        .x(d=>x(d.year))
-        .y(d=>yGen(d.yearly_sum));
-
-    g.append("path")
-        .datum(data)
-        .attr("d",genLine)
-        .attr("fill","none")
-        .attr("stroke","#818cf8")
-        .attr("stroke-width",3);
-
-    const plfLine = d3.line()
-        .x(d=>x(d.year))
-        .y(d=>yPLF(d.plf_yearly));
-
-    g.append("path")
-        .datum(data)
-        .attr("d",plfLine)
-        .attr("fill","none")
-        .attr("stroke","#fbbf24")
-        .attr("stroke-width",2.5)
-        .attr("stroke-dasharray","6 4");
-
-    g.selectAll(".gen-pt")
-        .data(data)
-        .enter().append("circle")
-        .attr("cx",d=>x(d.year))
-        .attr("cy",d=>yGen(d.yearly_sum))
-        .attr("r",5)
-        .attr("fill","#818cf8")
-        .on("mousemove",(e,d)=>showTooltip(e,
-            `<b>${d.year}</b><br>Gen: ${fmtNumber(d.yearly_sum)}<br>PLF: ${d.plf_yearly}%`
-        ))
-        .on("mouseout",hideTooltip);
+  lastReportData = data;
+  allPivotRows = data.pivot_rows || [];
+  maxPivotVal = Math.max(1, ...allPivotRows.map(r => Number(r.type === "quarter" ? r.quarter_total : r.total_daily_generation) || 0));
+  pivotPage = 1;
+  renderPivotTable();
+  renderReportCharts();
 }
 
-/* ---------------- Monthly Chart ---------------- */
-function renderMonthlyChart(){
-    const el = document.getElementById("monthly-chart");
-    el.innerHTML = "";
+function renderReportCharts() {
+  const data = lastReportData;
+  if (!data) return;
 
-    if(!state.monthly_by_year) return;
-    const years = Object.keys(state.monthly_by_year);
-    if(!years.length) return;
+  if (monthlyChart) monthlyChart.destroy();
+  if (yearlyChart) yearlyChart.destroy();
 
-    const data = state.monthly_by_year[years[years.length-1]];
+  const mby = data.monthly_by_year || {};
+  const years = Object.keys(mby).sort();
+  const series = years.map(y => ({ name: y, data: mby[y].map(x => Math.round(x.gen)) }));
+  const cats = years.length ? mby[years[0]].map(x => x.month_name.slice(0, 3)) : [];
+  const isBar = monthlyChartMode === "bar";
 
-    const width = el.clientWidth - 80;
-    const height = 460;
+  monthlyChart = new ApexCharts(document.querySelector("#monthlyChart"), {
+    chart: { type: isBar ? "bar" : "area", height: 340, toolbar: { show: false }, zoom: { enabled: false }, fontFamily: "inherit" },
+    series: series,
+    xaxis: { categories: cats, labels: { style: { colors: "#475569", fontWeight: 600 } } },
+    yaxis: { labels: { formatter: v => fmtNumber(v), style: { colors: "#64748b" } } },
+    stroke: isBar ? { show: true, width: 1 } : { curve: "smooth", width: 3 },
+    plotOptions: isBar ? { bar: { borderRadius: 6, columnWidth: "56%" } } : {},
+    markers: isBar ? {} : { size: 0, hover: { size: 5 } },
+    colors: ["#6366f1", "#10b981", "#f59e0b", "#0ea5e9"],
+    fill: isBar ? { opacity: 0.92 } : { type: "gradient", gradient: { shadeIntensity: 1, opacityFrom: 0.28, opacityTo: 0.02 } },
+    dataLabels: { enabled: false },
+    grid: { borderColor: "#e2e8f0", strokeDashArray: 4 },
+    legend: { position: "top", horizontalAlign: "right", fontWeight: 600, fontSize: "12px" },
+    tooltip: { shared: true, intersect: false, y: { formatter: v => Number(v || 0).toLocaleString() + " kWh" } },
+    noData: { text: "No monthly report data" }
+  });
+  monthlyChart.render();
 
-    const svg = d3.select(el).append("svg")
-        .attr("width", width + 100)
-        .attr("height", height + 60);
+  const yt = data.yearly_trend || [];
+  const yoyBadge = document.getElementById("yoyBadge");
+  if (yt.length >= 2 && yt[yt.length - 2].yearly_sum > 0) {
+    const prev = yt[yt.length - 2].yearly_sum;
+    const curr = yt[yt.length - 1].yearly_sum;
+    const diffPct = ((curr - prev) / prev) * 100;
+    const sign = diffPct >= 0 ? "+" : "";
+    yoyBadge.textContent = `${sign}${diffPct.toFixed(1)}% YoY`;
+    yoyBadge.className = `badge px-3 py-1 fw-bold ${diffPct >= 0 ? "bg-success-subtle text-success" : "bg-danger-subtle text-danger"}`;
+  } else {
+    yoyBadge.textContent = "Annual Sum";
+    yoyBadge.className = "badge bg-info-subtle text-info px-3 py-1 fw-bold";
+  }
 
-    const g = svg.append("g").attr("transform","translate(60,20)");
-
-    const x = d3.scaleBand()
-        .domain(data.map(d=>d.month_name))
-        .range([0,width])
-        .padding(0.2);
-
-    const y = d3.scaleLinear()
-        .domain([0, d3.max(data,d=>d.gen)*1.2])
-        .range([height,0]);
-
-    g.append("g")
-        .attr("transform",`translate(0,${height})`)
-        .call(d3.axisBottom(x))
-        .selectAll("text")
-        .attr("transform","rotate(-30)")
-        .style("text-anchor","end");
-
-    g.append("g").call(d3.axisLeft(y).tickFormat(fmtNumber));
-
-    g.selectAll("rect")
-        .data(data)
-        .enter().append("rect")
-        .attr("x",d=>x(d.month_name))
-        .attr("y",d=>y(d.gen))
-        .attr("width",x.bandwidth())
-        .attr("height",d=>height-y(d.gen))
-        .attr("fill","#818cf8")
-        .attr("rx",6)
-        .on("mousemove",(e,d)=>showTooltip(e,
-            `<b>${d.month_name}</b><br>Gen: ${fmtNumber(d.gen)}`
-        ))
-        .on("mouseout",hideTooltip);
+  yearlyChart = new ApexCharts(document.querySelector("#yearlyChart"), {
+    chart: { type: "bar", height: 340, toolbar: { show: false }, fontFamily: "inherit" },
+    series: [{ name: "Yearly Generation (kWh)", data: yt.map(x => Math.round(x.yearly_sum)) }],
+    xaxis: { categories: yt.map(x => String(x.year)), labels: { style: { colors: "#475569", fontWeight: 600 } } },
+    yaxis: { labels: { formatter: v => fmtNumber(v), style: { colors: "#64748b" } } },
+    plotOptions: { bar: { borderRadius: 10, columnWidth: "44%", distributed: true, dataLabels: { position: "top" } } },
+    colors: ["#10b981", "#38bdf8", "#6366f1", "#f59e0b"],
+    dataLabels: { enabled: true, formatter: v => fmtNumber(v), offsetY: -20, style: { colors: ["#0f172a"], fontWeight: 700, fontSize: "12px" } },
+    grid: { borderColor: "#e2e8f0", strokeDashArray: 4 },
+    legend: { show: false },
+    tooltip: { y: { formatter: v => Number(v || 0).toLocaleString() + " kWh" } },
+    noData: { text: "No yearly data" }
+  });
+  yearlyChart.render();
 }
 
-/* ---------------- Events ---------------- */
-document.getElementById("btn-apply").onclick = fetchData;
-document.getElementById("btn-reset").onclick = ()=>{
-    filterYear.value="";
-    filterQuarter.value="";
-    filterDay.value="";
-    fetchData();
-};
+document.querySelectorAll("[data-monthly-mode]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("[data-monthly-mode]").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    monthlyChartMode = btn.getAttribute("data-monthly-mode");
+    renderReportCharts();
+  });
+});
 
-/* ---------------- Initial Load ---------------- */
+document.querySelectorAll("[data-pivot-level]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("[data-pivot-level]").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    pivotLevelFilter = btn.getAttribute("data-pivot-level");
+    pivotPage = 1;
+    renderPivotTable();
+  });
+});
+
+document.getElementById("pivotSearchInput").addEventListener("input", e => {
+  pivotSearchQuery = e.target.value || "";
+  pivotPage = 1;
+  renderPivotTable();
+});
+
+document.getElementById("pivotPageSize").addEventListener("change", e => {
+  pivotPageSize = Number(e.target.value) || 12;
+  pivotPage = 1;
+  renderPivotTable();
+});
+
+document.getElementById("pivotExportBtn").addEventListener("click", () => {
+  const rows = getFilteredPivotRows();
+  if (!rows.length) return;
+  const csv = ["Year,Quarter,Level,Month,Total Generation (kWh)"];
+  rows.forEach(r => {
+    const lvl = r.type === "quarter" ? "Quarter Subtotal" : "Month";
+    const m = r.type === "quarter" ? "Quarter Total" : r.month;
+    const val = r.type === "quarter" ? r.quarter_total : r.total_daily_generation;
+    csv.push(`${r.year},"${r.quarter}","${lvl}","${m}",${val}`);
+  });
+  const blob = new Blob([csv.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "solar_generation_pivot_report.csv";
+  a.click();
+});
+
 fetchData();
 </script>
-
-
-{% endblock %}         
+{% endblock %}

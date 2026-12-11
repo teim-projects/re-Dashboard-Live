@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils.text import get_valid_filename
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
+from core.energy_context import get_base_template, resolve_energy_context
 from .analysis_history import delete_history, history_page, save_history
 from .models import ScadaProvider
 
@@ -20,11 +21,26 @@ BUILTIN_PROVIDERS = {
     'suzlon': {'label': 'Suzlon', 'format': 'suzlon_rows', 'mapping': 'suzlon'},
     'senvion': {'label': 'Senvion', 'format': 'senvion_rows', 'mapping': 'senvion'},
 }
+SOLAR_BUILTIN_PROVIDERS = {
+    'solar_generic': {'label': 'Solar Plant SCADA (Auto-Detect)', 'format': 'auto', 'mapping': 'auto'},
+}
 PROVIDERS = {k: v['label'] for k, v in BUILTIN_PROVIDERS.items()}
 
 
-def get_provider_registry():
-    registry = {k: dict(v) for k, v in BUILTIN_PROVIDERS.items()}
+def _history_kind(energy: str) -> str:
+    return 's_scada' if energy == 'solar' else 'scada'
+
+
+def _scada_redirect(energy: str, **params):
+    url = reverse('scada_data')
+    query = {'energy': energy, **{k: v for k, v in params.items() if v}}
+    qs = '&'.join(f'{k}={v}' for k, v in query.items())
+    return redirect(f'{url}?{qs}' if qs else url)
+
+
+def get_provider_registry(energy: str = 'wind'):
+    base = SOLAR_BUILTIN_PROVIDERS if energy == 'solar' else BUILTIN_PROVIDERS
+    registry = {k: dict(v) for k, v in base.items()}
     custom = []
     try:
         for obj in ScadaProvider.objects.all():
@@ -49,12 +65,22 @@ def load_run(request, run_id):
         if meta['owner'] != str(request.user.pk): raise Http404
         data=json.loads((folder/'results/dashboard.json').read_text(encoding='utf-8'))
     except (OSError, ValueError, KeyError): raise Http404
-    return folder, {'run_id':run_id,'meta':meta,'dashboard':data,'physical':data['categories']['physical'],'non_physical':data['categories']['non_physical']}
+    energy = meta.get('energy_type') or resolve_energy_context(request)
+    return folder, {
+        'run_id': run_id,
+        'meta': meta,
+        'dashboard': data,
+        'physical': data['categories']['physical'],
+        'non_physical': data['categories']['non_physical'],
+        'energy_type': energy,
+        'base_template': get_base_template(energy),
+    }
 
 @login_required
 @require_http_methods(['GET','POST'])
 def scada_data(request):
-    registry, custom_providers = get_provider_registry()
+    energy = resolve_energy_context(request)
+    registry, custom_providers = get_provider_registry(energy=energy)
     provider = request.POST.get('provider') or request.GET.get('provider', '')
     context = {
         'provider_options': [(slug, cfg['label']) for slug, cfg in registry.items()],
@@ -62,7 +88,9 @@ def scada_data(request):
         'custom_providers': custom_providers,
         'provider_format_choices': ScadaProvider.FORMAT_CHOICES,
         'provider_mapping_choices': ScadaProvider.MAPPING_CHOICES,
-        'history': history_page(request, 'scada'),
+        'history': history_page(request, _history_kind(energy)),
+        'energy_type': energy,
+        'base_template': get_base_template(energy),
     }
     if request.method=='GET': return render(request,'customer_dashboard/scada_data.html',context)
     upload=request.FILES.get('scada_file')
@@ -76,7 +104,7 @@ def scada_data(request):
         src=folder/'uploaded_file.xlsx'
         with src.open('wb') as f:
             for chunk in upload.chunks(): f.write(chunk)
-        tid=get_valid_filename(Path(upload.name).stem)[:100] or 'Turbine'
+        tid=get_valid_filename(Path(upload.name).stem)[:100] or ('Solar Plant' if energy == 'solar' else 'Turbine')
         scripts=Path(settings.BASE_DIR)/'customer_dashboard/services/scada'
         def run(script,*args):
             subprocess.run([sys.executable,str(scripts/script),*map(str,args)],cwd=str(settings.BASE_DIR),capture_output=True,text=True,check=True,timeout=900)
@@ -88,11 +116,11 @@ def scada_data(request):
         run('kpi_engine.py',csvs[0],out/'dashboard.json')
         data=json.loads((out/'dashboard.json').read_text(encoding='utf-8'))
         if data['provider']!=provider: raise RuntimeError('Provider mismatch')
-        meta={'owner':str(request.user.pk),'provider':cfg['label'],'turbine':tid,'report':reports[0].name,'csv':csvs[0].name}
+        meta={'owner':str(request.user.pk),'provider':cfg['label'],'turbine':tid,'report':reports[0].name,'csv':csvs[0].name,'energy_type':energy}
         (folder/'metadata.json').write_text(json.dumps(meta),encoding='utf-8')
         history_meta=json.loads((out/'history_metadata.json').read_text(encoding='utf-8'))
         history_meta['provider']=cfg['label']
-        save_history(request, 'scada', run_id, history_meta)
+        save_history(request, _history_kind(energy), run_id, history_meta)
         return redirect('scada_completed',run_id=run_id)
     except Exception as exc:
         log.exception('SCADA run %s failed',run_id)
@@ -133,14 +161,15 @@ def scada_download(request,run_id,kind):
 @login_required
 @require_POST
 def scada_delete(request, run_id):
-    delete_history(request, 'scada', run_id, private_root())
+    energy = resolve_energy_context(request)
+    delete_history(request, _history_kind(energy), run_id, private_root())
     page = request.POST.get('page') or request.GET.get('page')
-    url = reverse('scada_data')
-    return redirect(f'{url}?page={page}' if page and page.isdigit() else url)
+    return _scada_redirect(energy, page=page if (page and page.isdigit()) else None)
 
 @login_required
 @require_POST
 def scada_add_provider(request):
+    energy = resolve_energy_context(request)
     name = (request.POST.get('provider_name') or '').strip()
     workbook_format = request.POST.get('workbook_format') or 'auto'
     mapping_profile = request.POST.get('mapping_profile') or 'auto'
@@ -148,18 +177,18 @@ def scada_add_provider(request):
     valid_mappings = {k for k, _ in ScadaProvider.MAPPING_CHOICES}
     if not name or len(name) > 120 or workbook_format not in valid_formats or mapping_profile not in valid_mappings:
         messages.error(request, 'Enter a valid provider name, workbook format, and mapping profile.')
-        return redirect('scada_data')
+        return _scada_redirect(energy)
 
     existing = ScadaProvider.objects.filter(name__iexact=name).first()
     if existing:
         messages.info(request, f'Provider "{existing.name}" already exists and has been selected.')
-        return redirect(f"{reverse('scada_data')}?provider={existing.slug}")
+        return _scada_redirect(energy, provider=existing.slug)
 
     base_slug = re.sub(r'[^a-z0-9]+', '_', name.lower()).strip('_') or 'custom_provider'
     base_slug = base_slug[:55]
     slug = base_slug
     idx = 2
-    used = set(BUILTIN_PROVIDERS) | set(ScadaProvider.objects.values_list('slug', flat=True))
+    used = set(BUILTIN_PROVIDERS) | set(SOLAR_BUILTIN_PROVIDERS) | set(ScadaProvider.objects.values_list('slug', flat=True))
     while slug in used:
         slug = f'{base_slug[:50]}_{idx}'
         idx += 1
@@ -172,13 +201,14 @@ def scada_add_provider(request):
         created_by=request.user,
     )
     messages.success(request, f'Provider "{obj.name}" added and ready to use.')
-    return redirect(f"{reverse('scada_data')}?provider={obj.slug}")
+    return _scada_redirect(energy, provider=obj.slug)
 
 @login_required
 @require_POST
 def scada_delete_provider(request, slug):
+    energy = resolve_energy_context(request)
     obj = get_object_or_404(ScadaProvider, slug=slug)
     label = obj.name
     obj.delete()
     messages.success(request, f'Custom provider "{label}" removed.')
-    return redirect('scada_data')
+    return _scada_redirect(energy)

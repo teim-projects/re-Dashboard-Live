@@ -1,0 +1,330 @@
+{% extends "basesolar.html" %}
+{% load static %}
+
+{% block title %}{{ page_title }}{% endblock %}
+
+{% block style_css %}
+{% include "includes/solar_theme_css.html" %}
+<style>
+  .av-kpi-card {
+    position: relative;
+    overflow: hidden;
+    border-top: 3px solid transparent;
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+  }
+  .av-kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+  }
+  .av-kpi-green  { border-top-color: #10b981; }
+  .av-kpi-blue   { border-top-color: #3b82f6; }
+  .av-kpi-cyan   { border-top-color: #06b6d4; }
+  .av-kpi-indigo { border-top-color: #6366f1; }
+
+  .av-progress-track {
+    height: 6px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    overflow: hidden;
+    margin-top: 0.6rem;
+  }
+  .av-progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    width: 0%;
+    transition: width 0.4s ease;
+  }
+  .av-stat-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: 999px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #334155;
+  }
+  .av-pill {
+    display: inline-block;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .av-good { background: #dcfce7; color: #15803d; }
+  .av-warn { background: #fef3c7; color: #b45309; }
+  .av-bad  { background: #fee2e2; color: #b91c1c; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid solar-page-wrap">
+
+  <div class="page-header-card">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-primary-subtle text-primary fw-bold px-2 py-1" style="font-size: 11px;">
+            <i class="fa-solid fa-plug-circle-check me-1"></i>GRID &amp; PLANT AVAILABILITY
+          </span>
+          <span class="text-muted small">Solar Reliability Metrics</span>
+        </div>
+        <h3 class="fw-bold text-dark mt-1 mb-0">{{ page_title }}</h3>
+        <p class="text-muted small mb-0">{{ page_subtitle }}</p>
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="av-stat-chip"><i class="fa-solid fa-solar-panel text-primary"></i><span id="hdr-sites">0 Sites</span></span>
+        <span class="av-stat-chip"><i class="fa-solid fa-database text-success"></i><span id="hdr-records">0 Records</span></span>
+      </div>
+    </div>
+  </div>
+
+  {% include "includes/solar_filter_bar.html" %}
+
+  <!-- 4-CARD KPI DECK -->
+  <div class="row g-3 mb-4">
+    <div class="col-xl-3 col-md-6">
+      <div class="kpi-card av-kpi-card av-kpi-green h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Avg Plant Availability</span>
+          <div class="kpi-icon-bubble bg-success-subtle text-success"><i class="fa-solid fa-gear"></i></div>
+        </div>
+        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpi-avail">0.00%</h3>
+        <div class="av-progress-track">
+          <div id="bar-avail" class="av-progress-fill" style="background:#10b981;"></div>
+        </div>
+        <small class="text-success fw-semibold mt-2 d-block">Plant Operational Readiness</small>
+      </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6">
+      <div class="kpi-card av-kpi-card av-kpi-blue h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Avg Grid OK %</span>
+          <div class="kpi-icon-bubble bg-primary-subtle text-primary"><i class="fa-solid fa-tower-broadcast"></i></div>
+        </div>
+        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpi-grid">0.00%</h3>
+        <div class="av-progress-track">
+          <div id="bar-grid" class="av-progress-fill" style="background:#3b82f6;"></div>
+        </div>
+        <small class="text-primary fw-semibold mt-2 d-block">Grid Synchronisation Uptime</small>
+      </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6">
+      <div class="kpi-card av-kpi-card av-kpi-cyan h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Fleet Avg PLF</span>
+          <div class="kpi-icon-bubble bg-info-subtle text-info"><i class="fa-solid fa-percent"></i></div>
+        </div>
+        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpi-plf">0.00%</h3>
+        <div class="av-progress-track">
+          <div id="bar-plf" class="av-progress-fill" style="background:#06b6d4;"></div>
+        </div>
+        <small class="text-info fw-semibold mt-2 d-block">Plant Load Factor</small>
+      </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6">
+      <div class="kpi-card av-kpi-card av-kpi-indigo h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">High-Uptime Days (&ge;95%)</span>
+          <div class="kpi-icon-bubble bg-warning-subtle text-warning"><i class="fa-solid fa-shield-halved"></i></div>
+        </div>
+        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpi-healthy-days">0%</h3>
+        <div class="av-progress-track">
+          <div id="bar-healthy" class="av-progress-fill" style="background:#6366f1;"></div>
+        </div>
+        <small class="text-muted fw-semibold mt-2 d-block" id="kpi-healthy-note">0 of 0 days &ge; 95% avail</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHARTS -->
+  <div class="row g-4 mb-4">
+    <div class="col-xl-7">
+      <div class="visual-card h-100 mb-0">
+        <div class="visual-card-header"><h5 class="fw-bold text-dark mb-0">Monthly Availability Trajectory</h5><small class="text-muted">Month-wise Plant Availability vs Grid OK %</small></div>
+        <div class="card-body p-3"><div id="monthlyAvailChart" style="min-height: 320px;"></div></div>
+      </div>
+    </div>
+
+    <div class="col-xl-5">
+      <div class="visual-card h-100 mb-0">
+        <div class="visual-card-header"><h5 class="fw-bold text-dark mb-0">Site-wise Availability Comparison</h5><small class="text-muted">Average Plant &amp; Grid availability by site</small></div>
+        <div class="card-body p-3"><div id="siteAvailChart" style="min-height: 320px;"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TABLE -->
+  <div class="visual-card mb-0">
+    <div class="visual-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <div class="d-flex align-items-center gap-2">
+          <h5 class="fw-bold text-dark mb-0">Daily Availability Log</h5>
+          <span id="availCountBadge" class="badge bg-light text-secondary border fw-semibold px-2 py-1">0 records</span>
+        </div>
+        <small class="text-muted">Daily Plant Availability, Grid OK &amp; PLF records</small>
+      </div>
+      <div class="solar-pg-toolbar">
+        <input type="search" id="availSearch" class="solar-pg-search" placeholder="Search site or date...">
+        <select id="availPageSize" class="solar-pg-select" aria-label="Rows per page">
+          <option value="10" selected>10 / page</option>
+          <option value="25">25 / page</option>
+          <option value="50">50 / page</option>
+          <option value="100">100 / page</option>
+        </select>
+        <button type="button" id="availCsvBtn" class="solar-pg-csv"><i class="fa-solid fa-download me-1"></i>CSV</button>
+      </div>
+    </div>
+    <div class="card-body p-3 pb-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr><th>Date</th><th>Site</th><th class="text-end">Plant Availability (%)</th><th class="text-end">Grid OK (%)</th><th class="text-end">PLF (%)</th></tr></thead>
+          <tbody id="availTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="solar-pg-footer">
+      <span id="availRangeInfo" class="solar-pg-range">Showing 0 of 0 records</span>
+      <div id="availPagination" class="solar-pg-nav"></div>
+    </div>
+  </div>
+</div>
+
+{% include "includes/solar_table_paginator.html" %}
+<script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+<script>
+const API = "{% url 'api_solar_grid_availability' %}";
+const MODE = "{{ page_mode }}";
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+let mChart = null, sChart = null;
+
+const availPaginator = SolarTablePaginator.create({
+  rows: [],
+  tbodyId: "availTableBody",
+  searchInputId: "availSearch",
+  pageSizeSelectId: "availPageSize",
+  countBadgeId: "availCountBadge",
+  rangeInfoId: "availRangeInfo",
+  paginationNavId: "availPagination",
+  csvBtnId: "availCsvBtn",
+  csvFilename: "solar_daily_availability.csv",
+  csvHeaders: ["Date", "Site", "Plant Availability (%)", "Grid OK (%)", "PLF (%)"],
+  getCsvRow: (r) => [r.date, r.site, r.plant_availability ?? "", r.grid_ok ?? "", r.plf ?? ""],
+  getSearchText: (r) => `${r.date} ${r.site}`,
+  defaultPageSize: 10,
+  emptyColspan: 5,
+  emptyMessage: "No records found.",
+  renderRow: (r, _idx, esc) => {
+    const av = r.plant_availability;
+    const gr = r.grid_ok;
+    const avPill = av == null
+      ? '<span class="text-muted">-</span>'
+      : `<span class="av-pill ${av >= 95 ? "av-good" : (av >= 85 ? "av-warn" : "av-bad")}">${Number(av).toFixed(2)}%</span>`;
+    const grPill = gr == null
+      ? '<span class="text-muted">-</span>'
+      : `<span class="av-pill ${gr >= 95 ? "av-good" : (gr >= 85 ? "av-warn" : "av-bad")}">${Number(gr).toFixed(2)}%</span>`;
+    return `
+      <tr>
+        <td class="font-monospace text-muted small">${esc(r.date)}</td>
+        <td><strong class="text-dark">${esc(r.site)}</strong></td>
+        <td class="text-end">${avPill}</td>
+        <td class="text-end">${grPill}</td>
+        <td class="text-end font-monospace text-info fw-semibold">${r.plf != null ? Number(r.plf).toFixed(2) + "%" : "-"}</td>
+      </tr>`;
+  },
+});
+
+async function loadData() {
+  const res = await fetch(API + window.location.search);
+  const data = await res.json();
+
+  const av = Number(data.kpis?.plant_availability || 0);
+  const gr = Number(data.kpis?.grid_ok || 0);
+  const plf = Number(data.kpis?.plf || 0);
+  const rows = data.table_rows || [];
+
+  document.getElementById("kpi-avail").textContent = av.toFixed(2) + "%";
+  document.getElementById("bar-avail").style.width = Math.min(100, av) + "%";
+
+  document.getElementById("kpi-grid").textContent = gr.toFixed(2) + "%";
+  document.getElementById("bar-grid").style.width = Math.min(100, gr) + "%";
+
+  document.getElementById("kpi-plf").textContent = plf.toFixed(2) + "%";
+  document.getElementById("bar-plf").style.width = Math.min(100, plf * 2.5) + "%";
+
+  const checkField = MODE === "grid" ? "grid_ok" : "plant_availability";
+  const validRows = rows.filter(r => r[checkField] != null);
+  const healthyRows = validRows.filter(r => Number(r[checkField]) >= 95);
+  const healthyPct = validRows.length ? (healthyRows.length / validRows.length) * 100 : 0;
+
+  document.getElementById("kpi-healthy-days").textContent = healthyPct.toFixed(1) + "%";
+  document.getElementById("bar-healthy").style.width = Math.min(100, healthyPct) + "%";
+  document.getElementById("kpi-healthy-note").textContent = `${healthyRows.length.toLocaleString()} of ${validRows.length.toLocaleString()} days \u2265 95%`;
+
+  const siteCount = (data.sites || []).length;
+  document.getElementById("hdr-sites").textContent = `${siteCount} ${siteCount === 1 ? "Site" : "Sites"}`;
+  document.getElementById("hdr-records").textContent = `${rows.length.toLocaleString()} Records`;
+
+  if (mChart) mChart.destroy();
+  if (sChart) sChart.destroy();
+
+  const mby = data.monthly_by_year || {};
+  const series = [];
+  Object.keys(mby).forEach(y => {
+    if (MODE !== "grid") series.push({ name: `${y} Plant Avail`, data: mby[y].map(x => x.avail) });
+    if (MODE !== "plant") series.push({ name: `${y} Grid OK`, data: mby[y].map(x => x.grid) });
+  });
+
+  mChart = new ApexCharts(document.querySelector("#monthlyAvailChart"), {
+    chart: { type: "line", height: 330, toolbar: { show: false }, zoom: { enabled: false }, fontFamily: "inherit" },
+    series: series,
+    xaxis: { categories: MONTHS, labels: { style: { colors: "#475569", fontWeight: 600 } } },
+    yaxis: {
+      max: 102,
+      labels: { formatter: v => (v == null ? "" : Number(v).toFixed(1) + "%"), style: { colors: "#64748b" } },
+    },
+    stroke: { curve: "smooth", width: 3 },
+    markers: { size: 0, hover: { size: 5 } },
+    colors: ["#10b981", "#6366f1", "#0ea5e9", "#f59e0b"],
+    grid: { borderColor: "#e2e8f0", strokeDashArray: 4 },
+    legend: { position: "top", horizontalAlign: "right", fontWeight: 600, fontSize: "12px" },
+    tooltip: { shared: true, intersect: false, y: { formatter: v => (v == null ? "-" : Number(v).toFixed(2) + "%") } },
+    noData: { text: "No availability data uploaded yet" }
+  });
+  mChart.render();
+
+  const ss = data.site_summary || [];
+  const siteSeries = [];
+  if (MODE !== "grid") siteSeries.push({ name: "Plant Avail %", data: ss.map(x => x.plant_availability) });
+  if (MODE !== "plant") siteSeries.push({ name: "Grid OK %", data: ss.map(x => x.grid_ok) });
+
+  sChart = new ApexCharts(document.querySelector("#siteAvailChart"), {
+    chart: { type: "bar", height: 330, toolbar: { show: false }, fontFamily: "inherit" },
+    series: siteSeries,
+    xaxis: { categories: ss.map(x => x.site), labels: { style: { colors: "#475569", fontWeight: 600 } } },
+    yaxis: {
+      max: 108,
+      labels: { formatter: v => Number(v).toFixed(0) + "%", style: { colors: "#64748b" } },
+    },
+    plotOptions: { bar: { borderRadius: 8, columnWidth: "48%", dataLabels: { position: "top" } } },
+    dataLabels: { enabled: true, formatter: v => Number(v).toFixed(1) + "%", offsetY: -20, style: { colors: ["#0f172a"], fontSize: "11px", fontWeight: 700 } },
+    colors: ["#10b981", "#6366f1"],
+    grid: { borderColor: "#e2e8f0", strokeDashArray: 4 },
+    legend: { position: "top", horizontalAlign: "right", fontWeight: 600, fontSize: "12px" },
+    tooltip: { y: { formatter: v => Number(v).toFixed(2) + "%" } },
+    noData: { text: "No site availability data" }
+  });
+  sChart.render();
+
+  availPaginator.setRows(rows);
+}
+
+loadData();
+</script>
+{% endblock %}

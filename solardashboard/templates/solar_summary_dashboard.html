@@ -1,509 +1,809 @@
 {% extends "basesolar.html" %}
 {% load static %}
 
-{% block content %}
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.1.1/css/all.min.css">
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% block title %}Overall Solar Dashboard{% endblock %}
 
+{% block style_css %}
+{% include "includes/solar_theme_css.html" %}
 <style>
-:root{
-  --g1: #6EE7B7;
-  --g2: #3B82F6;
-  --g3: #A78BFA;
-  --kpi-bg: linear-gradient(135deg, rgba(255,255,255,0.04), rgba(255,255,255,0.01));
-  --card: #ffffff;
-  --muted: #64748b;
-  --shadow: 0 10px 30px rgba(16,24,40,0.06);
-}
+  .sum-kpi-card {
+    position: relative;
+    overflow: hidden;
+    border-top: 3px solid transparent;
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+  }
+  .sum-kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+  }
+  .sum-kpi-green  { border-top-color: #10b981; }
+  .sum-kpi-blue   { border-top-color: #3b82f6; }
+  .sum-kpi-amber  { border-top-color: #f59e0b; }
+  .sum-kpi-rose   { border-top-color: #f43f5e; }
 
-/* Page container */
-.container {
-  margin-top: 60px;
-  margin-bottom: 40px;
-  max-width: 1200px;
-  padding: 18px;
-}
-
-/* FILTER ROW */
-.filter-row {
-  display:flex;
-  gap:12px;
-  align-items:flex-end;
-  background: var(--card);
-  padding:14px;
-  border-radius:12px;
-  box-shadow:var(--shadow);
-  flex-wrap:wrap;
-}
-.filter-col { display:flex; flex-direction:column; min-width:150px; }
-.filter-col label { font-size:13px; color:var(--muted); margin-bottom:6px; font-weight:600; }
-.filter-col select { padding:8px 10px; border-radius:8px; border:1px solid #e6eefc; background:#fff; }
-
-/* KPI ROW (animated gradient cards) */
-.kpi-row {
-  display:grid;
-  grid-template-columns: repeat(3,1fr);
-  gap:14px;
-  margin-top:16px;
-}
-.kpi-card {
-  position:relative;
-  overflow:hidden;
-  padding:20px 18px;
-  border-radius:10px;
-  color:#fff;
-  box-shadow:var(--shadow);
-  min-height:92px;
-  display:flex;
-  flex-direction:column;
-  justify-content:center;
-  transition:transform .25s ease;
-}
-.kpi-card:hover{ transform: translateY(-6px) }
-
-.kpi-gradient-1{ background:linear-gradient(135deg,#4ADE80,#06B6D4); }
-.kpi-gradient-2{ background:linear-gradient(135deg,#60A5FA,#7C3AED); }
-.kpi-gradient-3{ background:linear-gradient(135deg,#FDBA74,#FB7185); }
-
-/* animated accent */
-.kpi-card::after{
-  content:"";
-  position:absolute;
-  right:-40%;
-  top:-50%;
-  width:180%;
-  height:180%;
-  opacity:0.08;
-  transform:rotate(25deg);
-}
-
-/* values */
-.kpi-title { font-size:14px; opacity:0.92; margin-bottom:6px; font-weight:700; letter-spacing:0.2px; }
-.kpi-value {
-  font-size:40px;
-  font-weight:900;
-  line-height:1;
-  display:flex;
-  align-items:center;
-  gap:8px;
-}
-
-/* mini-donut row (small gauges) */
-.gauge-row {
-  display:flex;
-  gap:12px;
-  align-items:center;
-  justify-content:flex-start;
-  margin-top:12px;
-}
-.gauge-box { width:70px; height:86px; text-align:center; background:var(--card); border-radius:8px; padding:6px; box-shadow:0 6px 18px rgba(2,6,23,0.04); }
-.gauge-box canvas{ width:70px !important; height:70px !important; display:block; margin:0 auto; }
-.gauge-label{ font-size:12px; margin-top:4px; color:#334155; font-weight:700; }
-
-/* charts area */
-.charts {
-  display:grid;
-  grid-template-columns: 1fr 340px;
-  gap:16px;
-  margin-top:18px;
-}
-.chart-card {
-  background:var(--card);
-  padding:16px;
-  border-radius:10px;
-  box-shadow:var(--shadow);
-  min-height:320px;
-  display:flex;
-  flex-direction:column;
-}
-.chart-title { font-weight:700; margin-bottom:8px; color:#0f172a; }
-
-/* smaller pie container */
-.pie-small { height:100%; display:flex; align-items:center; justify-content:center; }
-
-/* legend */
-.legend-list { display:flex; flex-direction:column; gap:8px; margin-top:10px; }
-.legend-item { display:flex; gap:8px; align-items:center; font-weight:700; color:#475569; }
-.legend-swatch { width:14px; height:14px; border-radius:4px; }
-
-/* responsive */
-@media (max-width: 1100px){
-  .charts{ grid-template-columns: 1fr; }
-  .kpi-row{ grid-template-columns: 1fr; }
-}
-
-  
+  .sum-progress-track {
+    height: 6px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    overflow: hidden;
+    margin-top: 0.6rem;
+  }
+  .sum-progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    width: 0%;
+    transition: width 0.4s ease;
+  }
+  .sum-stat-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: 999px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #334155;
+  }
+  .dt-mini-card {
+    background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 10px 6px;
+    transition: all 0.2s ease;
+    cursor: pointer;
+    position: relative;
+  }
+  .dt-mini-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
+    border-color: #cbd5e1;
+  }
+  .dt-gauge-wrap {
+    position: relative;
+    width: 60px;
+    height: 60px;
+    margin: 0 auto;
+  }
+  .dt-gauge-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.7rem;
+    font-weight: 800;
+    color: #0f172a;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    pointer-events: none;
+  }
+  .dt-main-wrap {
+    position: relative;
+    height: 220px;
+  }
+  .dt-donut-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    text-align: center;
+  }
+  .dt-mode-switch {
+    display: inline-flex;
+    background: #f1f5f9;
+    padding: 3px;
+    border-radius: 10px;
+    gap: 2px;
+  }
+  .dt-mode-btn {
+    border: none;
+    background: transparent;
+    color: #64748b;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 8px;
+    transition: all 0.15s ease;
+    cursor: pointer;
+  }
+  .dt-mode-btn.active {
+    background: #ffffff;
+    color: #0f172a;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+  }
+  .dt-legend-row {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .dt-legend-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 10px;
+    border-radius: 10px;
+    background: #f8fafc;
+    border: 1px solid #eef2f7;
+    font-size: 0.78rem;
+  }
+  .dt-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .dt-bar-track {
+    flex: 1;
+    height: 6px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .dt-bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.45s ease;
+  }
+  .health-pill {
+    display: inline-block;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .health-good { background: #dcfce7; color: #15803d; }
+  .health-warn { background: #fef3c7; color: #b45309; }
+  .health-bad  { background: #fee2e2; color: #b91c1c; }
 </style>
+{% endblock %}
 
-<div class="container">
+{% block content %}
+<div class="container-fluid solar-page-wrap">
 
-  <!-- FILTERS -->
-  <div class="filter-row">
-    <div class="filter-col">
-      <label>Site</label>
-      <select id="filter-site"><option value="">All Sites</option></select>
-    </div>
-
-    <div class="filter-col">
-      <label>Year</label>
-      <select id="filter-year"><option value="">All Years</option></select>
-    </div>
-
-    <div class="filter-col">
-      <label>Quarter</label>
-      <select id="filter-quarter">
-        <option value="">All</option>
-        <option value="Q1">Q1 (Jan–Mar)</option>
-        <option value="Q2">Q2 (Apr–Jun)</option>
-        <option value="Q3">Q3 (Jul–Sep)</option>
-        <option value="Q4">Q4 (Oct–Dec)</option>
-      </select>
-    </div>
-
-    <div class="filter-col">
-      <label>Month</label>
-      <select id="filter-month">
-        <option value="">All</option>
-        <option value="1">January</option><option value="2">February</option><option value="3">March</option>
-        <option value="4">April</option><option value="5">May</option><option value="6">June</option>
-        <option value="7">July</option><option value="8">August</option><option value="9">September</option>
-        <option value="10">October</option><option value="11">November</option><option value="12">December</option>
-      </select>
-    </div>
-
-    <div style="margin-left:auto; display:flex; gap:10px;">
-      <button id="btn-apply" class="btn btn-primary">Apply</button>
-      <button id="btn-reset" class="btn btn-secondary">Reset</button>
-    </div>
-  </div>
-
-  <!-- KPIs (animated gradients) -->
-  <div class="kpi-row" style="margin-top:16px;">
-    <div class="kpi-card kpi-gradient-1">
-      <div class="kpi-title">PLF_Daily</div>
-      <div class="kpi-value" id="kpi-plf">0.00</div>
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;color:rgba(255,255,255,0.9);font-weight:600;font-size:13px;">
-        <div><i class="fas fa-chart-line"></i> Avg</div>
-        <div id="kpi-plf-sub" style="opacity:0.9">—</div>
+  <!-- PAGE HEADER -->
+  <div class="page-header-card">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-primary-subtle text-primary fw-bold px-2 py-1" style="font-size: 11px;">
+            <i class="fa-solid fa-bolt me-1"></i>SOLAR PERFORMANCE SUMMARY
+          </span>
+          <span class="text-muted small">Overall Plant Health &amp; Hours</span>
+        </div>
+        <h3 class="fw-bold text-dark mt-1 mb-0">Overall Solar Dashboard</h3>
+        <p class="text-muted small mb-0">PLF, Grid OK, Plant Availability KPIs, Monthly Runtime, Downtime Split &amp; Daily Health Log</p>
       </div>
-    </div>
-
-    <div class="kpi-card kpi-gradient-2">
-      <div class="kpi-title">Grid_OK_Percentage</div>
-      <div class="kpi-value" id="kpi-grid">0.00</div>
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;color:rgba(255,255,255,0.9);font-weight:600;font-size:13px;">
-        <div><i class="fas fa-plug"></i> Avg</div>
-        <div id="kpi-grid-sub" style="opacity:0.9">—</div>
-      </div>
-    </div>
-
-    <div class="kpi-card kpi-gradient-3">
-      <div class="kpi-title">Plant_Availability</div>
-      <div class="kpi-value" id="kpi-avail">0.00</div>
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;color:rgba(255,255,255,0.9);font-weight:600;font-size:13px;">
-        <div><i class="fas fa-check-circle"></i> Avg</div>
-        <div id="kpi-avail-sub" style="opacity:0.9">—</div>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="sum-stat-chip"><i class="fa-solid fa-solar-panel text-primary"></i><span id="hdr-sites">0 Sites</span></span>
+        <span class="sum-stat-chip"><i class="fa-solid fa-clock text-success"></i><span id="hdr-hours">0h Runtime</span></span>
+        <span class="sum-stat-chip"><i class="fa-solid fa-database text-info"></i><span id="hdr-records">0 Records</span></span>
       </div>
     </div>
   </div>
 
-  <!-- small gauges + charts -->
-  <div class="charts">
-    <!-- bar chart -->
-    <div class="chart-card">
-      <div class="chart-title"><i class="fas fa-chart-bar"></i> Monthly Generation vs Operating Hours</div>
-      <div style="flex:1; min-height:260px;">
-        <canvas id="barChart"></canvas>
+  <!-- UNIFIED 6-PILL FILTER BAR -->
+  {% include "includes/solar_filter_bar.html" %}
+
+  <!-- 4-CARD KPI SUMMARY DECK -->
+  <div class="row g-3 mb-4">
+    <div class="col-xl-3 col-md-6">
+      <div class="kpi-card sum-kpi-card sum-kpi-green h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Avg Daily PLF</span>
+          <div class="kpi-icon-bubble bg-success-subtle text-success"><i class="fa-solid fa-chart-line"></i></div>
+        </div>
+        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpi-plf">0.00%</h3>
+        <div class="sum-progress-track">
+          <div id="bar-plf" class="sum-progress-fill" style="background:#10b981;"></div>
+        </div>
+        <small class="text-success fw-semibold mt-2 d-block">Plant Load Factor</small>
       </div>
-      <div style="margin-top:12px;" id="bar-legend"></div>
     </div>
 
-    <!-- small donut / gauges -->
-    <div class="chart-card">
-      <div class="chart-title"><i class="fas fa-gauge-high"></i> Downtime Distribution</div>
+    <div class="col-xl-3 col-md-6">
+      <div class="kpi-card sum-kpi-card sum-kpi-blue h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Grid OK Percentage</span>
+          <div class="kpi-icon-bubble bg-primary-subtle text-primary"><i class="fa-solid fa-plug"></i></div>
+        </div>
+        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpi-grid">0.00%</h3>
+        <div class="sum-progress-track">
+          <div id="bar-grid" class="sum-progress-fill" style="background:#3b82f6;"></div>
+        </div>
+        <small class="text-primary fw-semibold mt-2 d-block">Grid Stability &amp; Synchronisation</small>
+      </div>
+    </div>
 
-      <div style="display:flex;flex-direction:column;gap:10px;flex:1;">
-        <div style="display:flex;align-items:center;justify-content:space-between">
-          <div style="display:flex;gap:10px;align-items:center">
-            <div class="legend-item"><div class="legend-swatch" style="background:#1E90FF"></div>GF</div>
-            <div class="legend-item"><div class="legend-swatch" style="background:#EF4444"></div>FM</div>
+    <div class="col-xl-3 col-md-6">
+      <div class="kpi-card sum-kpi-card sum-kpi-amber h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Plant Availability</span>
+          <div class="kpi-icon-bubble bg-warning-subtle text-warning"><i class="fa-solid fa-shield-halved"></i></div>
+        </div>
+        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpi-avail">0.00%</h3>
+        <div class="sum-progress-track">
+          <div id="bar-avail" class="sum-progress-fill" style="background:#f59e0b;"></div>
+        </div>
+        <small class="text-warning fw-semibold mt-2 d-block">Operational Readiness</small>
+      </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6">
+      <div class="kpi-card sum-kpi-card sum-kpi-rose h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Total Outage Hours</span>
+          <div class="kpi-icon-bubble bg-danger-subtle text-danger"><i class="fa-solid fa-triangle-exclamation"></i></div>
+        </div>
+        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpi-downtime">0.0 hrs</h3>
+        <small class="text-muted fw-semibold mt-2 d-block" id="kpi-runtime-note">Gen: 0h &bull; Op: 0h</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRIMARY CHARTS ROW -->
+  <div class="row g-4 mb-4">
+    <div class="col-xl-8 col-lg-12">
+      <div class="visual-card h-100 mb-0">
+        <div class="visual-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div>
+            <h5 class="fw-bold text-dark mb-0">Monthly Generation Hours vs Operating Hours</h5>
+            <small class="text-muted">Monthly runtime comparison across selected site and period</small>
           </div>
-          <div style="display:flex;gap:10px;align-items:center">
-            <div class="legend-item"><div class="legend-swatch" style="background:#F59E0B"></div>S</div>
-            <div class="legend-item"><div class="legend-swatch" style="background:#10B981"></div>U</div>
+          <div class="dt-mode-switch" role="group" aria-label="Main chart type">
+            <button type="button" class="dt-mode-btn active" data-main-mode="bar">Grouped Bar</button>
+            <button type="button" class="dt-mode-btn" data-main-mode="line">Trend Line</button>
           </div>
         </div>
-
-        <div style="display:flex;gap:12px;align-items:center;justify-content:center">
-          <div class="gauge-box"><canvas id="gauge_GF"></canvas><div class="gauge-label">GF</div></div>
-          <div class="gauge-box"><canvas id="gauge_FM"></canvas><div class="gauge-label">FM</div></div>
-          <div class="gauge-box"><canvas id="gauge_S"></canvas><div class="gauge-label">S</div></div>
-          <div class="gauge-box"><canvas id="gauge_U"></canvas><div class="gauge-label">U</div></div>
+        <div class="card-body p-3">
+          <div style="height: 390px;"><canvas id="barChart"></canvas></div>
         </div>
+      </div>
+    </div>
 
-        <div style="flex:1;display:flex;align-items:center;justify-content:center">
-          <div style="width:220px; height:120px;">
+    <div class="col-xl-4 col-lg-12">
+      <div class="visual-card h-100 mb-0">
+        <div class="visual-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div>
+            <h5 class="fw-bold text-dark mb-0">Downtime Breakdown</h5>
+            <small class="text-muted">GF, FM, S &amp; U outage share (% &amp; hrs)</small>
+          </div>
+          <div class="dt-mode-switch" role="group" aria-label="Downtime chart mode">
+            <button type="button" class="dt-mode-btn active" data-dt-mode="doughnut">Donut</button>
+            <button type="button" class="dt-mode-btn" data-dt-mode="bar">Bar</button>
+            <button type="button" class="dt-mode-btn" data-dt-mode="polarArea">Polar</button>
+          </div>
+        </div>
+        <div class="card-body p-3 d-flex flex-column justify-content-between gap-3">
+          <div class="row g-2 text-center">
+            <div class="col-3">
+              <div class="dt-mini-card" data-dt-code="GF" title="Grid Fault">
+                <div class="dt-gauge-wrap">
+                  <canvas id="gauge_GF"></canvas>
+                  <div class="dt-gauge-center" id="pct_GF">0%</div>
+                </div>
+                <div class="small fw-bold text-dark mt-1">GF</div>
+                <div class="text-muted" style="font-size:0.68rem;" id="hrs_GF">0 hrs</div>
+              </div>
+            </div>
+            <div class="col-3">
+              <div class="dt-mini-card" data-dt-code="FM" title="Forced Maintenance">
+                <div class="dt-gauge-wrap">
+                  <canvas id="gauge_FM"></canvas>
+                  <div class="dt-gauge-center" id="pct_FM">0%</div>
+                </div>
+                <div class="small fw-bold text-dark mt-1">FM</div>
+                <div class="text-muted" style="font-size:0.68rem;" id="hrs_FM">0 hrs</div>
+              </div>
+            </div>
+            <div class="col-3">
+              <div class="dt-mini-card" data-dt-code="S" title="Scheduled Shutdown">
+                <div class="dt-gauge-wrap">
+                  <canvas id="gauge_S"></canvas>
+                  <div class="dt-gauge-center" id="pct_S">0%</div>
+                </div>
+                <div class="small fw-bold text-dark mt-1">S</div>
+                <div class="text-muted" style="font-size:0.68rem;" id="hrs_S">0 hrs</div>
+              </div>
+            </div>
+            <div class="col-3">
+              <div class="dt-mini-card" data-dt-code="U" title="Unplanned Outage">
+                <div class="dt-gauge-wrap">
+                  <canvas id="gauge_U"></canvas>
+                  <div class="dt-gauge-center" id="pct_U">0%</div>
+                </div>
+                <div class="small fw-bold text-dark mt-1">U</div>
+                <div class="text-muted" style="font-size:0.68rem;" id="hrs_U">0 hrs</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="dt-main-wrap">
             <canvas id="pieChart"></canvas>
+            <div class="dt-donut-center" id="dtCenterOverlay">
+              <span class="text-muted text-uppercase fw-bold" style="font-size:0.66rem; letter-spacing:0.6px;">Total Outage</span>
+              <span class="fw-bold text-dark font-monospace" style="font-size:1.2rem;" id="dtTotalHours">0 hrs</span>
+              <span class="badge rounded-pill bg-danger-subtle text-danger mt-1" style="font-size:0.68rem;" id="dtDominantBadge">No Outage</span>
+            </div>
           </div>
+
+          <div class="dt-legend-row" id="dtBreakdownList"></div>
         </div>
       </div>
+    </div>
+  </div>
 
+  <!-- SITE HEALTH BENCHMARK -->
+  <div class="visual-card mb-4">
+    <div class="visual-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <h5 class="fw-bold text-dark mb-0">Site-wise Plant Health Benchmark</h5>
+        <small class="text-muted">Plant Availability %, Grid OK % &amp; Avg Daily PLF % across top sites</small>
+      </div>
+      <span class="badge bg-success-subtle text-success px-3 py-1 fw-bold">Fleet Health</span>
+    </div>
+    <div class="card-body p-3">
+      <div style="height: 290px;"><canvas id="siteHealthChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- PAGINATED OVERALL PLANT HEALTH LOG -->
+  <div class="visual-card mb-0">
+    <div class="visual-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <div class="d-flex align-items-center gap-2">
+          <h5 class="fw-bold text-dark mb-0">Plant Health &amp; Hours Summary Log</h5>
+          <span id="sumLogCountBadge" class="badge bg-light text-secondary border fw-semibold px-2 py-1">0 records</span>
+        </div>
+        <small class="text-muted">Daily PLF, Grid OK, Plant Availability, runtime hours &amp; outage totals</small>
+      </div>
+      <div class="solar-pg-toolbar">
+        <input type="search" id="sumLogSearch" class="solar-pg-search" placeholder="Search site or date...">
+        <select id="sumLogPageSize" class="solar-pg-select" aria-label="Rows per page">
+          <option value="10" selected>10 / page</option>
+          <option value="25">25 / page</option>
+          <option value="50">50 / page</option>
+          <option value="100">100 / page</option>
+        </select>
+        <button type="button" id="sumLogCsvBtn" class="solar-pg-csv"><i class="fa-solid fa-download me-1"></i>CSV</button>
+      </div>
+    </div>
+    <div class="card-body p-3 pb-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Site</th>
+              <th class="text-end">PLF (%)</th>
+              <th class="text-end">Grid OK (%)</th>
+              <th class="text-end">Plant Avail (%)</th>
+              <th class="text-end">Gen Hours</th>
+              <th class="text-end">Op Hours</th>
+              <th class="text-end">Downtime (hrs)</th>
+            </tr>
+          </thead>
+          <tbody id="sumLogBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="solar-pg-footer">
+      <span id="sumLogRangeInfo" class="solar-pg-range">Showing 0 of 0 records</span>
+      <div id="sumLogPagination" class="solar-pg-nav"></div>
     </div>
   </div>
 </div>
 
+{% include "includes/solar_table_paginator.html" %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script>
-/* =========================
-   CONFIG
-========================= */
 const API = "{% url 'api_solar_summary_dashboard' %}";
-const MONTHS = [
-  "January","February","March","April","May","June",
-  "July","August","September","October","November","December"
-];
+const MONTHS_SHORT = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const MONTHS_FULL = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 
-/* =========================
-   GLOBAL STATE
-========================= */
-let state = {
-  years: [],                 // filtered years (for charts)
-  sites: [],
-  monthly_by_year: {},
-  pie: [],
-  kpis: {}
+let state = { years: [], sites: [], monthly_by_year: {}, pie: [], kpis: {}, site_summary: [], downtime_total_hours: 0 };
+let barChart = null, pieChart = null, siteHealthChart = null, gaugeCharts = {};
+let dtChartMode = "doughnut";
+let mainChartMode = "bar";
+
+const DT_META = {
+  GF: { name: "Grid Fault", color: "#6366f1" },
+  FM: { name: "Forced Maint.", color: "#f43f5e" },
+  S:  { name: "Scheduled", color: "#f59e0b" },
+  U:  { name: "Unplanned", color: "#10b981" }
 };
 
-/* 🔥 MASTER DATA (FIX) */
-let masterYears = null;
-let masterSites = null;
-
-let barChart = null;
-let pieChart = null;
-let gaugeCharts = {};
-
-/* =========================
-   HELPERS
-========================= */
 const num = v => (v == null || isNaN(v)) ? 0 : Number(v);
 const fmt = (n, d = 2) => num(n).toFixed(d);
 
-/* =========================
-   FETCH DATA
-========================= */
-async function fetchData(){
-  const site    = document.getElementById("filter-site").value;
-  const year    = document.getElementById("filter-year").value;
-  const quarter = document.getElementById("filter-quarter").value;
-  const month   = document.getElementById("filter-month").value;
+const sumPaginator = SolarTablePaginator.create({
+  rows: [],
+  tbodyId: "sumLogBody",
+  searchInputId: "sumLogSearch",
+  pageSizeSelectId: "sumLogPageSize",
+  countBadgeId: "sumLogCountBadge",
+  rangeInfoId: "sumLogRangeInfo",
+  paginationNavId: "sumLogPagination",
+  csvBtnId: "sumLogCsvBtn",
+  csvFilename: "solar_overall_health_summary.csv",
+  csvHeaders: ["Date", "Site", "PLF (%)", "Grid OK (%)", "Plant Avail (%)", "Gen Hours", "Op Hours", "Downtime (hrs)"],
+  getCsvRow: (r) => [r.date, r.site, r.plf ?? "", r.grid_ok ?? "", r.avail ?? "", r.gen_hours, r.op_hours, r.downtime_hours],
+  getSearchText: (r) => `${r.date} ${r.site}`,
+  defaultPageSize: 10,
+  emptyColspan: 8,
+  emptyMessage: "No plant summary records found.",
+  renderRow: (r, _idx, esc) => {
+    const availBadge = r.avail == null
+      ? '<span class="text-muted">-</span>'
+      : `<span class="health-pill ${r.avail >= 95 ? "health-good" : (r.avail >= 85 ? "health-warn" : "health-bad")}">${fmt(r.avail, 2)}%</span>`;
+    return `
+      <tr>
+        <td class="font-monospace text-muted small">${esc(r.date)}</td>
+        <td><strong class="text-dark">${esc(r.site)}</strong></td>
+        <td class="text-end font-monospace text-success fw-semibold">${r.plf != null ? fmt(r.plf, 2) + "%" : "-"}</td>
+        <td class="text-end font-monospace text-primary fw-semibold">${r.grid_ok != null ? fmt(r.grid_ok, 2) + "%" : "-"}</td>
+        <td class="text-end">${availBadge}</td>
+        <td class="text-end font-monospace">${fmt(r.gen_hours, 2)}</td>
+        <td class="text-end font-monospace">${fmt(r.op_hours, 2)}</td>
+        <td class="text-end font-monospace ${num(r.downtime_hours) > 0 ? "text-danger fw-semibold" : "text-muted"}">${fmt(r.downtime_hours, 2)}</td>
+      </tr>`;
+  }
+});
 
-  const params = new URLSearchParams();
-  if(site)    params.append("site", site);
-  if(year)    params.append("year", year);
-  if(quarter) params.append("quarter", quarter);
-  if(month)   params.append("month", month);
-
-  const res  = await fetch(API + "?" + params.toString());
+async function fetchData() {
+  const res = await fetch(API + window.location.search);
   const json = await res.json();
+  if (!json || json.status !== "ok") return;
 
-  if(!json || json.status !== "ok"){
-    console.error("API Error", json);
-    return;
-  }
-
-  /* ---------- STORE MASTER DATA ONCE ---------- */
-  if (!masterYears && json.years) {
-    masterYears = json.years.map(y => String(y));
-  }
-  if (!masterSites && json.sites) {
-    masterSites = [...json.sites];
-  }
-
-  /* ---------- FILTERED DATA ---------- */
   state = {
-    years: (json.years || []).map(y => String(y)),  // 🔑 FORCE STRING
+    years: (json.years || []).map(String),
     sites: json.sites || [],
     monthly_by_year: json.monthly_by_year || {},
     pie: json.pie || [],
-    kpis: json.kpis || {}
+    kpis: json.kpis || {},
+    site_summary: json.site_summary || [],
+    downtime_total_hours: num(json.downtime_total_hours || json.kpis?.total_downtime_hours)
   };
-
-  populateFilters();
   updateUI();
+  sumPaginator.setRows(json.table_rows || []);
 }
 
-/* =========================
-   POPULATE FILTERS (MASTER-BASED)
-========================= */
-function populateFilters(){
-  const siteSel = document.getElementById("filter-site");
-  const yearSel = document.getElementById("filter-year");
+function updateUI() {
+  const plf = num(state.kpis.plf_daily);
+  const grid = num(state.kpis.grid_ok);
+  const avail = num(state.kpis.plant_availability);
+  const dtHrs = num(state.downtime_total_hours);
+  const genHrs = num(state.kpis.total_gen_hours);
+  const opHrs = num(state.kpis.total_op_hours);
+  const siteCount = num(state.kpis.site_count || state.sites.length);
+  const totalRecs = num(state.kpis.total_records);
 
-  const curSite = siteSel.value;
-  const curYear = yearSel.value;
+  document.getElementById("kpi-plf").textContent = fmt(plf) + "%";
+  document.getElementById("bar-plf").style.width = Math.min(100, plf) + "%";
 
-  /* ---- SITES ---- */
-  siteSel.innerHTML = "<option value=''>All Sites</option>";
-  (masterSites || []).forEach(s => {
-    const o = document.createElement("option");
-    o.value = s;
-    o.textContent = s;
-    siteSel.appendChild(o);
-  });
-  siteSel.value = curSite;
+  document.getElementById("kpi-grid").textContent = fmt(grid) + "%";
+  document.getElementById("bar-grid").style.width = Math.min(100, grid) + "%";
 
-  /* ---- YEARS (🔥 FIX) ---- */
-  yearSel.innerHTML = "<option value=''>All Years</option>";
-  (masterYears || []).forEach(y => {
-    const o = document.createElement("option");
-    o.value = y;
-    o.textContent = y;
-    yearSel.appendChild(o);
-  });
-  yearSel.value = curYear;
-}
+  document.getElementById("kpi-avail").textContent = fmt(avail) + "%";
+  document.getElementById("bar-avail").style.width = Math.min(100, avail) + "%";
 
-/* =========================
-   UPDATE UI
-========================= */
-function updateUI(){
-  document.getElementById("kpi-plf").textContent   = fmt(state.kpis.plf_daily);
-  document.getElementById("kpi-grid").textContent = fmt(state.kpis.grid_ok);
-  document.getElementById("kpi-avail").textContent= fmt(state.kpis.plant_availability);
+  document.getElementById("kpi-downtime").textContent = fmt(dtHrs, 1) + " hrs";
+  document.getElementById("kpi-runtime-note").textContent = `Gen: ${Math.round(genHrs).toLocaleString()}h \u2022 Op: ${Math.round(opHrs).toLocaleString()}h`;
+
+  document.getElementById("hdr-sites").textContent = `${siteCount} ${siteCount === 1 ? "Site" : "Sites"}`;
+  document.getElementById("hdr-hours").textContent = `${Math.round(genHrs).toLocaleString()}h Gen`;
+  document.getElementById("hdr-records").textContent = `${totalRecs.toLocaleString()} Records`;
 
   drawBarChart();
   drawMiniGauges();
   drawPieChart();
+  drawSiteHealthChart();
 }
 
-/* =========================
-   BAR CHART (FIXED)
-========================= */
-function drawBarChart(){
-  const selectedYear = document.getElementById("filter-year").value;
+function drawBarChart() {
+  let gen = new Array(12).fill(0), op = new Array(12).fill(0);
 
-  let gen = new Array(12).fill(0);
-  let op  = new Array(12).fill(0);
-
-  if (selectedYear && state.monthly_by_year[selectedYear]) {
-    // ✅ SINGLE YEAR
-    const arr = state.monthly_by_year[selectedYear];
-    arr.forEach((r, i) => {
-      gen[i] = num(r.gen);
-      op[i]  = num(r.op);
-    });
-  } else {
-    // ✅ ALL YEARS
-    Object.keys(state.monthly_by_year).forEach(y => {
-      const arr = state.monthly_by_year[y];
-      arr.forEach((r, i) => {
-        gen[i] += num(r.gen);
-        op[i]  += num(r.op);
-      });
-    });
-  }
+  Object.keys(state.monthly_by_year).forEach(y => {
+    state.monthly_by_year[y].forEach((r, i) => { gen[i] += num(r.gen); op[i] += num(r.op); });
+  });
 
   if (barChart) barChart.destroy();
+  const isLine = mainChartMode === "line";
 
   barChart = new Chart(document.getElementById("barChart"), {
+    type: isLine ? "line" : "bar",
+    data: {
+      labels: MONTHS_SHORT,
+      datasets: [
+        isLine
+          ? {
+              label: "Generation Hours",
+              data: gen,
+              borderColor: "#6366f1",
+              backgroundColor: "rgba(99, 102, 241, 0.14)",
+              borderWidth: 3,
+              tension: 0.35,
+              fill: true,
+              pointRadius: 4,
+              pointHoverRadius: 6
+            }
+          : {
+              label: "Generation Hours",
+              data: gen,
+              backgroundColor: "#818cf8",
+              borderRadius: 8,
+              borderSkipped: false
+            },
+        isLine
+          ? {
+              label: "Operating Hours",
+              data: op,
+              borderColor: "#0ea5e9",
+              backgroundColor: "rgba(14, 165, 233, 0.12)",
+              borderWidth: 3,
+              tension: 0.35,
+              fill: true,
+              pointRadius: 4,
+              pointHoverRadius: 6
+            }
+          : {
+              label: "Operating Hours",
+              data: op,
+              backgroundColor: "#38bdf8",
+              borderRadius: 8,
+              borderSkipped: false
+            }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      layout: { padding: { bottom: 6, top: 4 } },
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: {
+          position: "top",
+          align: "end",
+          labels: { usePointStyle: true, boxWidth: 10, padding: 16, font: { weight: "600" } }
+        },
+        tooltip: {
+          backgroundColor: "#0f172a",
+          padding: 10,
+          cornerRadius: 10,
+          callbacks: {
+            title: items => MONTHS_FULL[items[0].dataIndex],
+            label: ctx => ` ${ctx.dataset.label}: ${num(ctx.parsed.y).toLocaleString(undefined, { maximumFractionDigits: 1 })} hrs`
+          }
+        }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { font: { weight: "600", size: 12 }, color: "#475569" } },
+        y: {
+          beginAtZero: true,
+          grid: { color: "#f1f5f9" },
+          ticks: {
+            color: "#64748b",
+            callback: v => Number(v).toLocaleString() + "h"
+          }
+        }
+      }
+    }
+  });
+}
+
+function drawSiteHealthChart() {
+  if (siteHealthChart) siteHealthChart.destroy();
+  const ss = (state.site_summary || []).slice(0, 12);
+
+  siteHealthChart = new Chart(document.getElementById("siteHealthChart"), {
     type: "bar",
     data: {
-      labels: MONTHS,
+      labels: ss.length ? ss.map(s => s.site) : ["No Sites"],
       datasets: [
-        { label: "Generation Hours", data: gen, backgroundColor: "#818cf8", borderRadius: 8 },
-        { label: "Operating Hours",  data: op,  backgroundColor: "#38bdf8", borderRadius: 8 }
+        { label: "Plant Availability %", data: ss.length ? ss.map(s => s.avg_avail) : [0], backgroundColor: "#f59e0b", borderRadius: 6 },
+        { label: "Grid OK %", data: ss.length ? ss.map(s => s.avg_grid) : [0], backgroundColor: "#3b82f6", borderRadius: 6 },
+        { label: "Avg Daily PLF %", data: ss.length ? ss.map(s => s.avg_plf) : [0], backgroundColor: "#10b981", borderRadius: 6 }
       ]
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
       interaction: { mode: "index", intersect: false },
-      plugins: { legend: { position: "top" } },
+      plugins: {
+        legend: { position: "top", align: "end", labels: { usePointStyle: true, boxWidth: 10, font: { weight: "600" } } },
+        tooltip: {
+          backgroundColor: "#0f172a",
+          padding: 10,
+          cornerRadius: 10,
+          callbacks: { label: ctx => ` ${ctx.dataset.label}: ${fmt(ctx.parsed.y, 2)}%` }
+        }
+      },
       scales: {
-        x: { grid: { display: false } },
-        y: { beginAtZero: true }
+        x: { grid: { display: false }, ticks: { font: { weight: "600", size: 11 }, color: "#475569" } },
+        y: {
+          beginAtZero: true,
+          max: 105,
+          grid: { color: "#f1f5f9" },
+          ticks: { color: "#64748b", callback: v => v + "%" }
+        }
       }
     }
   });
 }
 
-/* =========================
-   MINI GAUGES
-========================= */
-function drawMiniGauges(){
+function drawMiniGauges() {
   Object.values(gaugeCharts).forEach(c => c.destroy());
   gaugeCharts = {};
+  const map = {};
+  state.pie.forEach(p => { map[p.label] = p; });
 
-  const colors = { GF:"#818cf8", FM:"#fda4af", S:"#fbbf24", U:"#34d399" };
-  const values = {};
-  state.pie.forEach(p => values[p.label] = num(p.value));
+  ["GF", "FM", "S", "U"].forEach(code => {
+    const item = map[code] || { value: 0, hours: 0 };
+    const pct = num(item.value);
+    const hrs = num(item.hours);
+    const color = DT_META[code].color;
 
-  ["GF","FM","S","U"].forEach(label => {
-    gaugeCharts[label] = new Chart(document.getElementById("gauge_" + label), {
+    document.getElementById("pct_" + code).textContent = pct > 0 && pct < 1 ? pct.toFixed(1) + "%" : Math.round(pct) + "%";
+    document.getElementById("hrs_" + code).textContent = fmt(hrs, 1) + " hrs";
+
+    gaugeCharts[code] = new Chart(document.getElementById("gauge_" + code), {
       type: "doughnut",
       data: {
         datasets: [{
-          data: [values[label] || 0, 100 - (values[label] || 0)],
-          backgroundColor: [colors[label], "#f1f5f9"],
-          borderWidth: 0
+          data: [pct, Math.max(0, 100 - pct)],
+          backgroundColor: [color, "#e2e8f0"],
+          borderWidth: 0,
+          borderRadius: pct > 0 ? 6 : 0
         }]
       },
       options: {
-        rotation: -135 * Math.PI / 180,
-        circumference: 270 * Math.PI / 180,
-        cutout: "75%",
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: "74%",
         plugins: { legend: { display: false }, tooltip: { enabled: false } }
       }
     });
   });
 }
 
-/* =========================
-   PIE CHART
-========================= */
-function drawPieChart(){
-  if(pieChart) pieChart.destroy();
+function drawPieChart() {
+  if (pieChart) pieChart.destroy();
+  const hasPie = state.pie && state.pie.length > 0;
+  const centerEl = document.getElementById("dtCenterOverlay");
+  centerEl.style.display = dtChartMode === "doughnut" ? "flex" : "none";
 
-  pieChart = new Chart(document.getElementById("pieChart"), {
-    type: "doughnut",
-    data: {
-      labels: state.pie.map(d => `${d.label} ${d.value}%`),
-      datasets: [{
-        data: state.pie.map(d => d.value),
-        backgroundColor: state.pie.map(d =>
-          d.label==="GF"?"#818cf8":
-          d.label==="FM"?"#fda4af":
-          d.label==="S" ?"#fbbf24":"#34d399"
-        )
-      }]
-    },
-    options: {
-      responsive:true,
-      maintainAspectRatio:false,
-      cutout:"60%",
-      plugins:{ legend:{ display:false } }
+  const totalHrs = state.downtime_total_hours || state.pie.reduce((acc, p) => acc + num(p.hours), 0);
+  document.getElementById("dtTotalHours").textContent = fmt(totalHrs, 1) + " hrs";
+
+  const sorted = [...state.pie].sort((a, b) => num(b.value) - num(a.value));
+  const top = sorted[0];
+  document.getElementById("dtDominantBadge").textContent = (top && num(top.value) > 0)
+    ? `Top: ${top.label} (${fmt(top.value, 1)}%)`
+    : "No Outage";
+
+  const labels = hasPie ? state.pie.map(p => `${DT_META[p.label]?.name || p.label} (${p.label})`) : ["No Outage Data"];
+  const values = hasPie ? state.pie.map(p => dtChartMode === "bar" ? num(p.hours) : num(p.value)) : [1];
+  const bgColors = hasPie ? state.pie.map(p => DT_META[p.label]?.color || "#94a3b8") : ["#e2e8f0"];
+
+  const commonTooltip = {
+    backgroundColor: "#0f172a",
+    titleFont: { weight: "bold" },
+    padding: 10,
+    cornerRadius: 10,
+    callbacks: {
+      label: ctx => {
+        if (!hasPie) return "No outage hours recorded";
+        const item = state.pie[ctx.dataIndex];
+        return ` ${fmt(item.value, 2)}% (${fmt(item.hours, 2)} hrs)`;
+      }
     }
-  });
+  };
+
+  if (dtChartMode === "bar") {
+    pieChart = new Chart(document.getElementById("pieChart"), {
+      type: "bar",
+      data: {
+        labels: labels,
+        datasets: [{ label: "Outage Hours", data: values, backgroundColor: bgColors, borderRadius: 8, barThickness: 22 }]
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: commonTooltip },
+        scales: {
+          x: { beginAtZero: true, grid: { color: "#f1f5f9" }, title: { display: true, text: "Hours" } },
+          y: { grid: { display: false } }
+        }
+      }
+    });
+  } else if (dtChartMode === "polarArea") {
+    pieChart = new Chart(document.getElementById("pieChart"), {
+      type: "polarArea",
+      data: {
+        labels: labels,
+        datasets: [{ data: values, backgroundColor: bgColors.map(c => c + "CC"), borderColor: "#ffffff", borderWidth: 2 }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: commonTooltip },
+        scales: { r: { ticks: { display: false }, grid: { color: "#e2e8f0" } } }
+      }
+    });
+  } else {
+    pieChart = new Chart(document.getElementById("pieChart"), {
+      type: "doughnut",
+      data: {
+        labels: labels,
+        datasets: [{ data: values, backgroundColor: bgColors, borderColor: "#ffffff", borderWidth: 3, hoverOffset: 8 }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: "68%",
+        plugins: { legend: { display: false }, tooltip: commonTooltip }
+      }
+    });
+  }
+
+  const listEl = document.getElementById("dtBreakdownList");
+  const itemsToRender = ["GF", "FM", "S", "U"].map(code => {
+    const found = state.pie.find(p => p.label === code);
+    return {
+      code,
+      name: DT_META[code].name,
+      color: DT_META[code].color,
+      value: num(found?.value),
+      hours: num(found?.hours)
+    };
+  }).sort((a, b) => b.value - a.value);
+
+  listEl.innerHTML = itemsToRender.map(item => `
+    <div class="dt-legend-item">
+      <span class="dt-dot" style="background:${item.color};"></span>
+      <span class="fw-semibold text-dark" style="min-width:110px;">${item.name} (${item.code})</span>
+      <div class="dt-bar-track"><div class="dt-bar-fill" style="width:${Math.min(100, item.value)}%; background:${item.color};"></div></div>
+      <span class="font-monospace text-muted" style="min-width:56px; text-align:right;">${fmt(item.hours, 1)}h</span>
+      <span class="font-monospace fw-bold text-dark" style="min-width:46px; text-align:right;">${fmt(item.value, 1)}%</span>
+    </div>
+  `).join("");
 }
 
-/* =========================
-   EVENTS
-========================= */
-["filter-site","filter-year","filter-quarter","filter-month"]
-  .forEach(id => document.getElementById(id).addEventListener("change", fetchData));
-
-document.getElementById("btn-apply").addEventListener("click", fetchData);
-
-document.getElementById("btn-reset").addEventListener("click", ()=>{
-  ["filter-site","filter-year","filter-quarter","filter-month"]
-    .forEach(id => document.getElementById(id).value = "");
-  fetchData();
+document.querySelectorAll("[data-main-mode]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("[data-main-mode]").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    mainChartMode = btn.getAttribute("data-main-mode");
+    drawBarChart();
+  });
 });
 
-/* =========================
-   INIT
-========================= */
+document.querySelectorAll("[data-dt-mode]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("[data-dt-mode]").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    dtChartMode = btn.getAttribute("data-dt-mode");
+    drawPieChart();
+  });
+});
+
+document.querySelectorAll(".dt-mini-card").forEach(card => {
+  card.addEventListener("click", () => {
+    const code = card.getAttribute("data-dt-code");
+    const idx = state.pie.findIndex(p => p.label === code);
+    if (pieChart && idx >= 0) {
+      pieChart.setActiveElements([{ datasetIndex: 0, index: idx }]);
+      pieChart.tooltip?.setActiveElements([{ datasetIndex: 0, index: idx }], { x: 0, y: 0 });
+      pieChart.update();
+    }
+  });
+});
+
 fetchData();
 </script>
-
-
 {% endblock %}

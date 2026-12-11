@@ -367,7 +367,10 @@ def _clean_structure_header(value):
     return re.sub(r"\W+", "_", str(value).strip()).lower().strip("_")[:255]
 
 
-def _read_provider_structure(file_path, file_ext):
+def _read_provider_structure(file_path, file_ext, is_solar=False):
+    if is_solar:
+        from core.solar_excel import read_excel_sheets
+        return read_excel_sheets(file_path, file_ext, is_solar=True)
     if file_ext == ".csv":
         return {"main": pd.read_csv(file_path)}
     if file_ext in {".xlsx", ".xlsm"}:
@@ -563,6 +566,7 @@ def add_provider_with_structure(request):
                 sheets = _read_provider_structure(
                     fs.path(filename),
                     os.path.splitext(filename)[1].lower(),
+                    is_solar="solar" in energy_type_name,
                 )
                 pending_sheets = []
                 for sheet_name, dataframe in sheets.items():

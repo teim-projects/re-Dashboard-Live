@@ -10,7 +10,7 @@
     <h2 class="fw-bold mb-2">PM Analysis Completed</h2>
     <p class="text-muted mb-4">Your preventive maintenance and operations diagnostics are ready to inspect and export.</p>
     <div class="d-flex flex-wrap justify-content-center gap-2">
-      <a class="intel-page-btn" href="{% url 'pm_data' %}">
+      <a class="intel-page-btn" href="{% url 'pm_data' %}?energy={{ energy_type|default:'wind' }}">
         <i class="fa-solid fa-arrow-left"></i>
         <span>Back to History</span>
       </a>

@@ -1,3 +1,607 @@
-from django.test import TestCase
+import json
+import unittest
+from datetime import date, timedelta
+from unittest.mock import MagicMock, patch
 
-# Create your tests here.
+import pandas as pd
+from django.contrib.auth.models import User
+from django.contrib.sessions.backends.signed_cookies import SessionStore
+from django.test import RequestFactory
+
+from core.energy_context import get_base_template, resolve_energy_context
+from core.solar_excel import extract_solar_dataframe, find_data_start
+from customer_dashboard import pm_views, scada_views, views as cust_views
+from open_access import views as oa_views
+from solardashboard.data_service import (
+    _fetch_solar_rows,
+    clean_num,
+    get_solar_filter_context,
+    get_solar_filter_options,
+    get_solar_generation_by_day_data,
+    get_solar_generation_data,
+    get_solar_generation_report_data,
+    get_solar_grid_availability_data,
+    get_solar_overall_breakdown_data,
+    get_solar_plf_data,
+    get_solar_summary_dashboard_data,
+    get_solar_trend_analysis_data,
+    get_solar_weather_breakdown_data,
+    get_user_solar_tables,
+    parse_date_like,
+    to_hours,
+)
+from solardashboard import views as solar_views
+
+
+class SolarExcelParsingTests(unittest.TestCase):
+    def test_extracts_multi_row_solar_headers_and_drops_empty_columns(self):
+        raw = pd.DataFrame([
+            [None, None, "Generation KWH", None, None, None, "PLF", None, None, None, "Plant Availability", "Breakdown Hours", None, None, None, "Generation Hours"],
+            [None] * 16,
+            [None] * 16,
+            ["Date", "Total Generation", None, "Monthly Generation", "Yearly Generation", None, None, "Monthly", "Yearly", None, None, None, "FM", "S ", "U", None],
+            ["2024-04-01", 4784, None, 4784, 4784, None, None, 0.0066, 0.0005, None, 99.5, None, "00:00:00", "00:00:00", "00:00:00", 11.5],
+        ])
+
+        self.assertEqual(find_data_start(raw, is_solar=True), 3)
+        df = extract_solar_dataframe(raw)
+
+        self.assertIn("date", df.columns)
+        self.assertIn("total_generation", df.columns)
+        self.assertIn("generation_kwh", df.columns)
+        self.assertIn("monthly_generation", df.columns)
+        self.assertIn("yearly_generation", df.columns)
+        self.assertIn("plf", df.columns)
+        self.assertIn("monthly_plf", df.columns)
+        self.assertIn("yearly_plf", df.columns)
+        self.assertIn("plant_availability", df.columns)
+        self.assertIn("breakdown_hours", df.columns)
+        self.assertIn("fm", df.columns)
+        self.assertIn("s", df.columns)
+        self.assertIn("u", df.columns)
+        self.assertIn("generation_hours", df.columns)
+        self.assertEqual(len(df), 1)
+        self.assertEqual(df.iloc[0]["total_generation"], 4784)
+
+
+class SolarAccessAndParsingTests(unittest.TestCase):
+    def test_table_isolation_and_admin_fallback(self):
+        all_tables = [
+            "json_suzlon_solar",
+            "json_suzlon_wind",
+            "other_wes_solar",
+            "json_suzlon_solar_breakdowndata",
+            "installation_summary_solar",
+        ]
+        mock_cursor = MagicMock()
+        mock_cursor.fetchall.return_value = [(t,) for t in all_tables]
+        mock_cm = MagicMock()
+        mock_cm.__enter__.return_value = mock_cursor
+
+        with patch("solardashboard.data_service.connection.cursor", return_value=mock_cm):
+            regular = User(username="json", is_staff=False, is_superuser=False)
+            self.assertEqual(get_user_solar_tables(regular), ["json_suzlon_solar"])
+
+            admin = User(username="admin", is_staff=True, is_superuser=True)
+            self.assertEqual(
+                get_user_solar_tables(admin),
+                ["json_suzlon_solar", "other_wes_solar"],
+            )
+
+    def test_parse_helpers(self):
+        self.assertEqual(parse_date_like("2024-04-01 00:00:00"), date(2024, 4, 1))
+        self.assertEqual(parse_date_like("01-Apr-24"), date(2024, 4, 1))
+        self.assertIsNone(parse_date_like("Apr Total"))
+        self.assertEqual(clean_num("4,784.5%"), 4784.5)
+        self.assertEqual(clean_num(None), 0.0)
+        self.assertAlmostEqual(to_hours("02:30:00"), 2.5)
+
+
+class SolarDataServiceTests(unittest.TestCase):
+    def test_all_dashboard_apis_handle_sparse_columns_safely(self):
+        user = User(username="json", is_staff=False, is_superuser=False)
+        sample_rows = [
+            {
+                "dt": date(2024, 4, 1),
+                "site": "Site 1",
+                "site_clean": "Site 1",
+                "daily_gen": 4784,
+                "monthly_gen": 4784,
+                "yearly_gen": 4784,
+                "daily_plf": None,
+                "monthly_plf": 12.5,
+                "yearly_plf": 10.2,
+                "gen_hours": None,
+                "op_hours": None,
+                "avail": None,
+                "grid_ok": None,
+                "gf": None,
+                "fm": "00:30:00",
+                "s": "00:00:00",
+                "u": "00:30:00",
+                "weather": "Sunny",
+                "breakdown": None,
+                "radiation": 5.8,
+            }
+        ]
+
+        with patch("solardashboard.data_service._fetch_solar_rows", return_value=sample_rows):
+            gen = get_solar_generation_data(user)
+            self.assertEqual(gen["kpis"]["daily"], 4784.0)
+            self.assertEqual(gen["sites"], ["Site 1"])
+
+            plf = get_solar_plf_data(user)
+            self.assertEqual(plf["kpis"]["monthly"], 12.5)
+            self.assertEqual(plf["plf_quarterly"][0]["quarter"], "Qtr 2")
+
+            summary = get_solar_summary_dashboard_data(user)
+            self.assertEqual(summary["status"], "ok")
+            self.assertEqual(summary["kpis"]["plf_daily"], 12.5)
+            self.assertEqual(len(summary["pie"]), 4)
+
+            wb = get_solar_weather_breakdown_data(user)
+            self.assertEqual(wb["kpis"]["fm"], 0.5)
+            self.assertEqual(wb["weather_data"][0]["label"], "Sunny")
+
+            by_day = get_solar_generation_by_day_data(user)
+            self.assertEqual(by_day["status"], "ok")
+            self.assertEqual(by_day["gen_series"], [4784.0])
+
+            trend = get_solar_trend_analysis_data(user)
+            self.assertEqual(trend["years"], [2024])
+            self.assertEqual(len(trend["radiation_points"]), 1)
+
+            rep = get_solar_generation_report_data(user)
+            self.assertEqual(rep["kpis"]["daily_avg"], 4784.0)
+
+            bd = get_solar_overall_breakdown_data(user)
+            self.assertEqual(bd["status"], "ok")
+            self.assertEqual(bd["weather_table"][0]["condition"], "Sunny")
+
+            grid = get_solar_grid_availability_data(user)
+            self.assertEqual(grid["status"], "ok")
+            self.assertEqual(grid["kpis"]["plf"], 12.5)
+            self.assertEqual(grid["sites"], ["Site 1"])
+
+            factory = RequestFactory()
+            req = factory.get("/solar/api/solar-data/")
+            req.user = user
+            resp = solar_views.api_solar_data(req)
+            self.assertEqual(resp.status_code, 200)
+            payload = json.loads(resp.content)
+            self.assertEqual(payload["kpis"]["daily"], 4784.0)
+
+
+def _attach_session(req):
+    req.session = SessionStore()
+    return req
+
+
+class SolarUnifiedWindFiltersTests(unittest.TestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.user = User(username="admin", is_staff=True, is_superuser=True)
+        self.opts = {
+            "providers": ["Adani", "Tata"],
+            "customers": ["Acme", "Beta"],
+            "states": ["Gujarat", "Maharashtra"],
+            "sites": ["Site A", "Site B"],
+            "locations": ["INV-1", "INV-2"],
+        }
+
+    def test_filter_context_persists_in_session_and_resets(self):
+        with patch("solardashboard.data_service.get_solar_filter_options", return_value=self.opts):
+            req = _attach_session(
+                self.factory.get(
+                    "/solar/solar/",
+                    {
+                        "date_from": "2024-01-01",
+                        "date_to": "2024-12-31",
+                        "provider": ["Adani"],
+                        "customer": ["Acme"],
+                        "state": ["Gujarat"],
+                        "site": ["Site A"],
+                        "location": ["INV-1"],
+                    },
+                )
+            )
+            ctx = get_solar_filter_context(self.user, req)
+            self.assertEqual(ctx["date_from"], "2024-01-01")
+            self.assertEqual(ctx["date_to"], "2024-12-31")
+            self.assertEqual(ctx["selected_providers"], ["Adani"])
+            self.assertEqual(ctx["selected_customers"], ["Acme"])
+            self.assertEqual(ctx["selected_states"], ["Gujarat"])
+            self.assertEqual(ctx["selected_sites"], ["Site A"])
+            self.assertEqual(ctx["selected_locations"], ["INV-1"])
+
+            # Navigating to another page with no GET params retains session filters
+            req2 = self.factory.get("/solar/solar_plf_dashboard/")
+            req2.session = req.session
+            ctx2 = get_solar_filter_context(self.user, req2)
+            self.assertEqual(ctx2["selected_providers"], ["Adani"])
+            self.assertEqual(ctx2["selected_locations"], ["INV-1"])
+
+            # Unchecking all checkboxes in a submitted modal clears only that filter
+            req3 = self.factory.get(
+                "/solar/solar_plf_dashboard/",
+                {"_filter_field": "provider", "customer": ["Acme"]},
+            )
+            req3.session = req.session
+            ctx3 = get_solar_filter_context(self.user, req3)
+            self.assertEqual(ctx3["selected_providers"], [])
+            self.assertEqual(ctx3["selected_customers"], ["Acme"])
+
+            # clear_filters=1 wipes all session filters
+            req4 = self.factory.get("/solar/solar_plf_dashboard/", {"clear_filters": "1"})
+            req4.session = req.session
+            ctx4 = get_solar_filter_context(self.user, req4)
+            self.assertEqual(ctx4["date_from"], "")
+            self.assertEqual(ctx4["selected_customers"], [])
+            self.assertEqual(ctx4["selected_locations"], [])
+
+    def test_generation_data_does_not_truncate_at_1000_rows(self):
+        start = date(2021, 1, 1)
+        many_rows = [
+            {
+                "dt": start + timedelta(days=i),
+                "site_clean": "Site A",
+                "location_clean": "INV-1",
+                "provider_clean": "Adani",
+                "customer_clean": "Acme",
+                "state_clean": "Gujarat",
+                "daily_gen": 100.0,
+                "monthly_gen": 0.0,
+                "yearly_gen": 0.0,
+            }
+            for i in range(1200)
+        ]
+        with patch("solardashboard.data_service._fetch_solar_rows", return_value=many_rows):
+            data = get_solar_generation_data(self.user)
+            self.assertEqual(data["kpis"]["daily"], 120000.0)
+            self.assertEqual(len(data["years"]), 4)
+            self.assertEqual(len(data["table_rows"]), 1200)
+
+    def test_fetch_solar_rows_applies_all_wind_style_filters(self):
+        mock_cursor = MagicMock()
+        mock_cursor.fetchall.return_value = [
+            ("2024-01-10", "Site A", "INV-1", "Gujarat", "Acme", "Acme", "Adani", 100.0),
+            ("2024-06-15", "Site B", "INV-2", "Maharashtra", "Beta", "Beta", "Tata", 250.0),
+        ]
+        mock_cursor.description = [
+            ("dt",), ("site",), ("location",), ("state",), ("customer",), ("uploaded_by",), ("provider",), ("daily_gen",),
+        ]
+        mock_cm = MagicMock()
+        mock_cm.__enter__.return_value = mock_cursor
+
+        cols = {
+            "date": "date",
+            "site": "site",
+            "location": "location",
+            "state": "state",
+            "customer": "customer",
+            "uploaded_by": "uploaded_by",
+            "provider": "provider",
+            "daily_gen": "daily_gen",
+        }
+        with patch("solardashboard.data_service.get_user_solar_tables", return_value=["acme_adani_solar"]), \
+             patch("solardashboard.data_service.inspect_solar_table_cols", return_value=cols), \
+             patch("solardashboard.data_service._load_solar_state_lookup", return_value=({}, {}, set())), \
+             patch("solardashboard.data_service.connection.cursor", return_value=mock_cm):
+            rows = _fetch_solar_rows(
+                self.user,
+                ["daily_gen"],
+                date_from="2024-05-01",
+                date_to="2024-12-31",
+                providers=["Tata"],
+                customers=["Beta"],
+                states=["Maharashtra"],
+                sites=["Site B"],
+                locations=["INV-2"],
+            )
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["site_clean"], "Site B")
+            self.assertEqual(rows[0]["daily_gen"], 250.0)
+
+    def test_all_solar_pages_render_with_unified_wind_filter_bar(self):
+        views_to_check = [
+            solar_views.solar_dashboard,
+            solar_views.solar_summary1,
+            solar_views.solar_installation_summary2,
+            solar_views.solar_dashboard_genration,
+            solar_views.solar_plf_dashboard,
+            solar_views.solar_generation_operating,
+            solar_views.solar_weather_breakdown_dashboard,
+            solar_views.solar_brekdown_genration_whether_dashboard,
+            solar_views.solar_generation_by_day,
+            solar_views.solar_trend_analysis,
+            solar_views.solar_summary_dashboard,
+            solar_views.solar_generation_report,
+            solar_views.solar_overall_breakdown_analysis,
+            solar_views.solar_grid_and_plant,
+            solar_views.solar_plant_availability,
+            solar_views.solar_grid_availability,
+        ]
+        empty_summary = {
+            "data": {"capacity_by_state": [], "land_type_by_state": [], "solar_generation": [], "power_sale": []},
+            "table_exists": False,
+            "table_name": "installation_summary_solar",
+        }
+        empty_summary2 = {
+            "data": json.dumps({"power_sale_labels": [], "power_sale_counts": [], "land_labels": [], "land_counts": []}),
+            "solar_locations": [],
+            "oem_breakup": [],
+            "no_data": True,
+            "no_data_msg": "No data",
+        }
+        with patch("solardashboard.data_service.get_solar_filter_options", return_value=self.opts), \
+             patch("solardashboard.data_service._fetch_solar_rows", return_value=[]), \
+             patch("solardashboard.views.get_solar_summary1_data", return_value=empty_summary), \
+             patch("solardashboard.views.get_solar_installation_summary2_data", return_value=empty_summary2):
+            for view_fn in views_to_check:
+                req = _attach_session(self.factory.get("/solar/"))
+                req.user = self.user
+                resp = view_fn(req)
+                self.assertEqual(resp.status_code, 200, f"{view_fn.__name__} failed")
+                html = resp.content.decode("utf-8")
+                for modal_id in (
+                    "solarDateRangeModal",
+                    "solarProviderModal",
+                    "solarCustomerModal",
+                    "solarStateModal",
+                    "solarSiteModal",
+                    "solarLocationModal",
+                ):
+                    self.assertIn(modal_id, html, f"{modal_id} missing in {view_fn.__name__}")
+
+    def test_filter_options_deduplicate_case_and_skip_empty_tables(self):
+        mock_cursor = MagicMock()
+
+        def fake_execute(sql, params=None):
+            if "json_wes_solar" in sql and "LIMIT 1" in sql:
+                mock_cursor.fetchone.return_value = None
+                mock_cursor.fetchall.return_value = []
+            elif "json_suzlon_solar" in sql and "LIMIT 1" in sql:
+                mock_cursor.fetchone.return_value = (1,)
+            elif "DISTINCT `provider`" in sql:
+                mock_cursor.fetchall.return_value = [("suzlon",), ("Suzlon",)]
+            elif "DISTINCT `site`" in sql:
+                mock_cursor.fetchall.return_value = [("site alpha",), ("Site Alpha",)]
+            elif "DISTINCT `location`" in sql:
+                mock_cursor.fetchall.return_value = [("inv-1",), ("INV-1",)]
+            elif "DISTINCT `state`" in sql:
+                mock_cursor.fetchall.return_value = [("gujarat",), ("Gujarat",)]
+            elif "DISTINCT `uploaded_by`" in sql:
+                mock_cursor.fetchall.return_value = [("json",), ("Json",)]
+            else:
+                mock_cursor.fetchall.return_value = []
+
+        mock_cursor.execute.side_effect = fake_execute
+        mock_cm = MagicMock()
+        mock_cm.__enter__.return_value = mock_cursor
+
+        cols = {
+            "date": "date",
+            "site": "site",
+            "location": "location",
+            "state": "state",
+            "customer": None,
+            "uploaded_by": "uploaded_by",
+            "provider": "provider",
+        }
+        with patch("solardashboard.data_service.get_user_solar_tables", return_value=["json_suzlon_solar", "json_wes_solar"]), \
+             patch("solardashboard.data_service.inspect_solar_table_cols", return_value=cols), \
+             patch("solardashboard.data_service._load_solar_state_lookup", return_value=({}, {}, set())), \
+             patch("solardashboard.data_service.connection.cursor", return_value=mock_cm):
+            opts = get_solar_filter_options(self.user)
+            self.assertEqual(opts["providers"], ["Suzlon"])
+            self.assertEqual(opts["customers"], ["Json"])
+            self.assertEqual(opts["sites"], ["Site Alpha"])
+            self.assertEqual(opts["states"], ["Gujarat"])
+            self.assertEqual(opts["locations"], ["INV-1"])
+
+
+class SolarWindSeparationTests(unittest.TestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.user = User(username="json", is_staff=False, is_superuser=False)
+
+    def test_energy_context_persists_across_shared_routes(self):
+        req = _attach_session(self.factory.get("/solar/solar/"))
+        self.assertEqual(resolve_energy_context(req), "solar")
+        self.assertEqual(get_base_template("solar"), "basesolar.html")
+
+        # Shared route with no ?energy= param inherits solar from session
+        req_shared = self.factory.get("/customer/scada-data/")
+        req_shared.session = req.session
+        self.assertEqual(resolve_energy_context(req_shared), "solar")
+
+        # Explicit ?energy=wind switches back to wind
+        req_wind = self.factory.get("/customer/scada-data/", {"energy": "wind"})
+        req_wind.session = req.session
+        self.assertEqual(resolve_energy_context(req_wind), "wind")
+        self.assertEqual(get_base_template("wind"), "basewind.html")
+
+    def test_scada_and_pm_isolate_solar_ui_and_history(self):
+        empty_page = MagicMock()
+        empty_page.object_list = []
+        empty_page.paginator = MagicMock(count=0, num_pages=1, ELLIPSIS="...")
+        empty_page.number = 1
+        empty_page.start_index = 0
+        empty_page.end_index = 0
+        empty_page.has_previous = False
+        empty_page.has_next = False
+        empty_page.page_range_elided = []
+        empty_page.per_page_value = 10
+
+        with patch("customer_dashboard.scada_views.ScadaProvider.objects.all", return_value=[]), \
+             patch("customer_dashboard.scada_views.history_page", return_value=empty_page) as mock_scada_hist:
+            req_s = _attach_session(self.factory.get("/customer/scada-data/", {"energy": "solar"}))
+            req_s.user = self.user
+            resp_s = scada_views.scada_data(req_s)
+            self.assertEqual(resp_s.status_code, 200)
+            mock_scada_hist.assert_called_with(req_s, "s_scada")
+            html_s = resp_s.content.decode("utf-8")
+            self.assertIn("Solar SCADA Intelligence", html_s)
+            self.assertIn("Solar Plant SCADA (Auto-Detect)", html_s)
+            self.assertIn("solar_dashboard_genration", html_s)
+
+            req_w = _attach_session(self.factory.get("/customer/scada-data/", {"energy": "wind"}))
+            req_w.user = self.user
+            resp_w = scada_views.scada_data(req_w)
+            self.assertEqual(resp_w.status_code, 200)
+            mock_scada_hist.assert_called_with(req_w, "scada")
+            html_w = resp_w.content.decode("utf-8")
+            self.assertIn("INOX - Sadla", html_w)
+            self.assertIn("wind_generation_kwh", html_w)
+
+        with patch("customer_dashboard.pm_views.history_page", return_value=empty_page) as mock_pm_hist:
+            req_pm_s = _attach_session(self.factory.get("/customer/pm-intelligence/", {"energy": "solar"}))
+            req_pm_s.user = self.user
+            resp_pm_s = pm_views.pm_data(req_pm_s)
+            self.assertEqual(resp_pm_s.status_code, 200)
+            mock_pm_hist.assert_called_with(req_pm_s, "s_pm")
+            html_pm_s = resp_pm_s.content.decode("utf-8")
+            self.assertIn("Solar Preventive Maintenance Intelligence", html_pm_s)
+            self.assertIn("solar_dashboard_genration", html_pm_s)
+
+    def test_open_access_pm_report_and_breakdown_stay_in_solar(self):
+        req_calc = _attach_session(self.factory.get("/open_access/calculator/", {"energy": "solar"}))
+        req_calc.user = self.user
+        resp_calc = oa_views.calculator_view(req_calc)
+        self.assertEqual(resp_calc.status_code, 200)
+        html_calc = resp_calc.content.decode("utf-8")
+        self.assertIn("solar_dashboard_genration", html_calc)
+        self.assertIn('id="btn-type-solar"', html_calc)
+
+        mock_qs = MagicMock()
+        mock_qs.count.return_value = 0
+        mock_qs.filter.return_value = mock_qs
+        mock_qs.order_by.return_value = mock_qs
+        mock_qs.__len__.return_value = 0
+        mock_qs.__getitem__.return_value = []
+        mock_qs.aggregate.return_value = {"avg_saving": 0.0, "total_savings": 0.0}
+        with patch("open_access.views.CalculationRecord.objects.filter", return_value=mock_qs):
+            req_hist = _attach_session(self.factory.get("/open_access/history/", {"energy": "solar"}))
+            req_hist.user = self.user
+            resp_hist = oa_views.calculation_history(req_hist)
+            self.assertEqual(resp_hist.status_code, 200)
+            html_hist = resp_hist.content.decode("utf-8")
+            self.assertIn("solar_dashboard_genration", html_hist)
+            mock_qs.filter.assert_any_call(plant_type="solar")
+
+        mock_cursor = MagicMock()
+        mock_cursor.fetchall.return_value = []
+        mock_cm = MagicMock()
+        mock_cm.__enter__.return_value = mock_cursor
+        with patch("customer_dashboard.views.connection.cursor", return_value=mock_cm):
+            req_pm_rep = _attach_session(self.factory.get("/customer/user_pm_report_dashboard", {"energy": "solar"}))
+            req_pm_rep.user = self.user
+            resp_pm_rep = cust_views.user_pm_report_dashboard(req_pm_rep)
+            self.assertEqual(resp_pm_rep.status_code, 200)
+            self.assertIn("solar_dashboard_genration", resp_pm_rep.content.decode("utf-8"))
+
+        solar_opts = {"providers": [], "customers": [], "states": [], "sites": [], "locations": []}
+        with patch("solardashboard.data_service.get_solar_filter_options", return_value=solar_opts), \
+             patch("customer_dashboard.data_service.get_breakdown_analysis_data", return_value={
+                 "chart_labels": [], "chart_values": [], "alerts": [], "wtg_options": [],
+                 "total_alerts": 0, "affected_wtgs": 0, "repetition_rate": 0,
+                 "most_repetitive_wtg": "-", "most_repetitions": 0, "btype": "repetitive",
+                 "severity_filter": None, "wtg_filter": None, "risk_cards": [],
+                 "risk_wtg_rows": [], "risk_summary": {}, "recurrence_filter_options": {},
+             }) as mock_bd:
+            req_bd = _attach_session(self.factory.get("/customer/breakdown_analysis", {"energy": "solar"}))
+            req_bd.user = self.user
+            resp_bd = cust_views.breakdown_analysis(req_bd)
+            self.assertEqual(resp_bd.status_code, 200)
+            mock_bd.assert_called_once()
+            self.assertEqual(mock_bd.call_args.kwargs.get("energy_type"), "solar")
+            html_bd = resp_bd.content.decode("utf-8")
+            self.assertIn("solar_dashboard_genration", html_bd)
+            self.assertIn("solarDateRangeModal", html_bd)
+
+    def test_solar_all_tables_unrestricted_and_paginated(self):
+        import json
+        from datetime import date, timedelta
+        from solardashboard import data_service, views as solar_views
+
+        fake_rows = [
+            {
+                "dt": date(2025, 1, 1) + timedelta(days=i),
+                "site_clean": f"Site_{i % 3}",
+                "daily_gen": 100.0 + i,
+                "monthly_gen": 3000.0,
+                "yearly_gen": 36000.0,
+                "daily_plf": 22.5,
+                "monthly_plf": 21.0,
+                "plant_avail": 98.5,
+                "grid_ok": 99.1,
+                "gen_hours": 11.5,
+                "op_hours": 12.5,
+                "gf": 0,
+                "fm": 0,
+                "s": 0,
+                "u": 0,
+            }
+            for i in range(600)
+        ]
+
+        with patch("solardashboard.data_service._fetch_solar_rows", return_value=fake_rows):
+            exec_data = data_service.get_solar_executive_dashboard_data(self.user)
+            self.assertEqual(len(exec_data["recent_rows"]), 600)
+            self.assertIn("recent_rows_json", exec_data)
+            self.assertEqual(len(json.loads(exec_data["recent_rows_json"])), 600)
+
+            avail_data = data_service.get_solar_grid_availability_data(self.user)
+            self.assertEqual(len(avail_data["table_rows"]), 600)
+
+            op_data = data_service.get_solar_generation_operating_data(self.user)
+            self.assertEqual(len(op_data["table_rows"]), 600)
+            self.assertGreater(op_data["kpis"]["utilization_pct"], 0)
+            self.assertEqual(len(op_data["site_summary"]), 3)
+
+            sum_data = data_service.get_solar_summary_dashboard_data(self.user)
+            self.assertEqual(len(sum_data["table_rows"]), 600)
+            self.assertEqual(len(sum_data["site_summary"]), 3)
+            self.assertGreater(sum_data["kpis"]["total_gen_hours"], 0)
+
+            plf_data = data_service.get_solar_plf_data(self.user)
+            self.assertEqual(len(plf_data["table_rows"]), 600)
+            self.assertEqual(len(plf_data["site_summary"]), 3)
+            self.assertEqual(plf_data["kpis"]["peak_daily"], 22.5)
+
+            rep_data = data_service.get_solar_generation_report_data(self.user)
+            self.assertGreater(rep_data["kpis"]["total_generation"], 0)
+            self.assertEqual(rep_data["kpis"]["total_records"], 600)
+
+            day_data = data_service.get_solar_generation_by_day_data(self.user)
+            self.assertEqual(day_data["status"], "ok")
+            self.assertGreater(day_data["kpis"]["avg_daily_gen"], 0)
+
+        mock_cursor = MagicMock()
+        mock_cursor.fetchall.return_value = []
+        mock_cm = MagicMock()
+        mock_cm.__enter__.return_value = mock_cursor
+
+        with patch("solardashboard.views.get_solar_filter_context", return_value={}), \
+             patch("solardashboard.data_service._fetch_solar_rows", return_value=fake_rows), \
+             patch("solardashboard.data_service.connection.cursor", return_value=mock_cm):
+            for view_fn, path, markers in [
+                (solar_views.solar_dashboard, "/solar/", ["recentPagination", "SolarTablePaginator"]),
+                (solar_views.solar_dashboard_genration, "/solar_dashboard_genration", ["genPagination", "SolarTablePaginator"]),
+                (solar_views.solar_grid_availability, "/solar_grid_availability/", ["availPagination", "kpi-healthy-days", "bar-avail", "SolarTablePaginator"]),
+                (solar_views.solar_generation_operating, "/solar_generation_operating/", ["hoursLogPagination", "siteHoursChart", "kpi-util", "SolarTablePaginator"]),
+                (solar_views.solar_summary_dashboard, "/solar_summary_dashboard/", ["sumLogPagination", "siteHealthChart", "kpi-downtime", "SolarTablePaginator"]),
+                (solar_views.solar_plf_dashboard, "/solar_plf_dashboard/", ["plfLogPagination", "plfSiteChart", "kpiPeak", "SolarTablePaginator"]),
+                (solar_views.solar_generation_report, "/solar_generation_report/", ["kpi-total", "yoyBadge", "pivotPagButtons"]),
+                (solar_views.solar_generation_by_day, "/solar_generation_by_day/", ["dayLogPagination", "kpi-forecast-gen", "SolarTablePaginator"]),
+                (solar_views.solar_summary1, "/solar_summary1", ["lengthChange: true", "simple_numbers"]),
+                (solar_views.solar_installation_summary2, "/solar_installation_summary2/", ["lengthChange: true", "simple_numbers"]),
+            ]:
+                req = _attach_session(self.factory.get(path))
+                req.user = self.user
+                resp = view_fn(req)
+                self.assertEqual(resp.status_code, 200)
+                html = resp.content.decode("utf-8")
+                for marker in markers:
+                    self.assertIn(marker, html)
+

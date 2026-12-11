@@ -49,7 +49,7 @@
           </td>
           <td>
             <div class="intel-actions">
-              <a class="intel-btn-view" href="{% url report_url_name item.run_id %}">
+              <a class="intel-btn-view" href="{% url report_url_name item.run_id %}?energy={{ energy_type|default:'wind' }}">
                 <i class="fa-solid fa-chart-line"></i>
                 <span>See Detailed Report</span>
               </a>
@@ -59,6 +59,7 @@
                     data-provider="{{ item.provider|default:'Report'|escapejs }}"
                     data-period="{% if item.data_start %}{{ item.data_start|date:'d M Y' }}{% if item.data_end and item.data_end != item.data_start %} – {{ item.data_end|date:'d M Y' }}{% endif %}{% else %}Not available{% endif %}">
                 {% csrf_token %}
+                <input type="hidden" name="energy" value="{{ energy_type|default:'wind' }}">
                 <input type="hidden" name="page" value="{{ history.number }}">
                 <button type="submit" class="intel-btn-delete" title="Delete analysis report">
                   <i class="fa-regular fa-trash-can"></i>
@@ -89,6 +90,7 @@
         Showing {% if history.paginator.count %}{{ history.start_index }}–{{ history.end_index }}{% else %}0{% endif %} of {{ history.paginator.count }}
       </span>
       <form method="get" class="d-inline-flex align-items-center gap-1">
+        <input type="hidden" name="energy" value="{{ energy_type|default:'wind' }}">
         <label for="historyPerPage" class="small text-muted fw-semibold mb-0">Rows:</label>
         <select id="historyPerPage" name="per_page" class="form-select form-select-sm intel-select py-1 px-2" style="width: auto; font-size: 0.78rem;" onchange="this.form.submit()">
           <option value="5" {% if history.per_page_value == 5 %}selected{% endif %}>5</option>
@@ -101,7 +103,7 @@
 
     <div class="d-flex align-items-center flex-wrap gap-1">
       {% if history.has_previous %}
-        <a class="intel-page-btn" href="?page={{ history.previous_page_number }}{% if history.per_page_value %}&per_page={{ history.per_page_value }}{% endif %}">
+        <a class="intel-page-btn" href="?energy={{ energy_type|default:'wind' }}&page={{ history.previous_page_number }}{% if history.per_page_value %}&per_page={{ history.per_page_value }}{% endif %}">
           <i class="fa-solid fa-chevron-left"></i><span>Prev</span>
         </a>
       {% else %}
@@ -115,7 +117,7 @@
           {% elif p == history.number %}
             <span class="intel-page-btn" style="background: #eef2ff; border-color: #a5b4fc; color: #3730a3;">{{ p }}</span>
           {% else %}
-            <a class="intel-page-btn" href="?page={{ p }}{% if history.per_page_value %}&per_page={{ history.per_page_value }}{% endif %}">{{ p }}</a>
+            <a class="intel-page-btn" href="?energy={{ energy_type|default:'wind' }}&page={{ p }}{% if history.per_page_value %}&per_page={{ history.per_page_value }}{% endif %}">{{ p }}</a>
           {% endif %}
         {% endfor %}
       {% else %}
@@ -123,7 +125,7 @@
       {% endif %}
 
       {% if history.has_next %}
-        <a class="intel-page-btn" href="?page={{ history.next_page_number }}{% if history.per_page_value %}&per_page={{ history.per_page_value }}{% endif %}">
+        <a class="intel-page-btn" href="?energy={{ energy_type|default:'wind' }}&page={{ history.next_page_number }}{% if history.per_page_value %}&per_page={{ history.per_page_value }}{% endif %}">
           <span>Next</span><i class="fa-solid fa-chevron-right"></i>
         </a>
       {% else %}

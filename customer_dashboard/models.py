@@ -29,7 +29,7 @@ from django.conf import settings
 
 class AnalysisHistory(models.Model):
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    analysis_type = models.CharField(max_length=10, choices=[('pm','PM'),('scada','SCADA')])
+    analysis_type = models.CharField(max_length=10, choices=[('pm','PM'),('scada','SCADA'),('s_pm','Solar PM'),('s_scada','Solar SCADA')])
     run_id = models.CharField(max_length=32)
     provider = models.TextField(blank=True)
     data_start = models.DateField(null=True, blank=True)

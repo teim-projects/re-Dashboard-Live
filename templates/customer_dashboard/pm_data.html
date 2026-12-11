@@ -6,8 +6,8 @@
     <div class="intel-hero-left">
       <div class="intel-hero-icon"><i class="fa-solid fa-screwdriver-wrench"></i></div>
       <div>
-        <h2 class="intel-hero-title">Preventive Maintenance Intelligence</h2>
-        <p class="intel-hero-sub">Upload the operations and PM inspection workbooks to run automated diagnostics and reliability tracking.</p>
+        <h2 class="intel-hero-title">{% if energy_type == 'solar' %}Solar {% endif %}Preventive Maintenance Intelligence</h2>
+        <p class="intel-hero-sub">{% if energy_type == 'solar' %}Upload solar plant operations and PM inspection workbooks to run automated diagnostics and reliability tracking.{% else %}Upload the operations and PM inspection workbooks to run automated diagnostics and reliability tracking.{% endif %}</p>
       </div>
     </div>
     <span class="intel-hero-pill">
@@ -47,6 +47,7 @@
 
         <form method="post" enctype="multipart/form-data" id="pmUploadForm" class="d-flex flex-column flex-grow-1">
           {% csrf_token %}
+          <input type="hidden" name="energy" value="{{ energy_type|default:'wind' }}">
           <div class="mb-3">
             <label for="operations_file" class="intel-field-label">
               <span>Breakdown / Generation Sheet</span>

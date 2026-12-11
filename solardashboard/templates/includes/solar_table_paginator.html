@@ -1,0 +1,261 @@
+<style>
+  .solar-pg-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .solar-pg-search {
+    min-width: 195px;
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    padding: 0.34rem 0.85rem 0.34rem 2rem;
+    font-size: 0.8rem;
+    color: #0f172a;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='13' fill='%2394a3b8' viewBox='0 0 16 16'%3E%3Cpath d='M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85zm-5.242.656a5 5 0 1 1 0-10 5 5 0 0 1 0 10z'/%3E%3C/svg%3E") no-repeat 0.72rem center;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .solar-pg-search:focus {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
+  }
+  .solar-pg-select {
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    padding: 0.32rem 0.7rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #334155;
+    background: #fff;
+    cursor: pointer;
+    outline: none;
+  }
+  .solar-pg-select:focus {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
+  }
+  .solar-pg-csv {
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: #334155;
+    padding: 0.32rem 0.78rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .solar-pg-csv:hover {
+    border-color: #6366f1;
+    color: #4f46e5;
+    background: #f8fafc;
+  }
+  .solar-pg-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding: 0.85rem 1.1rem;
+    border-top: 1px solid #e2e8f0;
+    background: #f8fafc;
+    border-radius: 0 0 14px 14px;
+  }
+  .solar-pg-range {
+    font-size: 0.78rem;
+    color: #64748b;
+    font-weight: 600;
+  }
+  .solar-pg-nav {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    flex-wrap: wrap;
+  }
+  .solar-pg-btn {
+    min-width: 32px;
+    height: 30px;
+    padding: 0 0.55rem;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background: #fff;
+    color: #334155;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .solar-pg-btn:hover:not(:disabled):not(.active) {
+    border-color: #cbd5e1;
+    background: #f1f5f9;
+    color: #0f172a;
+  }
+  .solar-pg-btn.active {
+    background: #4f46e5;
+    border-color: #4f46e5;
+    color: #fff;
+    box-shadow: 0 2px 6px rgba(79, 70, 229, 0.28);
+  }
+  .solar-pg-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .solar-pg-ellipsis {
+    padding: 0 0.25rem;
+    color: #94a3b8;
+    font-size: 0.8rem;
+    user-select: none;
+  }
+</style>
+
+<script>
+window.SolarTablePaginator = (function () {
+  function escHtml(val) {
+    return String(val == null ? "" : val)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function buildPageModel(currentPage, totalPages) {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+    const pages = [1];
+    const start = Math.max(2, currentPage - 1);
+    const end = Math.min(totalPages - 1, currentPage + 1);
+    if (start > 2) pages.push("...");
+    for (let p = start; p <= end; p++) pages.push(p);
+    if (end < totalPages - 1) pages.push("...");
+    pages.push(totalPages);
+    return pages;
+  }
+
+  function create(opts) {
+    const tbody = document.getElementById(opts.tbodyId);
+    const searchEl = opts.searchInputId ? document.getElementById(opts.searchInputId) : null;
+    const sizeEl = opts.pageSizeSelectId ? document.getElementById(opts.pageSizeSelectId) : null;
+    const rangeEl = document.getElementById(opts.rangeInfoId);
+    const navEl = document.getElementById(opts.paginationNavId);
+    const countEl = opts.countBadgeId ? document.getElementById(opts.countBadgeId) : null;
+    const csvBtn = opts.csvBtnId ? document.getElementById(opts.csvBtnId) : null;
+
+    let allRows = Array.isArray(opts.rows) ? opts.rows : [];
+    let filteredRows = allRows;
+    let currentPage = 1;
+    let pageSize = Number(opts.defaultPageSize || (sizeEl ? sizeEl.value : 10) || 10);
+
+    function applyFilter() {
+      const q = searchEl ? searchEl.value.trim().toLowerCase() : "";
+      if (!q) {
+        filteredRows = allRows;
+      } else if (typeof opts.getSearchText === "function") {
+        filteredRows = allRows.filter((r) => String(opts.getSearchText(r) || "").toLowerCase().includes(q));
+      } else {
+        filteredRows = allRows.filter((r) => JSON.stringify(r).toLowerCase().includes(q));
+      }
+      currentPage = 1;
+      render();
+    }
+
+    function render() {
+      if (!tbody) return;
+      const total = filteredRows.length;
+      const totalPages = Math.max(1, Math.ceil(total / pageSize));
+      if (currentPage > totalPages) currentPage = totalPages;
+
+      const startIdx = total === 0 ? 0 : (currentPage - 1) * pageSize;
+      const endIdx = Math.min(startIdx + pageSize, total);
+      const slice = filteredRows.slice(startIdx, endIdx);
+
+      if (slice.length) {
+        tbody.innerHTML = slice.map((r, i) => opts.renderRow(r, startIdx + i, escHtml)).join("");
+      } else {
+        tbody.innerHTML = `<tr><td colspan="${opts.emptyColspan || 4}" class="text-center text-muted py-4">${escHtml(opts.emptyMessage || "No records found.")}</td></tr>`;
+      }
+
+      if (countEl) {
+        countEl.textContent = `${total.toLocaleString()} ${total === 1 ? "record" : "records"}`;
+      }
+      if (rangeEl) {
+        rangeEl.textContent = total === 0
+          ? "Showing 0 of 0 records"
+          : `Showing ${(startIdx + 1).toLocaleString()}-${endIdx.toLocaleString()} of ${total.toLocaleString()} records`;
+      }
+
+      if (navEl) {
+        const model = buildPageModel(currentPage, totalPages);
+        let html = `<button type="button" class="solar-pg-btn" data-pg="prev" ${currentPage <= 1 ? "disabled" : ""}>&lsaquo; Prev</button>`;
+        model.forEach((item) => {
+          if (item === "...") {
+            html += `<span class="solar-pg-ellipsis">&hellip;</span>`;
+          } else {
+            html += `<button type="button" class="solar-pg-btn ${item === currentPage ? "active" : ""}" data-pg="${item}">${item}</button>`;
+          }
+        });
+        html += `<button type="button" class="solar-pg-btn" data-pg="next" ${currentPage >= totalPages ? "disabled" : ""}>Next &rsaquo;</button>`;
+        navEl.innerHTML = html;
+      }
+    }
+
+    if (searchEl) {
+      searchEl.addEventListener("input", applyFilter);
+    }
+    if (sizeEl) {
+      sizeEl.addEventListener("change", () => {
+        pageSize = Number(sizeEl.value) || 10;
+        currentPage = 1;
+        render();
+      });
+    }
+    if (navEl) {
+      navEl.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-pg]");
+        if (!btn || btn.disabled) return;
+        const val = btn.dataset.pg;
+        const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
+        if (val === "prev" && currentPage > 1) currentPage--;
+        else if (val === "next" && currentPage < totalPages) currentPage++;
+        else if (!isNaN(Number(val))) currentPage = Number(val);
+        render();
+      });
+    }
+    if (csvBtn && typeof opts.getCsvRow === "function") {
+      csvBtn.addEventListener("click", () => {
+        const lines = [];
+        if (Array.isArray(opts.csvHeaders)) {
+          lines.push(opts.csvHeaders.map((h) => `"${String(h).replace(/"/g, '""')}"`).join(","));
+        }
+        filteredRows.forEach((r) => {
+          const vals = opts.getCsvRow(r).map((v) => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`);
+          lines.push(vals.join(","));
+        });
+        const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = opts.csvFilename || "solar_data.csv";
+        link.click();
+        URL.revokeObjectURL(link.href);
+      });
+    }
+
+    render();
+
+    return {
+      setRows(newRows) {
+        allRows = Array.isArray(newRows) ? newRows : [];
+        applyFilter();
+      },
+      refresh: render,
+    };
+  }
+
+  return { create, escHtml };
+})();
+</script>

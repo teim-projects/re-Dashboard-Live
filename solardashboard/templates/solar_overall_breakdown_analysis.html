@@ -1,511 +1,605 @@
 {% extends "basesolar.html" %}
-{% block content %}
-<script src="https://d3js.org/d3.v7.min.js"></script>
+{% load static %}
 
+{% block title %}Solar Overall Breakdown Analysis{% endblock %}
+
+{% block style_css %}
+{% include "includes/solar_theme_css.html" %}
 <style>
-/* ================= MODERN VARIABLES ================= */
-:root {
-  --bg-app: #f4f7fe;
-  --card-bg: #ffffff;
-  --text-main: #2b3674;
-  --text-sec: #a3aed0;
-  --primary: #4318ff;
-  --accent-gradient: linear-gradient(135deg, #868CFF 0%, #4318FF 100%);
-  --line-gradient-start: #00d2ff;
-  --line-gradient-end: #3a7bd5;
-  --font-family: 'DM Sans', 'Segoe UI', sans-serif;
-  --radius: 16px;
-  --shadow: 0px 10px 25px -5px rgba(112, 144, 176, 0.12);
-}
+  .ob-hero-card {
+    background: linear-gradient(135deg, #ffffff 0%, #fff1f2 45%, #f0f9ff 100%);
+    border: 1px solid #fecdd3;
+    border-radius: 18px;
+    padding: 1.35rem 1.65rem;
+    margin-bottom: 1.25rem;
+    box-shadow: 0 8px 24px -6px rgba(244, 63, 94, 0.08);
+  }
+  .ob-kpi-accent { position: relative; }
+  .ob-kpi-accent::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 4px; }
+  .ob-acc-rose::before { background: linear-gradient(90deg, #f43f5e, #fb7185); }
+  .ob-acc-amber::before { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+  .ob-acc-indigo::before { background: linear-gradient(90deg, #6366f1, #818cf8); }
+  .ob-acc-mint::before { background: linear-gradient(90deg, #10b981, #34d399); }
 
-body {
-  background-color: var(--bg-app);
-  font-family: var(--font-family);
-  color: var(--text-main);
-  margin: 0;
-  font-size: 12px; /* Small font as requested */
-}
-
-.dashboard {
-  padding: 20px;
-  max-width: 1400px;
-  margin: 0 auto;
-}
-
-/* ================= CARDS ================= */
-.card {
-  background: var(--card-bg);
-  border-radius: var(--radius);
-  padding: 16px;
-  box-shadow: var(--shadow);
-  border: none;
-  transition: transform 0.2s ease;
-  display: flex;
-  flex-direction: column;
-}
-
-.card:hover {
-  transform: translateY(-2px);
-}
-
-.title {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: var(--text-sec);
-  letter-spacing: 0.5px;
-  margin-bottom: 12px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-/* ================= FILTERS ROW ================= */
-.kpi-filter-row {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr) 1.2fr;
-  gap: 15px;
-  margin-bottom: 15px;
-}
-
-/* Custom Select Styling */
-.select-wrapper {
-  position: relative;
-}
-.select-wrapper::after {
-  content: '▼';
-  font-size: 8px;
-  color: var(--primary);
-  position: absolute;
-  right: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  pointer-events: none;
-}
-
-.filter-select {
-  width: 100%;
-  padding: 8px 12px;
-  font-size: 12px;
-  border-radius: 10px;
-  border: 1px solid #e0e5f2;
-  background-color: #f9fbfd;
-  color: var(--text-main);
-  font-weight: 600;
-  appearance: none; /* Remove default arrow */
-  outline: none;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.filter-select:hover {
-  background-color: #fff;
-  border-color: var(--primary);
-}
-
-.filter-select:focus {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(67, 24, 255, 0.1);
-}
-
-/* KPI Box */
-.kpi-wrapper {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  background: var(--accent-gradient);
-  border-radius: 12px;
-  color: white;
-  position: relative;
-  overflow: hidden;
-}
-
-.kpi-val {
-  font-size: 24px;
-  font-weight: 800;
-  z-index: 2;
-}
-
-.kpi-label {
-  position: absolute;
-  bottom: 4px;
-  font-size: 9px;
-  opacity: 0.8;
-  text-transform: uppercase;
-}
-
-/* ================= GRID & TABLES ================= */
-.grid {
-  display: grid;
-  grid-template-columns: 60% 38%; /* Adjusted slightly */
-  gap: 2%;
-  margin-bottom: 20px;
-}
-
-.table-wrap {
-  height: 220px;
-  overflow-y: auto;
-  border-radius: 8px;
-  /* Custom Scrollbar */
-  scrollbar-width: thin;
-  scrollbar-color: #d1d5db transparent;
-}
-.table-wrap::-webkit-scrollbar { width: 5px; }
-.table-wrap::-webkit-scrollbar-track { background: transparent; }
-.table-wrap::-webkit-scrollbar-thumb { background-color: #d1d5db; border-radius: 20px; }
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 11px;
-}
-
-thead th {
-  background: #fff;
-  color: var(--text-sec);
-  font-weight: 700;
-  text-align: left;
-  padding: 10px 12px;
-  position: sticky;
-  top: 0;
-  border-bottom: 2px solid #f4f7fe;
-  z-index: 10;
-}
-
-tbody td {
-  padding: 8px 12px;
-  border-bottom: 1px solid #f4f7fe;
-  color: var(--text-main);
-  font-weight: 500;
-}
-
-tbody tr:hover td {
-  background-color: #f4f7fe;
-  color: var(--primary);
-}
-
-tfoot td {
-  background: #f9fbfd;
-  font-weight: 800;
-  padding: 10px 12px;
-  color: var(--primary);
-  position: sticky;
-  bottom: 0;
-}
-
-/* ================= CHART AREA ================= */
-#weather-chart {
-  width: 100%;
-  height: 250px;
-  position: relative;
-}
-
-/* ================= TOOLTIP ================= */
-#tooltip {
-  position: absolute;
-  background: rgba(43, 54, 116, 0.95);
-  backdrop-filter: blur(4px);
-  color: #fff;
-  padding: 6px 12px;
-  border-radius: 8px;
-  font-size: 11px;
-  pointer-events: none;
-  opacity: 0;
-  z-index: 9999;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-  transform: translateY(10px);
-  transition: opacity 0.2s, transform 0.2s;
-}
-
-/* ================= RESPONSIVE ================= */
-@media(max-width: 900px){
-  .grid { grid-template-columns: 1fr; }
-  .kpi-filter-row { grid-template-columns: 1fr 1fr; }
-  .kpi-filter-row .card:last-child { grid-column: span 2; }
-}
+  .ob-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .ob-search {
+    position: relative;
+    min-width: 185px;
+    flex: 1;
+  }
+  .ob-search i {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    font-size: 0.8rem;
+  }
+  .ob-search input {
+    width: 100%;
+    padding: 6px 10px 6px 30px;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    font-size: 0.82rem;
+    color: #1e293b;
+  }
+  .ob-search input:focus {
+    outline: none;
+    background: #ffffff;
+    border-color: #6366f1;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.14);
+  }
+  .ob-label-cell {
+    max-width: 360px;
+    line-height: 1.45;
+    color: #1e293b;
+  }
+  .ob-count-pill {
+    display: inline-block;
+    min-width: 42px;
+    text-align: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .ob-share-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 110px;
+  }
+  .ob-share-track {
+    flex: 1;
+    height: 6px;
+    background: #e2e8f0;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .ob-share-fill {
+    height: 100%;
+    border-radius: 999px;
+    transition: width 0.35s ease;
+  }
+  .ob-pag-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 12px;
+    margin-top: 12px;
+    border-top: 1px solid #eef2f9;
+  }
+  .ob-pag-info {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #475569;
+    background: #f4f7fc;
+    border: 1px solid #e2e8f0;
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+  .ob-pag-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 30px;
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    color: #334155;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .ob-pag-btn:hover:not(:disabled) {
+    border-color: #818cf8;
+    color: #4338ca;
+    background: #eef2ff;
+  }
+  .ob-pag-btn.active {
+    background: #4f46e5;
+    border-color: #4f46e5;
+    color: #ffffff;
+  }
+  .ob-pag-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .ob-mode-switch {
+    display: inline-flex;
+    background: #f1f5f9;
+    padding: 3px;
+    border-radius: 10px;
+    gap: 2px;
+  }
+  .ob-mode-btn {
+    border: none;
+    background: transparent;
+    color: #64748b;
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .ob-mode-btn.active {
+    background: #ffffff;
+    color: #0f172a;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+  }
 </style>
+{% endblock %}
 
-<div class="dashboard">
+{% block content %}
+<div class="container-fluid solar-page-wrap">
 
-  <div class="kpi-filter-row" style="margin-top: 70px;">
-    <div class="card">
-      <div class="title">Year</div>
-      <div class="select-wrapper">
-        <select id="filter-year" class="filter-select">
-          <option value="">All Years</option>
-        </select>
+  <!-- HERO HEADER -->
+  <div class="ob-hero-card">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <span class="badge bg-danger-subtle text-danger fw-bold px-2 py-1" style="font-size: 11px;">
+            <i class="fa-solid fa-screwdriver-wrench me-1"></i> BREAKDOWN &amp; WEATHER IMPACT
+          </span>
+          <span class="text-muted small">Solar Outage Intelligence</span>
+        </div>
+        <h3 class="fw-bold text-dark mt-1 mb-1">Overall Breakdown Analysis</h3>
+        <p class="text-muted small mb-0">Breakdown hours percentage, root cause frequency, outage mix &amp; weather condition distribution</p>
       </div>
-    </div>
-    
-    <div class="card">
-      <div class="title">Quarter</div>
-      <div class="select-wrapper">
-        <select id="filter-quarter" class="filter-select">
-          <option value="">All Quarters</option>
-          <option>Q1</option><option>Q2</option>
-          <option>Q3</option><option>Q4</option>
-        </select>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="title">Month</div>
-      <div class="select-wrapper">
-        <select id="filter-month" class="filter-select">
-          <option value="">All Months</option>
-          <option value="1">Jan</option><option value="2">Feb</option>
-          <option value="3">Mar</option><option value="4">Apr</option>
-          <option value="5">May</option><option value="6">Jun</option>
-          <option value="7">Jul</option><option value="8">Aug</option>
-          <option value="9">Sep</option><option value="10">Oct</option>
-          <option value="11">Nov</option><option value="12">Dec</option>
-        </select>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="title">Day</div>
-      <div class="select-wrapper">
-        <select id="filter-day" class="filter-select">
-          <option value="">All Days</option>
-        </select>
-      </div>
-    </div>
-
-    <div class="card" style="padding: 0; border:none; background:transparent; box-shadow:none;">
-      <div class="kpi-wrapper">
-        <span class="kpi-val" id="kpi-breakdown">0%</span>
-        <span class="kpi-label">GT Breakdown</span>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'solar_weather_breakdown_dashboard' %}" class="btn btn-sm btn-outline-dark rounded-pill px-3 fw-semibold">
+          <i class="fa-solid fa-hourglass-half me-1"></i> Breakdown Hours
+        </a>
+        <a href="{% url 'solar_brekdown_genration_whether_dashboard' %}" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+          <i class="fa-solid fa-clipboard-list me-1"></i> Breakdown Log
+        </a>
       </div>
     </div>
   </div>
 
-  <div class="grid">
-    <div class="card">
-      <div class="title">Breakdown Details</div>
-      <div class="table-wrap">
-        <table id="breakdown-table"></table>
+  {% include "includes/solar_filter_bar.html" %}
+
+  <!-- 4-CARD KPI DECK -->
+  <div class="row g-3 mb-4">
+    <div class="col-xl-3 col-md-6">
+      <div class="kpi-card ob-kpi-accent ob-acc-rose">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Breakdown % vs Gen Hours</span>
+          <div class="kpi-icon-bubble bg-danger-subtle text-danger"><i class="fa-solid fa-triangle-exclamation"></i></div>
+        </div>
+        <h3 class="fw-bold text-danger mb-0 font-monospace" id="kpi-breakdown">0%</h3>
+        <small class="text-muted fw-semibold mt-1 d-block" id="kpi-gen-sub">Total (GF+FM+S+U) / Gen Hours</small>
       </div>
     </div>
-    
-    <div class="card">
-      <div class="title">Weather Conditions</div>
-      <div class="table-wrap">
-        <table id="weather-table"></table>
+
+    <div class="col-xl-3 col-md-6">
+      <div class="kpi-card ob-kpi-accent ob-acc-amber">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Total Breakdown Hours</span>
+          <div class="kpi-icon-bubble bg-warning-subtle text-warning"><i class="fa-solid fa-clock-rotate-left"></i></div>
+        </div>
+        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpi-bd-hours">0 hrs</h3>
+        <small class="text-warning fw-semibold mt-1 d-block">GF + FM + S + U Cumulative</small>
+      </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6">
+      <div class="kpi-card ob-kpi-accent ob-acc-indigo">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Breakdown Events</span>
+          <div class="kpi-icon-bubble bg-primary-subtle text-primary"><i class="fa-solid fa-bolt-lightning"></i></div>
+        </div>
+        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpi-bd-events">0</h3>
+        <small class="text-primary fw-semibold mt-1 d-block" id="kpi-causes-sub">0 distinct fault causes</small>
+      </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6">
+      <div class="kpi-card ob-kpi-accent ob-acc-mint">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Weather Days Logged</span>
+          <div class="kpi-icon-bubble bg-success-subtle text-success"><i class="fa-solid fa-cloud-sun"></i></div>
+        </div>
+        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpi-weather-days">0</h3>
+        <small class="text-success fw-semibold mt-1 d-block" id="kpi-weather-sub">0 weather categories</small>
       </div>
     </div>
   </div>
 
-  <div class="card">
-    <div class="title">
-      <span>Weather Analysis</span>
-      <span style="font-weight:400; color:#4318ff; background:#eff0ff; padding:2px 8px; border-radius:4px; font-size:10px;">Click bars to filter</span>
+  <!-- TABLES ROW WITH SEARCH + SHARE BAR + PAGINATION -->
+  <div class="row g-4 mb-4">
+    <div class="col-xl-6">
+      <div class="visual-card h-100 mb-0">
+        <div class="visual-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <div class="d-flex align-items-center gap-2">
+              <h5 class="fw-bold text-dark mb-0">Breakdown Causes</h5>
+              <span class="badge bg-danger-subtle text-danger rounded-pill" id="bdBadge" style="font-size:0.72rem;">0</span>
+            </div>
+            <small class="text-muted">Event frequency &amp; share by breakdown label</small>
+          </div>
+          <div class="ob-toolbar">
+            <div class="ob-search">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input type="text" id="bdSearch" placeholder="Search fault cause...">
+            </div>
+            <select id="bdPageSize" class="form-select form-select-sm" style="width:auto; border-radius:9px; font-weight:700;">
+              <option value="6" selected>6</option>
+              <option value="10">10</option>
+              <option value="20">20</option>
+            </select>
+            <button type="button" id="bdExportBtn" class="btn btn-sm btn-outline-secondary rounded-pill px-2" title="Export CSV">
+              <i class="fa-solid fa-download"></i>
+            </button>
+          </div>
+        </div>
+        <div class="card-body p-3">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Breakdown Label</th>
+                  <th style="min-width:120px;">Share</th>
+                  <th class="text-end">Count</th>
+                </tr>
+              </thead>
+              <tbody id="bdTableBody"></tbody>
+            </table>
+          </div>
+          <div class="ob-pag-footer">
+            <span class="ob-pag-info" id="bdPagInfo">Showing 0</span>
+            <div class="d-flex flex-wrap gap-1" id="bdPagBtns"></div>
+          </div>
+        </div>
+      </div>
     </div>
-    <div id="weather-chart"></div>
+
+    <div class="col-xl-6">
+      <div class="visual-card h-100 mb-0">
+        <div class="visual-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            <div class="d-flex align-items-center gap-2">
+              <h5 class="fw-bold text-dark mb-0">Weather Conditions</h5>
+              <span class="badge bg-success-subtle text-success rounded-pill" id="wBadge" style="font-size:0.72rem;">0</span>
+            </div>
+            <small class="text-muted">Day counts &amp; share by weather state</small>
+          </div>
+          <div class="ob-toolbar">
+            <div class="ob-search">
+              <i class="fa-solid fa-magnifying-glass"></i>
+              <input type="text" id="wSearch" placeholder="Search weather...">
+            </div>
+            <select id="wPageSize" class="form-select form-select-sm" style="width:auto; border-radius:9px; font-weight:700;">
+              <option value="6" selected>6</option>
+              <option value="10">10</option>
+              <option value="20">20</option>
+            </select>
+            <button type="button" id="wExportBtn" class="btn btn-sm btn-outline-secondary rounded-pill px-2" title="Export CSV">
+              <i class="fa-solid fa-download"></i>
+            </button>
+          </div>
+        </div>
+        <div class="card-body p-3">
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>Weather Condition</th>
+                  <th style="min-width:120px;">Share</th>
+                  <th class="text-end">Days</th>
+                </tr>
+              </thead>
+              <tbody id="wTableBody"></tbody>
+            </table>
+          </div>
+          <div class="ob-pag-footer">
+            <span class="ob-pag-info" id="wPagInfo">Showing 0</span>
+            <div class="d-flex flex-wrap gap-1" id="wPagBtns"></div>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
+  <!-- CHARTS ROW 1: TOP CAUSES + OUTAGE MIX -->
+  <div class="row g-4 mb-4">
+    <div class="col-xl-7">
+      <div class="visual-card h-100 mb-0">
+        <div class="visual-card-header d-flex justify-content-between align-items-center">
+          <div>
+            <h5 class="fw-bold text-dark mb-0">Top Breakdown Causes</h5>
+            <small class="text-muted">Most frequent fault events ranked by count</small>
+          </div>
+          <span class="badge bg-danger-subtle text-danger px-3 py-1 fw-bold">Top 10 Faults</span>
+        </div>
+        <div class="card-body p-3"><div id="causes-chart" style="min-height: 360px;"></div></div>
+      </div>
+    </div>
+
+    <div class="col-xl-5">
+      <div class="visual-card h-100 mb-0">
+        <div class="visual-card-header d-flex justify-content-between align-items-center">
+          <div>
+            <h5 class="fw-bold text-dark mb-0">Outage Hours Mix</h5>
+            <small class="text-muted">GF, FM, S &amp; U breakdown hours split</small>
+          </div>
+          <span class="badge bg-primary-subtle text-primary px-3 py-1 fw-bold">Hours Split</span>
+        </div>
+        <div class="card-body p-3"><div id="outage-mix-chart" style="min-height: 360px;"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHARTS ROW 2: WEATHER DISTRIBUTION -->
+  <div class="visual-card mb-0">
+    <div class="visual-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <h5 class="fw-bold text-dark mb-0">Weather Distribution Chart</h5>
+        <small class="text-muted">Recorded occurrences across weather categories</small>
+      </div>
+      <div class="ob-mode-switch">
+        <button type="button" class="ob-mode-btn active" data-w-mode="horizontal">Horizontal Bar</button>
+        <button type="button" class="ob-mode-btn" data-w-mode="vertical">Column Bar</button>
+      </div>
+    </div>
+    <div class="card-body p-3"><div id="weather-chart" style="min-height: 420px;"></div></div>
+  </div>
 </div>
 
-<div id="tooltip"></div>
-
+<script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
 <script>
 const API = "{% url 'api_overall_breakdown_analysis' %}";
-let currentWeather = null;
-let cachedData = null;
+let weatherChart = null, causesChart = null, outageMixChart = null;
+let weatherChartMode = "horizontal";
 
-// Modern Pastel Color Palette for Bars
-const colorPalette = [
-  "#818cf8", "#34d399", "#fbbf24", "#38bdf8", "#fda4af", 
-  "#a78bfa", "#f472b6", "#fdba74", "#6ee7b7", "#93c5fd", 
-  "#c084fc", "#fde68a"
-];
+const tableState = {
+  bd: { rows: [], page: 1, size: 6, query: "", key: "label", color: "#f43f5e", pillClass: "bg-danger-subtle text-danger" },
+  w:  { rows: [], page: 1, size: 6, query: "", key: "condition", color: "#10b981", pillClass: "bg-success-subtle text-success" }
+};
+let cachedWeatherChart = [];
 
-// Day Logic
-function updateDays(){
-  const m = document.getElementById("filter-month").value;
-  const y = document.getElementById("filter-year").value || new Date().getFullYear();
-  const dSel = document.getElementById("filter-day");
-  const prev = dSel.value;
-  dSel.innerHTML = '<option value="">All Days</option>';
-  if(!m) return;
-  const days = new Date(y,m,0).getDate();
-  for(let i=1; i<=days; i++) dSel.add(new Option(i,i));
-  if(prev && prev <= days) dSel.value = prev;
+function esc(s) {
+  return String(s || "").replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 }
 
-// Data Fetch
-async function loadData(){
-  const p = new URLSearchParams();
-  ["year","quarter","day","month"].forEach(k => {
-    const v = document.getElementById(`filter-${k}`)?.value;
-    if(v) p.append(k,v);
+function renderPaginatedTable(kind) {
+  const st = tableState[kind];
+  const q = st.query.trim().toLowerCase();
+  const filtered = q ? st.rows.filter(r => String(r[st.key] || "").toLowerCase().includes(q)) : st.rows;
+  const total = filtered.length;
+  const totalSum = filtered.reduce((acc, r) => acc + (Number(r.count) || 0), 0) || 1;
+  const totalPages = Math.max(1, Math.ceil(total / st.size));
+  if (st.page > totalPages) st.page = totalPages;
+
+  const start = (st.page - 1) * st.size;
+  const slice = filtered.slice(start, start + st.size);
+
+  document.getElementById(kind + "Badge").textContent = `${total}`;
+  const tbody = document.getElementById(kind + "TableBody");
+  tbody.innerHTML = slice.length ? slice.map(r => {
+    const cnt = Number(r.count) || 0;
+    const pct = Math.round((cnt / totalSum) * 1000) / 10;
+    return `
+      <tr>
+        <td class="ob-label-cell fw-semibold">${esc(r[st.key])}</td>
+        <td>
+          <div class="ob-share-wrap">
+            <div class="ob-share-track"><div class="ob-share-fill" style="width:${Math.min(100, pct)}%; background:${st.color};"></div></div>
+            <span class="small font-monospace text-muted">${pct.toFixed(1)}%</span>
+          </div>
+        </td>
+        <td class="text-end"><span class="ob-count-pill ${st.pillClass}">${cnt.toLocaleString()}</span></td>
+      </tr>`;
+  }).join("") : '<tr><td colspan="3" class="text-center text-muted py-4">No matching records found.</td></tr>';
+
+  const from = total ? start + 1 : 0;
+  const to = Math.min(total, start + slice.length);
+  document.getElementById(kind + "PagInfo").textContent = `Showing ${from}–${to} of ${total} (Total: ${filtered.reduce((a, b) => a + (Number(b.count) || 0), 0).toLocaleString()})`;
+
+  const btnsWrap = document.getElementById(kind + "PagBtns");
+  if (totalPages <= 1) {
+    btnsWrap.innerHTML = "";
+    return;
+  }
+  const pages = new Set([1, totalPages, st.page, st.page - 1, st.page + 1]);
+  const sorted = [...pages].filter(p => p >= 1 && p <= totalPages).sort((a, b) => a - b);
+  let html = `<button type="button" class="ob-pag-btn" ${st.page <= 1 ? "disabled" : ""} data-k="${kind}" data-p="${st.page - 1}"><i class="fa-solid fa-chevron-left"></i></button>`;
+  let prev = 0;
+  sorted.forEach(p => {
+    if (p - prev > 1) html += '<span class="px-1 text-muted small">…</span>';
+    html += `<button type="button" class="ob-pag-btn ${p === st.page ? "active" : ""}" data-k="${kind}" data-p="${p}">${p}</button>`;
+    prev = p;
   });
+  html += `<button type="button" class="ob-pag-btn" ${st.page >= totalPages ? "disabled" : ""} data-k="${kind}" data-p="${st.page + 1}"><i class="fa-solid fa-chevron-right"></i></button>`;
+  btnsWrap.innerHTML = html;
 
-  try {
-    const r = await fetch(`${API}?${p}`);
-    const d = await r.json();
-    cachedData = d;
-
-    // KPI Update
-    document.getElementById("kpi-breakdown").innerText = d.kpis.gt_breakdown_percentage + "%";
-
-    // Year Filter Populate (Once)
-    const y = document.getElementById("filter-year");
-    if(y.options.length === 1 && d.filters.years) {
-      d.filters.years.forEach(v => y.add(new Option(v,v)));
-    }
-
-    renderTable("breakdown-table", "Label", "label", d.breakdown_table);
-    renderTable("weather-table", "Condition", "condition", d.weather_table);
-    drawChart(d.weather_chart);
-
-  } catch(e) { console.error(e); }
-}
-
-function renderTable(id, col, key, rows){
-  let total = 0;
-  let html = `<thead><tr><th>${col}</th><th style="text-align:right">Count</th></tr></thead><tbody>`;
-  
-  if(!rows.length) html += `<tr><td colspan="2" style="text-align:center; padding:20px; color:#a3aed0;">No Data</td></tr>`;
-
-  rows.forEach(r => {
-    if(id === "weather-table" && currentWeather && r.condition !== currentWeather) return;
-    total += r.count;
-    html += `<tr><td>${r[key]}</td><td style="text-align:right; font-family:'DM Sans'; font-weight:700">${r.count.toLocaleString()}</td></tr>`;
+  btnsWrap.querySelectorAll("[data-p]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const target = Number(btn.getAttribute("data-p"));
+      if (target >= 1 && target <= totalPages) {
+        st.page = target;
+        renderPaginatedTable(kind);
+      }
+    });
   });
-
-  html += `</tbody><tfoot><tr><td>Total</td><td style="text-align:right">${total.toLocaleString()}</td></tr></tfoot>`;
-  document.getElementById(id).innerHTML = html;
 }
 
-function drawChart(data){
-  d3.select("#weather-chart").html("");
-  if(!data || !data.length) return;
-
-  const el = document.getElementById("weather-chart");
-  const w = el.clientWidth;
-  const h = 250;
-  const m = {t:20, r:20, b:40, l:45};
-
-  const svg = d3.select(el).append("svg").attr("width", w).attr("height", h);
-  
-  // Define Linear Gradient for Trend Line
-  const defs = svg.append("defs");
-  const gradient = defs.append("linearGradient")
-    .attr("id", "lineGradient")
-    .attr("x1", "0%").attr("y1", "0%")
-    .attr("x2", "100%").attr("y2", "0%");
-    
-  gradient.append("stop").attr("offset", "0%").attr("stop-color", "#00d2ff");
-  gradient.append("stop").attr("offset", "100%").attr("stop-color", "#3a7bd5");
-
-  const width = w - m.l - m.r;
-  const height = h - m.t - m.b;
-  const g = svg.append("g").attr("transform", `translate(${m.l},${m.t})`);
-
-  // Scales
-  const x = d3.scaleBand().domain(data.map(d=>d.condition)).range([0,width]).padding(0.4);
-  const y = d3.scaleLinear().domain([0, d3.max(data,d=>d.count)*1.15]).range([height,0]);
-  
-  // Color Scale for Bars
-  const colorScale = d3.scaleOrdinal().range(colorPalette);
-
-  // Axes
-  g.append("g").attr("transform",`translate(0,${height})`)
-   .call(d3.axisBottom(x).tickSize(0).tickPadding(10))
-   .selectAll("text")
-   .style("font-size","10px")
-   .style("fill", "#a3aed0")
-   .style("font-family", "DM Sans")
-   .style("text-anchor","end")
-   .attr("transform","rotate(-25)");
-
-  // Y-Axis Grid
-  const yAxis = g.append("g").call(d3.axisLeft(y).ticks(5).tickSize(-width).tickPadding(10));
-  yAxis.select(".domain").remove(); // Remove vertical line
-  yAxis.selectAll(".tick line").attr("stroke", "#f4f7fe").attr("stroke-width", 2);
-  yAxis.selectAll("text").style("fill", "#a3aed0").style("font-family", "DM Sans");
-
-  // BARS (Multiple Colors)
-  g.selectAll(".bar").data(data).enter().append("rect")
-   .attr("x",d=>x(d.condition)).attr("width",x.bandwidth())
-   .attr("y",height).attr("height",0) // Start for animation
-   .attr("fill", d => currentWeather && d.condition !== currentWeather ? "#e0e5f2" : colorScale(d.condition))
-   .attr("rx", 6) // Rounded bars
-   .on("mouseover", function(e,d) {
-      d3.select(this).attr("opacity", 0.8);
-      showTip(e, `<b>${d.condition}</b><br>Count: ${d.count}`);
-   })
-   .on("mouseout", function() {
-      d3.select(this).attr("opacity", 1);
-      hideTip();
-   })
-   .on("click", (e,d) => {
-      currentWeather = (currentWeather === d.condition) ? null : d.condition;
-      renderTable("weather-table", "Condition", "condition", cachedData.weather_table);
-      drawChart(cachedData.weather_chart);
-   })
-   .transition().duration(800).ease(d3.easeCubicOut)
-   .attr("y",d=>y(d.count))
-   .attr("height",d=>height - y(d.count));
-
-  // TREND LINE (Gradient)
-  const trend = data.map((d,i)=>{
-     const s = data.slice(Math.max(0,i-1), Math.min(data.length,i+2));
-     return {c:d.condition, v:d3.mean(s, z=>z.count)};
+function drawCausesChart(items) {
+  if (causesChart) causesChart.destroy();
+  const top = (items || []).slice(0, 10);
+  const h = Math.max(360, top.length * 36);
+  causesChart = new ApexCharts(document.querySelector("#causes-chart"), {
+    chart: { type: "bar", height: h, toolbar: { show: false } },
+    series: [{ name: "Events", data: top.map(x => x.count) }],
+    xaxis: { categories: top.map(x => x.label.length > 36 ? x.label.slice(0, 34) + "…" : x.label) },
+    yaxis: { labels: { maxWidth: 220, style: { fontSize: "11px", fontWeight: 600 } } },
+    plotOptions: { bar: { horizontal: true, borderRadius: 6, barHeight: "62%", distributed: true, dataLabels: { position: "top" } } },
+    dataLabels: { enabled: true, offsetX: 8, style: { colors: ["#1e293b"], fontSize: "11px", fontWeight: 700 } },
+    colors: ["#f43f5e", "#fb7185", "#f59e0b", "#818cf8", "#38bdf8"],
+    legend: { show: false },
+    tooltip: { x: { formatter: (_, opts) => top[opts.dataPointIndex]?.label || "" } },
+    noData: { text: "No breakdown causes recorded" }
   });
-  
-  const line = d3.line()
-    .x(d=>x(d.c)+x.bandwidth()/2)
-    .y(d=>y(d.v))
-    .curve(d3.curveMonotoneX); // Smooth curve
-  
-  // Draw the gradient path
-  const path = g.append("path")
-    .datum(trend)
-    .attr("fill","none")
-    .attr("stroke", "url(#lineGradient)") // Apply Gradient
-    .attr("stroke-width", 4)
-    .attr("d", line)
-    .style("filter", "drop-shadow(0px 5px 5px rgba(0,0,0,0.2))"); // Add shadow to line
-
-  // Animate Line
-  const totalLength = path.node().getTotalLength();
-  path.attr("stroke-dasharray", totalLength + " " + totalLength)
-      .attr("stroke-dashoffset", totalLength)
-      .transition().duration(1200).ease(d3.easeLinear)
-      .attr("stroke-dashoffset", 0);
-  
-  // Dots
-  g.selectAll(".dot").data(trend).enter().append("circle")
-   .attr("cx",d=>x(d.c)+x.bandwidth()/2).attr("cy",d=>y(d.v))
-   .attr("r",0)
-   .attr("fill","#fff")
-   .attr("stroke", "#4318ff")
-   .attr("stroke-width", 2)
-   .transition().delay(800).duration(300)
-   .attr("r", 4);
+  causesChart.render();
 }
 
-/* Tooltip */
-const tip = document.getElementById("tooltip");
-function showTip(e, txt){
-  tip.innerHTML = txt;
-  tip.style.opacity = 1;
-  tip.style.transform = "translateY(0)";
-  tip.style.left = (e.pageX + 10) + "px";
-  tip.style.top = (e.pageY - 30) + "px";
-}
-function hideTip(){ 
-  tip.style.opacity = 0; 
-  tip.style.transform = "translateY(10px)";
+function drawOutageMixChart(mix) {
+  if (outageMixChart) outageMixChart.destroy();
+  const list = mix || [];
+  const total = list.reduce((a, b) => a + (Number(b.hours) || 0), 0);
+  outageMixChart = new ApexCharts(document.querySelector("#outage-mix-chart"), {
+    chart: { type: "donut", height: 360 },
+    series: total > 0 ? list.map(x => x.hours) : [],
+    labels: list.map(x => `${x.name} (${x.code})`),
+    colors: ["#6366f1", "#f43f5e", "#f59e0b", "#10b981"],
+    plotOptions: {
+      pie: {
+        donut: {
+          size: "66%",
+          labels: {
+            show: true,
+            total: { show: true, label: "Total Hrs", formatter: () => total.toFixed(1) + "h" }
+          }
+        }
+      }
+    },
+    legend: { position: "bottom" },
+    tooltip: { y: { formatter: v => Number(v).toFixed(2) + " hrs" } },
+    noData: { text: "No outage hours recorded" }
+  });
+  outageMixChart.render();
 }
 
-/* Events */
-["filter-year","filter-quarter","filter-day"].forEach(id=>document.getElementById(id).addEventListener("change",loadData));
-document.getElementById("filter-month").addEventListener("change",()=>{ updateDays(); loadData(); });
-window.addEventListener("resize", ()=> { if(cachedData) drawChart(cachedData.weather_chart) });
+function drawWeatherChart(items) {
+  if (weatherChart) weatherChart.destroy();
+  const list = (items || []).slice(0, 15);
+  const isHoriz = weatherChartMode === "horizontal";
+  const h = isHoriz ? Math.max(420, list.length * 32) : 380;
+
+  weatherChart = new ApexCharts(document.querySelector("#weather-chart"), {
+    chart: { type: "bar", height: h, toolbar: { show: false } },
+    series: [{ name: "Days", data: list.map(x => x.count) }],
+    xaxis: {
+      categories: list.map(x => x.condition),
+      labels: { rotate: isHoriz ? 0 : -30, trim: true }
+    },
+    yaxis: isHoriz ? { labels: { maxWidth: 230, style: { fontSize: "12px", fontWeight: 600 } } } : {},
+    plotOptions: {
+      bar: {
+        horizontal: isHoriz,
+        borderRadius: 7,
+        barHeight: "65%",
+        columnWidth: "48%",
+        distributed: true,
+        dataLabels: { position: "top" }
+      }
+    },
+    dataLabels: {
+      enabled: true,
+      offsetX: isHoriz ? 8 : 0,
+      offsetY: isHoriz ? 0 : -16,
+      style: { colors: ["#1e293b"], fontSize: "11px", fontWeight: 700 }
+    },
+    colors: ["#818cf8", "#34d399", "#fbbf24", "#38bdf8", "#fda4af", "#a78bfa"],
+    legend: { show: false },
+    noData: { text: "No weather breakdown records uploaded" }
+  });
+  weatherChart.render();
+}
+
+async function loadData() {
+  const r = await fetch(API + window.location.search);
+  const d = await r.json();
+
+  const k = d.kpis || {};
+  document.getElementById("kpi-breakdown").innerText = (k.gt_breakdown_percentage || 0) + "%";
+  document.getElementById("kpi-gen-sub").innerText = k.generation_hours_total
+    ? `Across ${Number(k.generation_hours_total).toLocaleString()} Gen Hours`
+    : "Total (GF+FM+S+U) / Gen Hours";
+  document.getElementById("kpi-bd-hours").innerText = Number(k.total_breakdown_hours || 0).toLocaleString() + " hrs";
+  document.getElementById("kpi-bd-events").innerText = Number(k.total_breakdown_events || 0).toLocaleString();
+  document.getElementById("kpi-causes-sub").innerText = `${k.unique_causes || 0} distinct fault causes`;
+  document.getElementById("kpi-weather-days").innerText = Number(k.total_weather_days || 0).toLocaleString();
+  document.getElementById("kpi-weather-sub").innerText = `${k.unique_weather_types || 0} weather categories`;
+
+  tableState.bd.rows = d.breakdown_table || [];
+  tableState.bd.page = 1;
+  tableState.w.rows = d.weather_table || [];
+  tableState.w.page = 1;
+  renderPaginatedTable("bd");
+  renderPaginatedTable("w");
+
+  drawCausesChart(d.breakdown_table || []);
+  drawOutageMixChart(d.outage_mix || []);
+  cachedWeatherChart = d.weather_chart || [];
+  drawWeatherChart(cachedWeatherChart);
+}
+
+["bd", "w"].forEach(k => {
+  document.getElementById(k + "Search").addEventListener("input", e => {
+    tableState[k].query = e.target.value || "";
+    tableState[k].page = 1;
+    renderPaginatedTable(k);
+  });
+  document.getElementById(k + "PageSize").addEventListener("change", e => {
+    tableState[k].size = Number(e.target.value) || 6;
+    tableState[k].page = 1;
+    renderPaginatedTable(k);
+  });
+  document.getElementById(k + "ExportBtn").addEventListener("click", () => {
+    const st = tableState[k];
+    const q = st.query.trim().toLowerCase();
+    const rows = q ? st.rows.filter(r => String(r[st.key] || "").toLowerCase().includes(q)) : st.rows;
+    if (!rows.length) return;
+    const csv = [`"${st.key === "label" ? "Breakdown Label" : "Weather Condition"}",Count`];
+    rows.forEach(r => csv.push(`"${String(r[st.key]).replace(/"/g, '""')}",${r.count}`));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv.join("\n")], { type: "text/csv;charset=utf-8;" }));
+    a.download = k === "bd" ? "solar_breakdown_causes.csv" : "solar_weather_conditions.csv";
+    a.click();
+  });
+});
+
+document.querySelectorAll("[data-w-mode]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("[data-w-mode]").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    weatherChartMode = btn.getAttribute("data-w-mode");
+    drawWeatherChart(cachedWeatherChart);
+  });
+});
 
 loadData();
 </script>

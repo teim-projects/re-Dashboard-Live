@@ -483,13 +483,13 @@ aria-expanded="{% if request.resolver_match.url_name == 'wind_breakdown_hours' o
    </a>
 
    <a class="{% if request.resolver_match.url_name == 'breakdown_analysis' %}active{% endif %}"
-      href="{% url 'breakdown_analysis' %}">
+      href="{% url 'breakdown_analysis' %}?energy=wind">
       <i class="fa-solid fa-chart-area"></i>
       Breakdown Analysis
    </a>
 
    <a class="{% if request.resolver_match.url_name == 'recurrence_risk' %}active{% endif %}"
-      href="{% url 'recurrence_risk' %}">
+      href="{% url 'recurrence_risk' %}?energy=wind">
       <i class="fa-solid fa-triangle-exclamation"></i>
       Recurrence Risk
    </a>
@@ -518,7 +518,7 @@ aria-expanded="{% if request.resolver_match.url_name == 'wind_dsm_charges' or re
    <div class="modern-submenu">
 
    <a class="{% if request.resolver_match.url_name == 'dsm_dashboard' %}active{% endif %}"
-      href="{% url 'dsm_dashboard' %}">
+      href="{% url 'dsm_dashboard' %}?energy=wind">
       <i class="fa-solid fa-file-invoice-dollar"></i>
       DSM Charges
    </a>
@@ -529,7 +529,7 @@ aria-expanded="{% if request.resolver_match.url_name == 'wind_dsm_charges' or re
 
 <a class="modern-menu-toggle
    {% if request.resolver_match.url_name == 'scada_data' or request.resolver_match.url_name == 'scada_completed' or request.resolver_match.url_name == 'scada_overview' or request.resolver_match.url_name == 'scada_category' %}active{% endif %}"
-   href="{% url 'scada_data' %}">
+   href="{% url 'scada_data' %}?energy=wind">
 
    <span class="modern-menu-left">
       <i class="fa-solid fa-wave-square"></i>
@@ -544,7 +544,7 @@ aria-expanded="{% if request.resolver_match.url_name == 'wind_dsm_charges' or re
 
 <a class="modern-menu-toggle
    {% if request.resolver_match.url_name == 'pm_data' or request.resolver_match.url_name == 'pm_completed' or request.resolver_match.url_name == 'pm_results' %}active{% endif %}"
-   href="{% url 'pm_data' %}">
+   href="{% url 'pm_data' %}?energy=wind">
 
    <span class="modern-menu-left">
       <i class="fa-solid fa-clipboard-check"></i>
@@ -576,19 +576,19 @@ aria-expanded="{% if request.resolver_match.url_name == 'user_pm_report_dashboar
    <div class="modern-submenu">
 
    <a class="{% if request.resolver_match.url_name == 'user_pm_report_dashboard' %}active{% endif %}"
-      href="{% url 'user_pm_report_dashboard' %}">
+      href="{% url 'user_pm_report_dashboard' %}?energy=wind">
       <i class="fa-solid fa-clipboard-check"></i>
       PM Report  
    </a>
 
    <a class="{% if request.resolver_match.url_name == 'calculator' %}active{% endif %}"
-      href="{% url 'calculator' %}">
+      href="{% url 'calculator' %}?energy=wind">
       <i class="fa-solid fa-calculator"></i>
       OA Calculator
    </a>
 
    <a class="{% if request.resolver_match.url_name == 'calculation_history' %}active{% endif %}"
-      href="{% url 'calculation_history' %}">
+      href="{% url 'calculation_history' %}?energy=wind">
       <i class="fa-solid fa-clock-rotate-left"></i>
       OA History  
    </a>

@@ -310,6 +310,8 @@ def get_filter_context(user, request):
         wtgs = [w for w in wtgs if w in filter_opts["wtgs"]]
 
     # Persist in session
+    if hasattr(request, "session"):
+        request.session["active_energy"] = "wind"
     request.session["wind_filters"] = {
         "date_from": date_from,
         "date_to": date_to,
@@ -2117,12 +2119,34 @@ def get_drill_down_data(user, selected_wtg=None, date_from=None, date_to=None, p
     }
 
 
-def get_breakdown_analysis_data(user, btype="repetitive", severity_filter=None, wtg_filter=None, date_from=None, date_to=None, customers=None):
+def _get_user_solar_breakdown_tables(user):
+    from solardashboard.data_service import get_user_solar_tables
+    gen_tables = get_user_solar_tables(user)
+    username = user.username.lower().strip() if user and user.is_authenticated else ""
+    with connection.cursor() as cursor:
+        cursor.execute("SHOW TABLES;")
+        all_tables = [r[0] for r in cursor.fetchall()]
+    bd_tables = [
+        t for t in all_tables
+        if t.lower().startswith(f"{username}_")
+        and "solar" in t.lower()
+        and "breakdowndata" in t.lower()
+    ]
+    if not bd_tables and (not user or not user.is_authenticated or user.is_superuser or user.is_staff or username == "admin"):
+        bd_tables = [t for t in all_tables if "solar" in t.lower() and "breakdowndata" in t.lower()]
+    return gen_tables, bd_tables
+
+
+def get_breakdown_analysis_data(user, btype="repetitive", severity_filter=None, wtg_filter=None, date_from=None, date_to=None, customers=None, energy_type="wind"):
     """
     Compute fast, real breakdown analysis metrics and alerts for breakdown_analysis.html.
+    Supports separate Wind vs Solar table isolation via `energy_type`.
     """
     try:
-        gen_tables, bd_tables = get_user_wind_tables(user)
+        if energy_type == "solar":
+            gen_tables, bd_tables = _get_user_solar_breakdown_tables(user)
+        else:
+            gen_tables, bd_tables = get_user_wind_tables(user)
     except Exception:
         gen_tables, bd_tables = [], []
     target_tables = list(bd_tables) if bd_tables else list(gen_tables)
@@ -2144,6 +2168,8 @@ def get_breakdown_analysis_data(user, btype="repetitive", severity_filter=None, 
             cust_c = cols.get("customer") or cols_gen.get("customer")
             up_c = cols.get("uploaded_by") or cols_gen.get("uploaded_by")
 
+            if not wtg_c and energy_type == "solar":
+                wtg_c = cols_gen.get("site") or cols.get("site")
             if not wtg_c:
                 continue
 

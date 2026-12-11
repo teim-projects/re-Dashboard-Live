@@ -1,334 +1,117 @@
 {% extends "basesolar.html" %}
 {% load static %}
 
+{% block title %}Solar Weather & Generation Trend{% endblock %}
+
+{% block style_css %}
+{% include "includes/solar_theme_css.html" %}
+{% endblock %}
+
 {% block content %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<div class="container-fluid solar-page-wrap">
 
-<style>
-.page-wrapper {
-    margin-top: 80px;
-    padding: 0 20px 20px;
-    font-family: 'Poppins', sans-serif;
-}
+  <div class="page-header-card">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-success-subtle text-success fw-bold px-2 py-1" style="font-size: 11px;">
+            <i class="fa-solid fa-chart-area"></i> GENERATION &amp; WEATHER CORRELATION
+          </span>
+          <span class="text-muted small">Daily Yield vs Weather State</span>
+        </div>
+        <h3 class="fw-bold text-dark mt-1 mb-0">Weather &amp; Generation Trend</h3>
+        <p class="text-muted small mb-0">Daily generation vs generation hours timeline and weather-wise energy yield</p>
+      </div>
+    </div>
+  </div>
 
-.header-strip {
-    background: linear-gradient(280deg, #8aff8a, #ffffff);
-    color: #000000;
-    padding: 10px 20px;
-    border-radius: 16px 16px 0 0;
-    font-size: 20px;
-    font-weight: 700;
-    text-align: center;
-    letter-spacing: .5px;
-    box-shadow: 0 4px 10px rgba(0,0,0,.25);
-}
+  {% include "includes/solar_filter_bar.html" %}
 
-/* 2-column layout for filters + first chart */
-.solar-layout {
-    display: grid;
-    grid-template-columns: 230px 1fr;
-    background: #ffffff;
-    border-radius: 0 0 16px 16px;
-    box-shadow: 0 10px 20px rgba(0,0,0,.18);
-}
-
- 
-
-
-/* NEW FILTER CARD STYLE */
-.filter-pane {
-    background: #eef5ff;
-    padding: 15px 10px;
-    border-radius: 0 0 0 16px;
-    border-right: 1px solid #d5e5ff;
-}
-
-.filter-group {
-    margin-bottom: 18px;
-}
-
-.filter-label {
-    font-size: 12px;
-    font-weight: 600;
-    color: #4b5c76;
-    margin-bottom: 6px;
-    margin-left: 4px;
-}
-
-/* UPDATED DROPDOWN STYLE */
-.filter-select {
-    width: 100%;
-    background: #ffffff;
-    border: 1px solid #d9e5f5;
-    padding: 10px 12px;
-    font-size: 14px;
-    border-radius: 10px;
-    appearance: none;
-    outline: none;
-    cursor: pointer;
-    color: #333;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.06);
-    background-image: url("data:image/svg+xml,%3Csvg fill='%234b5c76' height='20' viewBox='0 0 24 24' width='20' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 10px center;
-    background-size: 18px;
-}
-
-/* Hover / Focus Effects */
-.filter-select:hover {
-    border-color: #aac8ff;
-}
-
-.filter-select:focus {
-    border-color: #4b8dff;
-    box-shadow: 0 0 6px rgba(91,135,255,0.45);
-}
-
-/* Chart card */
-.charts-pane {
-    padding: 15px;
-}
-.chart-card {
-    background: #f7fbff;
-    border-radius: 10px;
-    padding: 14px 16px 10px;
-    border: 1px solid #c5ddf7;
-    box-shadow: 0 6px 14px rgba(0,0,0,0.07);
-    margin-bottom: 16px;
-}
-.chart-title {
-    text-align: center;
-    font-size: 15px;
-    font-weight: 700;
-    margin-bottom: 10px;
-    color: #1f3965;
-}
-.canvas-wrap {
-    height: 260px;
-}
-
-/* Weather chart full-width below layout */
-.full-width-chart {
-    margin-top: 12px;
-    background: #f7fbff;
-    border-radius: 12px;
-    padding: 14px 16px 10px;
-    border: 1px solid #c5ddf7;
-    box-shadow: 0 6px 14px rgba(0,0,0,0.07);
-}
-
-@media (max-width: 900px) {
-    .solar-layout {
-        grid-template-columns: 1fr;
-    }
-}
-
-.filter-description {
-    font-size: 11px;
-    color: #000000;
-    margin-top: 8px;
-    margin-left: 4px;
-    opacity: 0.8;
-}
-
-</style>
-
-<div class="page-wrapper">
-    <div class="header-strip"> SOLAR ANALYSIS</div>
-
-    <!-- Filters + first chart -->
-    <div class="solar-layout">
-        <!-- Filter Panel -->
-    <div class="filter-pane">
-
-    <div class="filter-group">
-        <div class="filter-label">Year</div>
-        <select id="filter-year" class="filter-select">
-            <option value="">All Years</option>
-        </select>
+  <!-- KPI CARDS -->
+  <div class="row g-3 mb-4">
+    <div class="col-md-6">
+      <div class="kpi-card">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Avg Daily Generation</span>
+          <div class="kpi-icon-bubble bg-success-subtle text-success"><i class="fa-solid fa-bolt-lightning"></i></div>
+        </div>
+        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpi-avg-gen">0</h3>
+        <small class="text-success fw-semibold mt-1 d-block">kWh / Day Average</small>
+      </div>
     </div>
 
-    <div class="filter-group">
-        <div class="filter-label">Month</div>
-        <select id="filter-month" class="filter-select">
-            <option value="">All Months</option>
-            {% for m in "123456789101112"|make_list %}
-            <option value="{{ forloop.counter }}">{{ forloop.counter }}</option>
-            {% endfor %}
-        </select>
+    <div class="col-md-6">
+      <div class="kpi-card">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Avg Generation Hours</span>
+          <div class="kpi-icon-bubble bg-primary-subtle text-primary"><i class="fa-solid fa-clock"></i></div>
+        </div>
+        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpi-avg-gh">0</h3>
+        <small class="text-primary fw-semibold mt-1 d-block">Hours / Day Average</small>
+      </div>
     </div>
+  </div>
 
-    <div class="filter-group">
-        <div class="filter-label">Day</div>
-        <select id="filter-day" class="filter-select">
-            <option value="">All Days</option>
-            {% for d in "1234567890123456789012345678901"|make_list %}
-            <option value="{{ forloop.counter }}">{{ forloop.counter }}</option>
-            {% endfor %}
-        </select>
-    </div>
+  <!-- CHARTS -->
+  <div class="visual-card mb-4">
+    <div class="visual-card-header"><h5 class="fw-bold text-dark mb-0">Daily Generation vs Generation Hours</h5><small class="text-muted">Time-series trajectory across selected dates</small></div>
+    <div class="card-body p-3"><div id="lineChart" style="min-height: 330px;"></div></div>
+  </div>
 
-    <p class="filter-description"> <i class="fa-solid fa-lightbulb" style="color: rgb(27, 160, 0);"></i>
-This is an<strong>advanced</strong>  filter-based dashboard</p>
-
+  <div class="visual-card mb-0">
+    <div class="visual-card-header"><h5 class="fw-bold text-dark mb-0">Daily Generation by Weather Condition</h5><small class="text-muted">Cumulative energy produced per weather state</small></div>
+    <div class="card-body p-3"><div id="weatherChart" style="min-height: 310px;"></div></div>
+  </div>
 </div>
 
-
-        
-        <!-- First chart only -->
-        <div class="charts-pane">
-            <div class="chart-card">
-                <div class="chart-title">Daily Generation & Generation Hours</div>
-                <div class="canvas-wrap">
-                    <canvas id="lineChart"></canvas>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Full-width Weather Chart BELOW -->
-    <div class="full-width-chart">
-        <div class="chart-title">Daily Generation by Weather Condition</div>
-        <div class="canvas-wrap" style="height:330px;">
-            <canvas id="weatherChart"></canvas>
-        </div>
-    </div>
-</div>
-
+<script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
 <script>
 const API_URL = "{% url 'api_brekdown_genration_whether_dashboard' %}";
-let lineChart = null;
-let weatherChart = null;
-let yearOptionsLoaded = false;
-
-function groupByYear(data) {
-    const map = {};
-    data.forEach(r => {
-        const y = r.date.slice(0, 4);
-        if (!map[y]) map[y] = { gen: 0, gh: 0 };
-        map[y].gen += r.gen || 0;
-        map[y].gh  += r.gh  || 0;
-    });
-
-    const labels = Object.keys(map).sort();
-    return {
-        labels: labels,
-        gen: labels.map(y => map[y].gen),
-        gh:  labels.map(y => map[y].gh)
-    };
-}
+let lineChart = null, weatherChart = null;
 
 async function loadDashboard() {
-    const params = new URLSearchParams();
-    ["filter-year","filter-month","filter-day"].forEach(id => {
-        const v = document.getElementById(id).value;
-        if (v) params.append(id.replace("filter-",""), v);
-    });
+  const res = await fetch(API_URL + window.location.search);
+  const data = await res.json();
 
-    const res = await fetch(API_URL + "?" + params.toString());
-    const data = await res.json();
+  if (lineChart) lineChart.destroy();
+  if (weatherChart) weatherChart.destroy();
 
-    if (data.status === "no_data") {
-        if (lineChart) lineChart.destroy();
-        if (weatherChart) weatherChart.destroy();
-        return;
-    }
+  if (data.status === "no_data") {
+    document.getElementById("kpi-avg-gen").textContent = "0";
+    document.getElementById("kpi-avg-gh").textContent = "0";
+    return;
+  }
 
-    if (!yearOptionsLoaded) {
-        const years = [...new Set(data.line.map(r => r.date.slice(0,4)))];
-        const sel = document.getElementById("filter-year");
-        years.forEach(y => sel.innerHTML += `<option value="${y}">${y}</option>`);
-        yearOptionsLoaded = true;
-    }
+  document.getElementById("kpi-avg-gen").textContent = Number(data.kpi?.avg_gen || 0).toLocaleString();
+  document.getElementById("kpi-avg-gh").textContent = Number(data.kpi?.avg_gh || 0).toFixed(2);
 
-    updateLineChart(data.line);
-updateWeatherChart(
-    data.weather.filter(w => w.generation > 0)
-);}
+  const lineRows = data.line || [];
+  lineChart = new ApexCharts(document.querySelector("#lineChart"), {
+    chart: { type: "area", height: 330, toolbar: { show: false } },
+    series: [
+      { name: "Generation (kWh)", data: lineRows.map(r => r.gen) },
+      { name: "Gen Hours", data: lineRows.map(r => r.gh) }
+    ],
+    xaxis: { categories: lineRows.map(r => r.date), labels: { show: false } },
+    stroke: { curve: "smooth", width: 2.5 },
+    colors: ["#34d399", "#818cf8"],
+    fill: { type: "gradient", gradient: { shadeIntensity: 1, opacityFrom: 0.35, opacityTo: 0.05 } },
+    dataLabels: { enabled: false }
+  });
+  lineChart.render();
 
-function updateLineChart(data) {
-    const ctx = document.getElementById("lineChart");
-    const grouped = groupByYear(data);
-
-    if (lineChart) lineChart.destroy();
-
-    lineChart = new Chart(ctx, {
-        type: "line",
-        data: {
-            labels: grouped.labels,
-            datasets: [
-                {
-                    label: "Sum of Daily Generation",
-                    data: grouped.gen,
-                    borderColor: "#818cf8",
-                    backgroundColor: "#818cf8",
-                    borderWidth: 3,
-                    tension: 0.35,
-                    yAxisID: "y1"
-                },
-                {
-                    label: "Sum of Generation Hours",
-                    data: grouped.gh,
-                    borderColor: "#38bdf8",
-                    backgroundColor: "#38bdf8",
-                    borderWidth: 3,
-                    borderDash: [6,3],
-                    tension: 0.35,
-                    yAxisID: "y2"
-                }
-            ]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            scales: {
-                y1: { position: "left", grid: { color: "rgba(15,23,42,0.06)" } },
-                y2: { position: "right", grid: { display: false } }
-            }
-        }
-    });
+  const wRows = (data.weather || []).filter(w => w.generation > 0);
+  weatherChart = new ApexCharts(document.querySelector("#weatherChart"), {
+    chart: { type: "bar", height: 310, toolbar: { show: false } },
+    series: [{ name: "Generation (kWh)", data: wRows.map(w => Math.round(w.generation)) }],
+    xaxis: { categories: wRows.map(w => w.weather) },
+    plotOptions: { bar: { borderRadius: 8, columnWidth: "45%", distributed: true } },
+    colors: ["#fbbf24", "#38bdf8", "#34d399", "#818cf8"],
+    legend: { show: false },
+    noData: { text: "No weather data uploaded" }
+  });
+  weatherChart.render();
 }
-
-function getWeatherColor(label) {
-    const colors = {
-        "Good Radiation": "#fcd34d",
-        "Cloudy": "#94a3b8",
-        "Rain": "#60a5fa",
-        "Rainy": "#60a5fa",
-        "Intermittent Radiation": "#fdba74",
-        "Good Radiation & Rain": "#34d399",
-    };
-    return colors[label] || "#818cf8";
-}
-
-function updateWeatherChart(data) {
-    const ctx = document.getElementById("weatherChart");
-    if (weatherChart) weatherChart.destroy();
-
-    weatherChart = new Chart(ctx, {
-        type: "bar",
-        data: {
-            labels: data.map(d => d.weather),
-            datasets: [{
-                label: "Generation",
-                data: data.map(d => d.generation),
-                backgroundColor: data.map(d => getWeatherColor(d.weather)),
-                borderRadius: 8
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            scales: {
-                y: { beginAtZero: true }
-            }
-        }
-    });
-}
-
-["filter-year", "filter-month", "filter-day"].forEach(id => {
-    document.getElementById(id).addEventListener("change", loadDashboard);
-});
 
 loadDashboard();
 </script>

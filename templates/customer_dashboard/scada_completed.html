@@ -16,7 +16,7 @@
       <span class="intel-count-pill">Non-physical forecasts: {{ non_physical.kpis.successful_forecasts|default:0 }}</span>
     </div>
     <div class="d-flex flex-wrap justify-content-center gap-2">
-      <a class="intel-page-btn" href="{% url 'scada_data' %}">
+      <a class="intel-page-btn" href="{% url 'scada_data' %}?energy={{ energy_type|default:'wind' }}">
         <i class="fa-solid fa-arrow-left"></i>
         <span>New Upload &amp; History</span>
       </a>

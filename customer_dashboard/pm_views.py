@@ -11,30 +11,44 @@ from django.http import Http404, FileResponse
 from django.shortcuts import render, redirect
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods, require_GET, require_POST
-from django.views.decorators.clickjacking import xframe_options_sameorigin
 
+from core.energy_context import get_base_template, resolve_energy_context
 from .analysis_history import delete_history, history_page, save_history
 
 logger = logging.getLogger(__name__)
 ROOT = Path(settings.BASE_DIR) / 'private_pm_runs'
 REPORT = 'results/dashboard.json'
 
+
+def _pm_history_kind(energy: str) -> str:
+    return 's_pm' if energy == 'solar' else 'pm'
+
+
 def owned_run(request, run_id):
     if not re.fullmatch(r'[0-9a-f]{32}', run_id):
         raise Http404()
     folder = ROOT / run_id
     try:
-        owner = json.loads((folder / 'owner.json').read_text())['owner']
+        owner_meta = json.loads((folder / 'owner.json').read_text())
+        owner = owner_meta['owner']
     except (OSError, ValueError, KeyError):
         raise Http404()
     if owner != str(request.user.pk) or not (folder / REPORT).is_file():
         raise Http404()
-    return folder
+    energy = owner_meta.get('energy_type') or resolve_energy_context(request)
+    return folder, energy
+
 
 @login_required
 @require_http_methods(['GET', 'POST'])
 def pm_data(request):
-    context = {'history': history_page(request, 'pm')}
+    energy = resolve_energy_context(request)
+    kind = _pm_history_kind(energy)
+    context = {
+        'history': history_page(request, kind),
+        'energy_type': energy,
+        'base_template': get_base_template(energy),
+    }
     if request.method == 'GET':
         return render(request, 'customer_dashboard/pm_data.html', context)
     operations = request.FILES.get('operations_file')
@@ -54,26 +68,38 @@ def pm_data(request):
             subprocess.run([sys.executable, str(script), '--pm', str(folder/'pm.xlsx'), '--operations', str(folder/'operations.xlsx'), '--out', str(folder/'results')], cwd=folder, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=900)
         if not (folder / REPORT).is_file():
             raise RuntimeError('Dashboard not generated')
-        (folder / 'owner.json').write_text(json.dumps({'owner': str(request.user.pk)}))
+        (folder / 'owner.json').write_text(json.dumps({'owner': str(request.user.pk), 'energy_type': energy}))
         metadata = json.loads((folder / REPORT).read_text(encoding='utf-8'))['history_metadata']
-        save_history(request, 'pm', run_id, metadata)
+        save_history(request, kind, run_id, metadata)
     except Exception:
         logger.exception('PM analysis failed: %s', run_id)
         return render(request, 'customer_dashboard/pm_data.html', {**context, 'error': 'Analysis failed. Check workbook formats or contact the administrator.'}, status=400)
     return redirect('pm_completed', run_id=run_id)
 
+
 @login_required
 @require_GET
 def pm_completed(request, run_id):
-    owned_run(request, run_id)
-    return render(request, 'customer_dashboard/pm_completed.html', {'run_id': run_id})
+    _, energy = owned_run(request, run_id)
+    return render(request, 'customer_dashboard/pm_completed.html', {
+        'run_id': run_id,
+        'energy_type': energy,
+        'base_template': get_base_template(energy),
+    })
+
 
 @login_required
 @require_GET
 def pm_results(request, run_id):
-    folder = owned_run(request, run_id)
+    folder, energy = owned_run(request, run_id)
     data = json.loads((folder / REPORT).read_text(encoding='utf-8'))
-    return render(request, 'customer_dashboard/pm_results.html', {'run_id': run_id, 'dashboard': data})
+    return render(request, 'customer_dashboard/pm_results.html', {
+        'run_id': run_id,
+        'dashboard': data,
+        'energy_type': energy,
+        'base_template': get_base_template(energy),
+    })
+
 
 @login_required
 @require_GET
@@ -82,16 +108,22 @@ def pm_report(request, run_id):
     owned_run(request, run_id)
     return redirect('pm_results', run_id=run_id)
 
+
 @login_required
 @require_GET
 def pm_download(request, run_id):
-    folder = owned_run(request, run_id)
+    folder, _ = owned_run(request, run_id)
     return FileResponse((folder/'results/PM_Intelligence_11_Deliverables.xlsx').open('rb'), as_attachment=True, filename='PM_Intelligence_11_Deliverables.xlsx')
+
 
 @login_required
 @require_POST
 def pm_delete(request, run_id):
-    delete_history(request, 'pm', run_id, ROOT)
+    energy = resolve_energy_context(request)
+    delete_history(request, _pm_history_kind(energy), run_id, ROOT)
     page = request.POST.get('page') or request.GET.get('page')
     url = reverse('pm_data')
-    return redirect(f'{url}?page={page}' if page and page.isdigit() else url)
+    params = [f'energy={energy}']
+    if page and page.isdigit():
+        params.append(f'page={page}')
+    return redirect(f'{url}?{"&".join(params)}')

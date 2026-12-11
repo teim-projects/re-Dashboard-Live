@@ -716,13 +716,13 @@ body.dark-mode .nav-link.active {
             <ul class="nav flex-column">
 
                 <li class="nav-item">
-                    <a class="nav-link" href="{% url 'customer_upload' %}">
+                    <a class="nav-link" href="{% url 'customer_upload' %}?energy=wind">
                         <i class="fas fa-cloud-upload-alt"></i> Upload Data
                     </a>
                 </li>
 
                 <li class="nav-item">
-                    <a class="nav-link" href="{% url 'Modifydata' %}">
+                    <a class="nav-link" href="{% url 'Modifydata' %}?energy=wind">
                         <i class="fas fa-edit"></i> Modify Data
                     </a>
                 </li>
@@ -760,12 +760,12 @@ body.dark-mode .nav-link.active {
 
 
      <li class="nav-item">
- <a class="nav-link" href="{% url 'my_preventive_maintenance' %}">
+ <a class="nav-link" href="{% url 'my_preventive_maintenance' %}?energy=wind">
                         <i class="fas fa-database"></i> Manage PM Records
                     </a>
     </li>
         <li class="nav-item">
- <a class="nav-link" href="{% url 'customer_upload_dsm' %}">
+ <a class="nav-link" href="{% url 'customer_upload_dsm' %}?energy=wind">
                         <i class="fas fa-balance-scale"></i> Upload DSM Data
                     </a>
     </li>

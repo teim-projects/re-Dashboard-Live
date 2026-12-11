@@ -369,7 +369,7 @@
       </div>
     </div>
     <div class="pm-results-header-actions">
-      <a class="pm-btn-back" href="{% url 'pm_data' %}">
+      <a class="pm-btn-back" href="{% url 'pm_data' %}?energy={{ energy_type|default:'wind' }}">
         <i class="fa-solid fa-arrow-left"></i>
         <span>Back to History</span>
       </a>

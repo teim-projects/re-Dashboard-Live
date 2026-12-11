@@ -1,0 +1,297 @@
+<!-- UNIFIED 6-PILL SOLAR FILTER BAR & MODALS (Matches Wind Filter Bar) -->
+<div class="solar-filter-container mb-3">
+  <div class="d-flex flex-wrap align-items-center justify-content-end gap-2 p-2 bg-white rounded-4 border shadow-sm">
+
+    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1 shadow-sm bg-white"
+      data-bs-toggle="modal" data-bs-target="#solarDateRangeModal" data-toggle="modal" data-target="#solarDateRangeModal">
+      <i class="fa-solid fa-calendar-days text-primary me-1"></i> Date Range
+    </button>
+
+    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1 shadow-sm bg-white"
+      data-bs-toggle="modal" data-bs-target="#solarProviderModal" data-toggle="modal" data-target="#solarProviderModal">
+      <i class="fa-solid fa-industry text-info me-1"></i> OEM Provider
+    </button>
+
+    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1 shadow-sm bg-white"
+      data-bs-toggle="modal" data-bs-target="#solarCustomerModal" data-toggle="modal" data-target="#solarCustomerModal">
+      <i class="fa-solid fa-user text-success me-1"></i> Customer
+    </button>
+
+    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1 shadow-sm bg-white"
+      data-bs-toggle="modal" data-bs-target="#solarStateModal" data-toggle="modal" data-target="#solarStateModal">
+      <i class="fa-solid fa-map-location-dot text-warning me-1"></i> State
+    </button>
+
+    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1 shadow-sm bg-white"
+      data-bs-toggle="modal" data-bs-target="#solarSiteModal" data-toggle="modal" data-target="#solarSiteModal">
+      <i class="fa-solid fa-map-pin text-danger me-1"></i> Site
+    </button>
+
+    <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1 shadow-sm bg-white"
+      data-bs-toggle="modal" data-bs-target="#solarLocationModal" data-toggle="modal" data-target="#solarLocationModal">
+      <i class="fa-solid fa-solar-panel text-secondary me-1"></i> Solar Location
+    </button>
+
+    {% if show_forecast %}
+    <div class="d-flex align-items-center gap-1 border rounded-pill px-3 py-1 bg-white shadow-sm">
+      <i class="fa-solid fa-wand-magic-sparkles text-primary"></i>
+      <span class="small fw-bold text-muted">Forecast:</span>
+      <select id="forecast-days" class="form-select form-select-sm border-0 bg-transparent fw-semibold py-0 ps-1 pe-4" style="width:auto; box-shadow:none;">
+        <option value="5">5 Days</option>
+        <option value="10" selected>10 Days</option>
+        <option value="15">15 Days</option>
+      </select>
+    </div>
+    {% endif %}
+
+    <a href="?clear_filters=1" class="btn btn-outline-danger btn-sm rounded-pill px-3 py-1 shadow-sm bg-white" title="Reset All Filters">
+      <i class="fa-solid fa-rotate-left me-1"></i> Reset Filters
+    </a>
+  </div>
+
+  <!-- ACTIVE APPLIED FILTER CHIPS -->
+  {% if date_from or date_to or selected_providers or selected_customers or selected_states or selected_sites or selected_locations %}
+  <div class="d-flex flex-wrap align-items-center justify-content-end gap-2 pt-2 px-2 mt-2">
+    <span class="small text-muted fw-bold"><i class="fa-solid fa-filter text-primary me-1"></i>Active:</span>
+    {% if date_from and date_to %}
+      <span class="badge rounded-pill bg-light text-primary border px-3 py-1">
+        <i class="fa-regular fa-calendar me-1"></i>{{ date_from }} &rarr; {{ date_to }}
+      </span>
+    {% elif date_from %}
+      <span class="badge rounded-pill bg-light text-primary border px-3 py-1">From: {{ date_from }}</span>
+    {% elif date_to %}
+      <span class="badge rounded-pill bg-light text-primary border px-3 py-1">To: {{ date_to }}</span>
+    {% endif %}
+
+    {% for p in selected_providers %}
+      <span class="badge rounded-pill bg-light text-info border px-3 py-1"><i class="fa-solid fa-industry me-1"></i>OEM: {{ p }}</span>
+    {% endfor %}
+
+    {% for c in selected_customers %}
+      <span class="badge rounded-pill bg-light text-success border px-3 py-1"><i class="fa-solid fa-user me-1"></i>{{ c }}</span>
+    {% endfor %}
+
+    {% for s in selected_states %}
+      <span class="badge rounded-pill bg-light text-warning border px-3 py-1"><i class="fa-solid fa-location-dot me-1"></i>{{ s }}</span>
+    {% endfor %}
+
+    {% for s in selected_sites %}
+      <span class="badge rounded-pill bg-light text-danger border px-3 py-1"><i class="fa-solid fa-map-pin me-1"></i>Site: {{ s }}</span>
+    {% endfor %}
+
+    {% for loc in selected_locations %}
+      <span class="badge rounded-pill bg-light text-secondary border px-3 py-1"><i class="fa-solid fa-solar-panel me-1"></i>{{ loc }}</span>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+
+<!-- ==================== FILTER MODALS ==================== -->
+
+<!-- 1. Date Range Modal -->
+<div class="modal fade" id="solarDateRangeModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <form method="get" class="modal-content shadow-lg border-0" style="border-radius: 16px;">
+      <input type="hidden" name="_filter_field" value="date_range">
+      <div class="modal-header bg-light">
+        <h5 class="modal-title fw-bold"><i class="fa-solid fa-calendar-days text-primary me-2"></i>Select Date Range</h5>
+        <button type="button" class="btn-close close" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4">
+        <div class="row g-3">
+          <div class="col-6">
+            <label class="form-label small fw-bold">From Date</label>
+            <input type="date" name="date_from" value="{{ date_from }}" class="form-control">
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-bold">To Date</label>
+            <input type="date" name="date_to" value="{{ date_to }}" class="form-control">
+          </div>
+        </div>
+      </div>
+      {% for p in selected_providers %}<input type="hidden" name="provider" value="{{ p }}">{% endfor %}
+      {% for c in selected_customers %}<input type="hidden" name="customer" value="{{ c }}">{% endfor %}
+      {% for st in selected_states %}<input type="hidden" name="state" value="{{ st }}">{% endfor %}
+      {% for s in selected_sites %}<input type="hidden" name="site" value="{{ s }}">{% endfor %}
+      {% for loc in selected_locations %}<input type="hidden" name="location" value="{{ loc }}">{% endfor %}
+      <div class="modal-footer bg-light">
+        <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal" data-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm px-4">Apply Range</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 2. OEM Provider Modal -->
+<div class="modal fade" id="solarProviderModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <form method="get" class="modal-content shadow-lg border-0" style="border-radius: 16px;">
+      <input type="hidden" name="_filter_field" value="provider">
+      <div class="modal-header bg-light">
+        <h5 class="modal-title fw-bold"><i class="fa-solid fa-industry text-info me-2"></i>Select OEM Provider(s)</h5>
+        <button type="button" class="btn-close close" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4" style="max-height: 400px; overflow-y: auto;">
+        {% for p in providers %}
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="provider" value="{{ p }}" id="solar_filter_prov_{{ forloop.counter }}"
+              {% if not selected_providers or p in selected_providers %}checked{% endif %}>
+            <label class="form-check-label fw-semibold" for="solar_filter_prov_{{ forloop.counter }}">{{ p }}</label>
+          </div>
+        {% empty %}
+          <p class="text-muted mb-0">No OEM providers found in database.</p>
+        {% endfor %}
+      </div>
+      {% if date_from %}<input type="hidden" name="date_from" value="{{ date_from }}">{% endif %}
+      {% if date_to %}<input type="hidden" name="date_to" value="{{ date_to }}">{% endif %}
+      {% for c in selected_customers %}<input type="hidden" name="customer" value="{{ c }}">{% endfor %}
+      {% for st in selected_states %}<input type="hidden" name="state" value="{{ st }}">{% endfor %}
+      {% for s in selected_sites %}<input type="hidden" name="site" value="{{ s }}">{% endfor %}
+      {% for loc in selected_locations %}<input type="hidden" name="location" value="{{ loc }}">{% endfor %}
+      <div class="modal-footer bg-light">
+        <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal" data-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm px-4">Apply Filter</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 3. Customer Modal -->
+<div class="modal fade" id="solarCustomerModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <form method="get" class="modal-content shadow-lg border-0" style="border-radius: 16px;">
+      <input type="hidden" name="_filter_field" value="customer">
+      <div class="modal-header bg-light">
+        <h5 class="modal-title fw-bold"><i class="fa-solid fa-user text-success me-2"></i>Select Customer(s)</h5>
+        <button type="button" class="btn-close close" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4" style="max-height: 400px; overflow-y: auto;">
+        {% for c in customers %}
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="customer" value="{{ c }}" id="solar_filter_cust_{{ forloop.counter }}"
+              {% if not selected_customers or c in selected_customers %}checked{% endif %}>
+            <label class="form-check-label fw-semibold" for="solar_filter_cust_{{ forloop.counter }}">{{ c }}</label>
+          </div>
+        {% empty %}
+          <p class="text-muted mb-0">No customers found.</p>
+        {% endfor %}
+      </div>
+      {% if date_from %}<input type="hidden" name="date_from" value="{{ date_from }}">{% endif %}
+      {% if date_to %}<input type="hidden" name="date_to" value="{{ date_to }}">{% endif %}
+      {% for p in selected_providers %}<input type="hidden" name="provider" value="{{ p }}">{% endfor %}
+      {% for st in selected_states %}<input type="hidden" name="state" value="{{ st }}">{% endfor %}
+      {% for s in selected_sites %}<input type="hidden" name="site" value="{{ s }}">{% endfor %}
+      {% for loc in selected_locations %}<input type="hidden" name="location" value="{{ loc }}">{% endfor %}
+      <div class="modal-footer bg-light">
+        <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal" data-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm px-4">Apply Filter</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 4. State Modal -->
+<div class="modal fade" id="solarStateModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <form method="get" class="modal-content shadow-lg border-0" style="border-radius: 16px;">
+      <input type="hidden" name="_filter_field" value="state">
+      <div class="modal-header bg-light">
+        <h5 class="modal-title fw-bold"><i class="fa-solid fa-map-location-dot text-warning me-2"></i>Select State(s)</h5>
+        <button type="button" class="btn-close close" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4" style="max-height: 400px; overflow-y: auto;">
+        {% for st in states %}
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="state" value="{{ st }}" id="solar_filter_st_{{ forloop.counter }}"
+              {% if not selected_states or st in selected_states %}checked{% endif %}>
+            <label class="form-check-label fw-semibold" for="solar_filter_st_{{ forloop.counter }}">{{ st }}</label>
+          </div>
+        {% empty %}
+          <p class="text-muted mb-0">No states found.</p>
+        {% endfor %}
+      </div>
+      {% if date_from %}<input type="hidden" name="date_from" value="{{ date_from }}">{% endif %}
+      {% if date_to %}<input type="hidden" name="date_to" value="{{ date_to }}">{% endif %}
+      {% for p in selected_providers %}<input type="hidden" name="provider" value="{{ p }}">{% endfor %}
+      {% for c in selected_customers %}<input type="hidden" name="customer" value="{{ c }}">{% endfor %}
+      {% for s in selected_sites %}<input type="hidden" name="site" value="{{ s }}">{% endfor %}
+      {% for loc in selected_locations %}<input type="hidden" name="location" value="{{ loc }}">{% endfor %}
+      <div class="modal-footer bg-light">
+        <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal" data-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm px-4">Apply Filter</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 5. Site Modal -->
+<div class="modal fade" id="solarSiteModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <form method="get" class="modal-content shadow-lg border-0" style="border-radius: 16px;">
+      <input type="hidden" name="_filter_field" value="site">
+      <div class="modal-header bg-light">
+        <h5 class="modal-title fw-bold"><i class="fa-solid fa-map-pin text-danger me-2"></i>Select Site(s)</h5>
+        <button type="button" class="btn-close close" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4" style="max-height: 400px; overflow-y: auto;">
+        {% for s in sites %}
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="site" value="{{ s }}" id="solar_filter_site_{{ forloop.counter }}"
+              {% if not selected_sites or s in selected_sites %}checked{% endif %}>
+            <label class="form-check-label fw-semibold" for="solar_filter_site_{{ forloop.counter }}">{{ s }}</label>
+          </div>
+        {% empty %}
+          <p class="text-muted mb-0">No sites found.</p>
+        {% endfor %}
+      </div>
+      {% if date_from %}<input type="hidden" name="date_from" value="{{ date_from }}">{% endif %}
+      {% if date_to %}<input type="hidden" name="date_to" value="{{ date_to }}">{% endif %}
+      {% for p in selected_providers %}<input type="hidden" name="provider" value="{{ p }}">{% endfor %}
+      {% for c in selected_customers %}<input type="hidden" name="customer" value="{{ c }}">{% endfor %}
+      {% for st in selected_states %}<input type="hidden" name="state" value="{{ st }}">{% endfor %}
+      {% for loc in selected_locations %}<input type="hidden" name="location" value="{{ loc }}">{% endfor %}
+      <div class="modal-footer bg-light">
+        <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal" data-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm px-4">Apply Filter</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 6. Solar Location Modal (Solar equivalent of Wind WTG Modal) -->
+<div class="modal fade" id="solarLocationModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg" role="document">
+    <form method="get" class="modal-content shadow-lg border-0" style="border-radius: 16px;">
+      <input type="hidden" name="_filter_field" value="location">
+      <div class="modal-header bg-light">
+        <h5 class="modal-title fw-bold"><i class="fa-solid fa-solar-panel text-secondary me-2"></i>Select Solar Location(s)</h5>
+        <button type="button" class="btn-close close" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4" style="max-height: 400px; overflow-y: auto;">
+        <div class="row">
+          {% for loc in locations %}
+            <div class="col-md-4 col-sm-6 mb-2">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="location" value="{{ loc }}" id="solar_filter_loc_{{ forloop.counter }}"
+                  {% if not selected_locations or loc in selected_locations %}checked{% endif %}>
+                <label class="form-check-label font-monospace fw-semibold" for="solar_filter_loc_{{ forloop.counter }}">{{ loc }}</label>
+              </div>
+            </div>
+          {% empty %}
+            <p class="text-muted mb-0">No solar locations found.</p>
+          {% endfor %}
+        </div>
+      </div>
+      {% if date_from %}<input type="hidden" name="date_from" value="{{ date_from }}">{% endif %}
+      {% if date_to %}<input type="hidden" name="date_to" value="{{ date_to }}">{% endif %}
+      {% for p in selected_providers %}<input type="hidden" name="provider" value="{{ p }}">{% endfor %}
+      {% for c in selected_customers %}<input type="hidden" name="customer" value="{{ c }}">{% endfor %}
+      {% for st in selected_states %}<input type="hidden" name="state" value="{{ st }}">{% endfor %}
+      {% for s in selected_sites %}<input type="hidden" name="site" value="{{ s }}">{% endfor %}
+      <div class="modal-footer bg-light">
+        <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal" data-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm px-4">Apply Filter</button>
+      </div>
+    </form>
+  </div>
+</div>

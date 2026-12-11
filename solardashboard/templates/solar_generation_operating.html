@@ -1,460 +1,499 @@
 {% extends "basesolar.html" %}
 {% load static %}
 
-{% block content %}
-<script src="https://d3js.org/d3.v7.min.js"></script>
+{% block title %}Solar Generation & Operating Hours{% endblock %}
 
+{% block style_css %}
+{% include "includes/solar_theme_css.html" %}
 <style>
-/* ===== Compact Filters + KPI Row ===== */
-.top-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    margin-top: 90px;
-    gap: 5px;
-}
+  .hours-kpi-card {
+    position: relative;
+    overflow: hidden;
+    border-top: 3px solid transparent;
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+  }
+  .hours-kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+  }
+  .hours-kpi-green { border-top-color: #10b981; }
+  .hours-kpi-blue { border-top-color: #3b82f6; }
+  .hours-kpi-indigo { border-top-color: #6366f1; }
+  .hours-kpi-amber { border-top-color: #f59e0b; }
 
-/* Filter boxes */
-.filter-card {
-    background: #fff;
-    border-radius: 10px;
-    padding: 8px 12px;
-    width: 130px;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
-}
-
-.filter-label {
-    font-size: 11px;
-    color: #566373;
-    margin-bottom: 2px;
-}
-
-.filter-control {
-    width: 100%;
-    padding: 6px;
-    border-radius: 8px;
-    border: 1px solid #e2e6ef;
-    font-size: 13px;
-}
-
-/* KPI Cards (Compact) */
-.kpi-card {
-    background: #fff;
-    border-radius: 10px;
-    padding: 10px 14px;
-    min-width: 155px;
-    text-align: center;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
-}
-
-.kpi-title {
-    font-size: 11px;
-    color: #607089;
-}
-
-.kpi-value {
-    font-size: 22px;
-    font-weight: 700;
-    margin-top: 2px;
-    color: #0b3f78;
-}
-
-/* Reset Button */
-.floating-reset-btn {
-    padding: 8px 12px;
-    background: #eef5ff;
-    border: 1px solid #d7e7ff;
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 13px;
+  .hours-unit {
+    font-size: 0.85rem;
     font-weight: 600;
-}
-
-/* Chart Cards */
-.charts-grid {
+    color: #64748b;
+    margin-left: 0.25rem;
+  }
+  .hours-progress-track {
+    height: 6px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    overflow: hidden;
+    margin-top: 0.55rem;
+  }
+  .hours-progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #6366f1 0%, #10b981 100%);
+    width: 0%;
+    transition: width 0.4s ease;
+  }
+  .hours-stat-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: 999px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #334155;
+  }
+  .hours-cmp-strip {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 12px;
-    margin-top: 20px;
-}
-
-.card {
-    background: #fff;
-    padding: 12px;
-    border-radius: 12px;
-    box-shadow: 0 6px 16px rgba(0,0,0,0.08);
-}
-
-.chart-canvas {
-    width: 100%;
-    height: 300px;
-}
-
-/* ⭐ Premium Tooltip Style */
-.d3-tooltip {
-    position: absolute;
-    pointer-events: none;
-    background: rgba(0, 0, 0, 0.85);
-    padding: 8px 12px;
-    color: #ffffff;
-    border-radius: 8px;
-    font-size: 12px;
-    line-height: 1.4em;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.35);
-    z-index: 999;
-    backdrop-filter: blur(3px);
-    transition: opacity 0.15s ease-out;
-}
-
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.65rem;
+    margin-top: 0.5rem;
+  }
+  .hours-cmp-pill {
+    padding: 0.6rem 0.75rem;
+    border-radius: 10px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    text-align: center;
+  }
+  .hours-cmp-pill .lbl {
+    display: block;
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #64748b;
+  }
+  .hours-cmp-pill .val {
+    display: block;
+    font-size: 0.95rem;
+    font-weight: 700;
+    margin-top: 0.15rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  .util-badge {
+    display: inline-block;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  .util-high { background: #dcfce7; color: #15803d; }
+  .util-mid  { background: #dbeafe; color: #1d4ed8; }
+  .util-low  { background: #fef3c7; color: #b45309; }
 </style>
+{% endblock %}
 
-<div class="container-fluid">
+{% block content %}
+<div class="container-fluid solar-page-wrap">
 
-    <!-- ⭐ FILTER + KPI SINGLE ROW ⭐ -->
-    <div class="top-row">
-
-        <!-- Filters -->
-        <div class="filter-card">
-            <div class="filter-label">Select Site</div>
-            <select id="site" class="filter-control"></select>
+  <!-- HEADER -->
+  <div class="page-header-card">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-warning-subtle text-warning fw-bold px-2 py-1" style="font-size: 11px;">
+            <i class="fa-solid fa-clock me-1"></i>PLANT OPERATING HOURS
+          </span>
+          <span class="text-muted small">Generation vs Operating Hours</span>
         </div>
+        <h3 class="fw-bold text-dark mt-1 mb-0">Generation &amp; Operating Hours</h3>
+        <p class="text-muted small mb-0">Daily averages, monthly runtime trajectories, site comparison &amp; daily hours log</p>
+      </div>
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="hours-stat-chip"><i class="fa-solid fa-solar-panel text-primary"></i><span id="hdr-sites">0 Sites</span></span>
+        <span class="hours-stat-chip"><i class="fa-solid fa-database text-success"></i><span id="hdr-records">0 Records</span></span>
+      </div>
+    </div>
+  </div>
 
-        <div class="filter-card">
-            <div class="filter-label">Select Year</div>
-            <select id="year" class="filter-control"></select>
+  {% include "includes/solar_filter_bar.html" %}
+
+  <!-- 4-CARD KPI DECK -->
+  <div class="row g-3 mb-4">
+    <div class="col-xl-3 col-md-6">
+      <div class="kpi-card hours-kpi-card hours-kpi-green h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Avg Daily Gen Hours</span>
+          <div class="kpi-icon-bubble bg-success-subtle text-success"><i class="fa-solid fa-sun"></i></div>
         </div>
-
-        <div class="filter-card">
-            <div class="filter-label">Select Month</div>
-            <select id="month" class="filter-control">
-                <option value="">All Months</option>
-                {% for n, name in months %}
-                    <option value="{{ n }}">{{ name }}</option>
-                {% endfor %}
-            </select>
+        <div class="d-flex align-items-baseline">
+          <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpi-gen">0.00</h3>
+          <span class="hours-unit">hrs/day</span>
         </div>
-
-        <div class="filter-card">
-            <div class="filter-label">Select Day</div>
-            <select id="day" class="filter-control">
-                <option value="">All Days</option>
-                {% for d in days %}
-                    <option value="{{ d }}">{{ d }}</option>
-                {% endfor %}
-            </select>
-        </div>
-
-        <button id="btn-reset" class="floating-reset-btn">Reset</button>
-
-        <!-- KPIs -->
-        <div class="kpi-card">
-            <div class="kpi-title">Avg Generation Hours</div>
-            <div class="kpi-value" id="kpi-gen">0</div>
-        </div>
-
-        <div class="kpi-card">
-            <div class="kpi-title">Avg Operating Hours</div>
-            <div class="kpi-value" id="kpi-op">0</div>
-        </div>
+        <small class="text-success fw-semibold mt-2 d-block">Active Solar Generation Window</small>
+      </div>
     </div>
 
-    <!-- CHARTS -->
-    <div class="charts-grid">
-        <div class="card">
-            <h6>Operating Hours By Year</h6>
-            <div id="chart-op" class="chart-canvas"></div>
-            <div id="legend-op" class="mt-2"></div>
+    <div class="col-xl-3 col-md-6">
+      <div class="kpi-card hours-kpi-card hours-kpi-blue h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Avg Daily Operating Hours</span>
+          <div class="kpi-icon-bubble bg-primary-subtle text-primary"><i class="fa-solid fa-clock"></i></div>
         </div>
-
-        <div class="card">
-            <h6>Generation Hours By Year</h6>
-            <div id="chart-gen" class="chart-canvas"></div>
-            <div id="legend-gen" class="mt-2"></div>
+        <div class="d-flex align-items-baseline">
+          <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpi-op">0.00</h3>
+          <span class="hours-unit">hrs/day</span>
         </div>
+        <small class="text-primary fw-semibold mt-2 d-block">Total Plant Operating Availability</small>
+      </div>
     </div>
 
-    <div class="card mt-3 mb-5">
-        <h6>Comparison Between Generation And Operating Hours</h6>
-        <div id="chart-compare" style="height:160px"></div>
+    <div class="col-xl-3 col-md-6">
+      <div class="kpi-card hours-kpi-card hours-kpi-indigo h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Gen / Op Efficiency</span>
+          <div class="kpi-icon-bubble bg-info-subtle text-info"><i class="fa-solid fa-gauge-high"></i></div>
+        </div>
+        <div class="d-flex align-items-baseline">
+          <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpi-util">0.0</h3>
+          <span class="hours-unit">%</span>
+        </div>
+        <div class="hours-progress-track">
+          <div id="kpi-util-bar" class="hours-progress-fill"></div>
+        </div>
+        <small class="text-muted fw-semibold mt-1 d-block">Generation share of operating hours</small>
+      </div>
     </div>
-<!-- Tooltip Required for D3 Hover -->
-<!-- Premium Tooltip -->
-<div id="tooltip" class="d3-tooltip" style="opacity:0;"></div>
 
+    <div class="col-xl-3 col-md-6">
+      <div class="kpi-card hours-kpi-card hours-kpi-amber h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Standby / Non-Gen Gap</span>
+          <div class="kpi-icon-bubble bg-warning-subtle text-warning"><i class="fa-solid fa-hourglass-half"></i></div>
+        </div>
+        <div class="d-flex align-items-baseline">
+          <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpi-gap">0</h3>
+          <span class="hours-unit">hrs</span>
+        </div>
+        <small class="text-muted fw-semibold mt-2 d-block" id="kpi-totals">Gen: 0h &bull; Op: 0h</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- MONTHLY TRAJECTORY CHARTS -->
+  <div class="row g-4 mb-4">
+    <div class="col-xl-6">
+      <div class="visual-card h-100 mb-0">
+        <div class="visual-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div>
+            <h5 class="fw-bold text-dark mb-0">Monthly Generation Hours by Year</h5>
+            <small class="text-muted">Monthly average active generation runtime (hrs/day)</small>
+          </div>
+          <span class="badge bg-success-subtle text-success px-3 py-1 fw-bold">Generation Trend</span>
+        </div>
+        <div class="card-body p-3">
+          <div id="genHoursChart" style="min-height: 340px;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-6">
+      <div class="visual-card h-100 mb-0">
+        <div class="visual-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div>
+            <h5 class="fw-bold text-dark mb-0">Monthly Operating Hours by Year</h5>
+            <small class="text-muted">Monthly average plant operating runtime (hrs/day)</small>
+          </div>
+          <span class="badge bg-primary-subtle text-primary px-3 py-1 fw-bold">Operating Trend</span>
+        </div>
+        <div class="card-body p-3">
+          <div id="opHoursChart" style="min-height: 340px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CUMULATIVE + SITE COMPARISON CHARTS -->
+  <div class="row g-4 mb-4">
+    <div class="col-xl-5">
+      <div class="visual-card h-100 mb-0">
+        <div class="visual-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div>
+            <h5 class="fw-bold text-dark mb-0">Cumulative Hours Comparison</h5>
+            <small class="text-muted">Total generation vs operating hours across records</small>
+          </div>
+          <span class="badge bg-info-subtle text-info px-3 py-1 fw-bold">Cumulative</span>
+        </div>
+        <div class="card-body p-3">
+          <div id="cmpChart" style="min-height: 235px;"></div>
+          <div class="hours-cmp-strip">
+            <div class="hours-cmp-pill">
+              <span class="lbl">Generation</span>
+              <span class="val text-success" id="cmp-gen-val">0h</span>
+            </div>
+            <div class="hours-cmp-pill">
+              <span class="lbl">Operating</span>
+              <span class="val text-primary" id="cmp-op-val">0h</span>
+            </div>
+            <div class="hours-cmp-pill">
+              <span class="lbl">Standby Gap</span>
+              <span class="val text-warning" id="cmp-gap-val">0h</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-7">
+      <div class="visual-card h-100 mb-0">
+        <div class="visual-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div>
+            <h5 class="fw-bold text-dark mb-0">Site-wise Avg Daily Hours</h5>
+            <small class="text-muted">Average daily generation vs operating hours per plant</small>
+          </div>
+          <span class="badge bg-warning-subtle text-warning px-3 py-1 fw-bold">Site Benchmark</span>
+        </div>
+        <div class="card-body p-3">
+          <div id="siteHoursChart" style="min-height: 300px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGINATED DAILY LOG TABLE -->
+  <div class="visual-card mb-0">
+    <div class="visual-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <div class="d-flex align-items-center gap-2">
+          <h5 class="fw-bold text-dark mb-0">Daily Generation &amp; Operating Hours Log</h5>
+          <span id="hoursLogCountBadge" class="badge bg-light text-secondary border fw-semibold px-2 py-1">0 records</span>
+        </div>
+        <small class="text-muted">Daily site-level runtime hours, standby gap &amp; generation utilization</small>
+      </div>
+      <div class="solar-pg-toolbar">
+        <input type="search" id="hoursLogSearch" class="solar-pg-search" placeholder="Search site or date...">
+        <select id="hoursLogPageSize" class="solar-pg-select" aria-label="Rows per page">
+          <option value="10" selected>10 / page</option>
+          <option value="25">25 / page</option>
+          <option value="50">50 / page</option>
+          <option value="100">100 / page</option>
+        </select>
+        <button type="button" id="hoursLogCsvBtn" class="solar-pg-csv"><i class="fa-solid fa-download me-1"></i>CSV</button>
+      </div>
+    </div>
+    <div class="card-body p-3 pb-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Site</th>
+              <th class="text-end">Generation Hours</th>
+              <th class="text-end">Operating Hours</th>
+              <th class="text-end">Gap (hrs)</th>
+              <th class="text-end">Utilization (%)</th>
+            </tr>
+          </thead>
+          <tbody id="hoursLogBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="solar-pg-footer">
+      <span id="hoursLogRangeInfo" class="solar-pg-range">Showing 0 of 0 records</span>
+      <div id="hoursLogPagination" class="solar-pg-nav"></div>
+    </div>
+  </div>
 </div>
+
+{% include "includes/solar_table_paginator.html" %}
+<script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
 <script>
 const API = "{% url 'api_generation_operating' %}";
-
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-const colorForYear = (y, idx) =>
-  ["#818cf8", "#34d399", "#fbbf24", "#f472b6", "#38bdf8", "#c084fc"][idx % 6];
+let genChart = null, opChart = null, cmpChart = null, siteChart = null;
 
-/* ---------------------------
-   GLOBAL STATE
---------------------------- */
-let state = {
-  years: [],                 // filtered years (from API)
-  monthly_by_year: {},
-  sites: [],
-  selectedYearsGen: new Set(),
-  selectedYearsOp: new Set()
-};
+function fmtHrs(v) {
+  return Number(v || 0).toLocaleString(undefined, { maximumFractionDigits: 1 }) + "h";
+}
 
-/* 🔥 MASTER DATA (FIX) */
-let masterYears = null;
-let masterSites = null;
+const hoursPaginator = SolarTablePaginator.create({
+  rows: [],
+  tbodyId: "hoursLogBody",
+  searchInputId: "hoursLogSearch",
+  pageSizeSelectId: "hoursLogPageSize",
+  countBadgeId: "hoursLogCountBadge",
+  rangeInfoId: "hoursLogRangeInfo",
+  paginationNavId: "hoursLogPagination",
+  csvBtnId: "hoursLogCsvBtn",
+  csvFilename: "solar_generation_operating_hours.csv",
+  csvHeaders: ["Date", "Site", "Generation Hours", "Operating Hours", "Gap (hrs)", "Utilization (%)"],
+  getCsvRow: (r) => [r.date, r.site, r.gen_hours ?? "", r.op_hours ?? "", r.gap_hours ?? "", r.utilization_pct ?? ""],
+  getSearchText: (r) => `${r.date} ${r.site}`,
+  defaultPageSize: 10,
+  emptyColspan: 6,
+  emptyMessage: "No generation or operating hours records found.",
+  renderRow: (r, _idx, esc) => {
+    const util = r.utilization_pct;
+    const utilBadge = util == null
+      ? '<span class="text-muted">-</span>'
+      : `<span class="util-badge ${util >= 90 ? "util-high" : (util >= 70 ? "util-mid" : "util-low")}">${Number(util).toFixed(1)}%</span>`;
+    return `
+      <tr>
+        <td class="font-monospace text-muted small">${esc(r.date)}</td>
+        <td><strong class="text-dark">${esc(r.site)}</strong></td>
+        <td class="text-end font-monospace fw-bold text-success">${r.gen_hours != null ? Number(r.gen_hours).toFixed(2) : "-"}</td>
+        <td class="text-end font-monospace fw-semibold text-primary">${r.op_hours != null ? Number(r.op_hours).toFixed(2) : "-"}</td>
+        <td class="text-end font-monospace text-muted">${r.gap_hours != null ? Number(r.gap_hours).toFixed(2) : "-"}</td>
+        <td class="text-end">${utilBadge}</td>
+      </tr>`;
+  },
+});
 
-let firstLoad = true;
-const tooltip = d3.select("#tooltip");
+function buildAreaLineOptions(series, colors, emptyMsg) {
+  return {
+    chart: {
+      type: "area",
+      height: 340,
+      toolbar: { show: false },
+      zoom: { enabled: false },
+      fontFamily: "inherit",
+    },
+    series,
+    xaxis: {
+      categories: MONTHS,
+      axisBorder: { show: false },
+      axisTicks: { show: false },
+      labels: { style: { colors: "#64748b", fontSize: "12px", fontWeight: 600 } },
+    },
+    yaxis: {
+      labels: {
+        style: { colors: "#64748b", fontSize: "11px" },
+        formatter: (v) => (v == null ? "" : Number(v).toFixed(1) + "h"),
+      },
+    },
+    stroke: { curve: "smooth", width: 3 },
+    fill: {
+      type: "gradient",
+      gradient: { shadeIntensity: 1, opacityFrom: 0.28, opacityTo: 0.02, stops: [0, 95, 100] },
+    },
+    markers: { size: 0, hover: { size: 5 } },
+    grid: { borderColor: "#e2e8f0", strokeDashArray: 4 },
+    legend: { position: "top", horizontalAlign: "right", fontWeight: 600, fontSize: "12px" },
+    tooltip: {
+      shared: true,
+      intersect: false,
+      y: { formatter: (v) => (v == null ? "-" : Number(v).toFixed(2) + " hrs/day") },
+    },
+    colors,
+    dataLabels: { enabled: false },
+    noData: { text: emptyMsg, style: { color: "#94a3b8", fontSize: "13px" } },
+  };
+}
 
-/* ---------------------------
-   MAIN LOAD
---------------------------- */
 async function loadAndDraw() {
-  const params = new URLSearchParams();
-
-  const site  = document.getElementById("site").value;
-  const year  = document.getElementById("year").value;
-  const month = document.getElementById("month").value;
-  const day   = document.getElementById("day").value;
-
-  if (site)  params.append("site", site);
-  if (year)  params.append("year", year);
-  if (month) params.append("month", month);
-  if (day)   params.append("day", day);
-
-  const res  = await fetch(API + "?" + params.toString());
+  const res = await fetch(API + window.location.search);
   const data = await res.json();
 
-  /* ---- STORE MASTER DATA ONCE ---- */
-  if (!masterYears && data.years) {
-    masterYears = [...data.years];
-  }
-  if (!masterSites && data.sites) {
-    masterSites = [...data.sites];
-  }
+  const kpis = data.kpis || {};
+  const cmp = data.comparison || {};
+  const genAvg = Number(kpis.generation_daily_avg || 0);
+  const opAvg = Number(kpis.operating_daily_avg || 0);
+  const utilPct = Number(kpis.utilization_pct || 0);
+  const gapTotal = Number(cmp.gap_total || 0);
+  const genTotal = Number(cmp.generation_total || 0);
+  const opTotal = Number(cmp.operating_total || 0);
 
-  /* ---- FILTERED DATA FOR CHARTS ---- */
-  state.years = data.years || [];
-  state.monthly_by_year = data.monthly_by_year || {};
-  state.sites = data.sites || [];
+  document.getElementById("kpi-gen").textContent = genAvg.toFixed(2);
+  document.getElementById("kpi-op").textContent = opAvg.toFixed(2);
+  document.getElementById("kpi-util").textContent = utilPct.toFixed(1);
+  document.getElementById("kpi-util-bar").style.width = Math.min(100, Math.max(0, utilPct)) + "%";
+  document.getElementById("kpi-gap").textContent = Math.round(gapTotal).toLocaleString();
+  document.getElementById("kpi-totals").textContent = `Gen: ${fmtHrs(genTotal)} \u2022 Op: ${fmtHrs(opTotal)}`;
 
-  setOptions();
+  const siteCount = Number(kpis.site_count || (data.sites || []).length || 0);
+  const recCount = Number(kpis.total_records || (data.table_rows || []).length || 0);
+  document.getElementById("hdr-sites").textContent = `${siteCount} ${siteCount === 1 ? "Site" : "Sites"}`;
+  document.getElementById("hdr-records").textContent = `${recCount.toLocaleString()} Records`;
 
-  /* ---- KPIs ---- */
-  document.getElementById("kpi-gen").textContent =
-    data.kpis ? (data.kpis.generation_daily_avg || 0) : 0;
+  document.getElementById("cmp-gen-val").textContent = fmtHrs(genTotal);
+  document.getElementById("cmp-op-val").textContent = fmtHrs(opTotal);
+  document.getElementById("cmp-gap-val").textContent = fmtHrs(gapTotal);
 
-  document.getElementById("kpi-op").textContent =
-    data.kpis ? (data.kpis.operating_daily_avg || 0) : 0;
+  if (genChart) genChart.destroy();
+  if (opChart) opChart.destroy();
+  if (cmpChart) cmpChart.destroy();
+  if (siteChart) siteChart.destroy();
 
-  /* ---- DEFAULT SELECT ALL YEARS (ONCE) ---- */
-  if (firstLoad) {
-    state.selectedYearsGen = new Set(masterYears || []);
-    state.selectedYearsOp  = new Set(masterYears || []);
-    firstLoad = false;
-  }
+  const mby = data.monthly_by_year || {};
+  const years = Object.keys(mby).sort();
+  const genSeries = years.map((y) => ({ name: y, data: mby[y].map((x) => x.gen) }));
+  const opSeries = years.map((y) => ({ name: y, data: mby[y].map((x) => x.op) }));
 
-  drawLineCharts();
-  drawComparison(data.comparison || {});
-}
+  genChart = new ApexCharts(
+    document.querySelector("#genHoursChart"),
+    buildAreaLineOptions(genSeries, ["#10b981", "#6366f1", "#f59e0b", "#06b6d4"], "No generation hours data uploaded")
+  );
+  genChart.render();
 
-/* ---------------------------
-   DROPDOWNS (FIXED)
---------------------------- */
-function setOptions() {
-  const siteSel = document.getElementById("site");
-  const yearSel = document.getElementById("year");
+  opChart = new ApexCharts(
+    document.querySelector("#opHoursChart"),
+    buildAreaLineOptions(opSeries, ["#38bdf8", "#8b5cf6", "#f43f5e", "#14b8a6"], "No operating hours data uploaded")
+  );
+  opChart.render();
 
-  const prevSite = siteSel.value;
-  const prevYear = yearSel.value;
-
-  /* ---- Sites (MASTER) ---- */
-  siteSel.innerHTML = "<option value=''>All Sites</option>";
-  (masterSites || []).forEach(s => {
-    const opt = document.createElement("option");
-    opt.value = s;
-    opt.text  = s;
-    siteSel.appendChild(opt);
+  cmpChart = new ApexCharts(document.querySelector("#cmpChart"), {
+    chart: { type: "bar", height: 235, toolbar: { show: false }, fontFamily: "inherit" },
+    series: [{ name: "Total Hours", data: [Math.round(genTotal), Math.round(opTotal), Math.round(gapTotal)] }],
+    xaxis: {
+      categories: ["Generation Hours", "Operating Hours", "Standby Gap"],
+      labels: { formatter: (v) => fmtHrs(v), style: { colors: "#64748b", fontSize: "11px" } },
+    },
+    yaxis: { labels: { style: { colors: "#334155", fontWeight: 600, fontSize: "12px" } } },
+    plotOptions: { bar: { horizontal: true, borderRadius: 7, barHeight: "56%", distributed: true, dataLabels: { position: "top" } } },
+    dataLabels: {
+      enabled: true,
+      formatter: (v) => fmtHrs(v),
+      offsetX: 6,
+      style: { colors: ["#0f172a"], fontSize: "11px", fontWeight: 700 },
+    },
+    colors: ["#10b981", "#3b82f6", "#f59e0b"],
+    legend: { show: false },
+    grid: { borderColor: "#e2e8f0", strokeDashArray: 4 },
+    tooltip: { y: { formatter: (v) => Number(v || 0).toLocaleString() + " hrs" } },
+    noData: { text: "No hours comparison data", style: { color: "#94a3b8", fontSize: "13px" } },
   });
+  cmpChart.render();
 
-  /* ---- Years (MASTER) ---- */
-  yearSel.innerHTML = "<option value=''>All Years</option>";
-  (masterYears || []).forEach(y => {
-    const opt = document.createElement("option");
-    opt.value = y;
-    opt.text  = y;
-    yearSel.appendChild(opt);
+  const ss = (data.site_summary || []).slice(0, 12);
+  siteChart = new ApexCharts(document.querySelector("#siteHoursChart"), {
+    chart: { type: "bar", height: 300, toolbar: { show: false }, fontFamily: "inherit" },
+    series: [
+      { name: "Avg Gen Hrs", data: ss.map((s) => s.avg_gen) },
+      { name: "Avg Operating Hrs", data: ss.map((s) => s.avg_op) },
+    ],
+    xaxis: {
+      categories: ss.map((s) => s.site),
+      labels: { rotate: -20, trim: true, style: { colors: "#475569", fontSize: "11px", fontWeight: 600 } },
+    },
+    yaxis: {
+      title: { text: "Hours / Day", style: { color: "#64748b", fontSize: "11px", fontWeight: 600 } },
+      labels: { formatter: (v) => Number(v).toFixed(1) + "h", style: { colors: "#64748b", fontSize: "11px" } },
+    },
+    plotOptions: { bar: { borderRadius: 6, columnWidth: "56%" } },
+    colors: ["#10b981", "#3b82f6"],
+    dataLabels: { enabled: false },
+    legend: { position: "top", horizontalAlign: "right", fontWeight: 600, fontSize: "12px" },
+    grid: { borderColor: "#e2e8f0", strokeDashArray: 4 },
+    tooltip: { y: { formatter: (v) => Number(v || 0).toFixed(2) + " hrs/day" } },
+    noData: { text: "No site benchmark data", style: { color: "#94a3b8", fontSize: "13px" } },
   });
+  siteChart.render();
 
-  siteSel.value = prevSite;
-  yearSel.value = prevYear;
+  hoursPaginator.setRows(data.table_rows || []);
 }
 
-/* ---------------------------
-   DRAW BOTH LINE CHARTS
---------------------------- */
-function drawLineCharts(){
-  drawSingleLine("#chart-op", "op", "#legend-op");
-  drawSingleLine("#chart-gen", "gen", "#legend-gen");
-}
-
-function drawSingleLine(containerSelector, metricKey, legendSelector){
-
-  const container = d3.select(containerSelector);
-  container.selectAll("*").remove();
-
-  const width  = container.node().clientWidth;
-  const height = container.node().clientHeight || 320;
-
-  const margin = {top:20, right:24, bottom:36, left:48};
-  const innerW = width - margin.left - margin.right;
-  const innerH = height - margin.top - margin.bottom;
-
-  const years = state.years;
-
-  const series = years.map((y, idx) => {
-    const months = state.monthly_by_year[y] || [];
-    const values = [];
-
-    for (let m = 1; m <= 12; m++) {
-      const item = months[m-1] || {};
-      const v = metricKey === "gen" ? item.gen : item.op;
-      values.push(v === null ? null : +v);
-    }
-    return {year: y, values, color: colorForYear(y, idx)};
-  });
-
-  const allVals = series.flatMap(s => s.values.filter(v => v != null));
-  const yMax = allVals.length ? d3.max(allVals) : 1;
-  const yMin = allVals.length ? d3.min(allVals) : 0;
-  const yPad = Math.max((yMax - yMin) * 0.12, 0.2);
-
-  const x = d3.scaleLinear().domain([1,12]).range([0, innerW]);
-  const y = d3.scaleLinear().domain([Math.max(0, yMin - yPad), yMax + yPad]).range([innerH, 0]);
-
-  const svg = container.append("svg").attr("width", width).attr("height", height);
-  const g = svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
-
-  g.append("g").call(d3.axisLeft(y).ticks(6));
-  g.append("g")
-    .attr("transform", `translate(0,${innerH})`)
-    .call(d3.axisBottom(x).ticks(12).tickFormat(i => MONTHS[i-1]));
-
-  const line = d3.line()
-    .defined(d => d != null)
-    .x((d,i) => x(i+1))
-    .y(d => y(d))
-    .curve(d3.curveMonotoneX);
-
-  const seriesGroup = g.append("g");
-
-  series.forEach((s, idx) => {
-    seriesGroup.append("path")
-      .datum(s.values)
-      .attr("fill","none")
-      .attr("stroke", s.color)
-      .attr("stroke-width", 2.5)
-      .attr("d", line)
-      .style("opacity",
-        (metricKey==="gen" ? state.selectedYearsGen : state.selectedYearsOp).has(s.year)
-        ? 1 : 0.1
-      );
-  });
-
-  /* ---- Legend ---- */
-  const legend = d3.select(legendSelector);
-  legend.html("");
-
-  years.forEach((y,idx)=>{
-    const item = legend.append("div")
-      .style("display","inline-flex")
-      .style("align-items","center")
-      .style("margin-right","12px")
-      .style("cursor","pointer")
-      .on("click",()=>toggleYear(y, metricKey));
-
-    item.append("div")
-      .style("width","10px")
-      .style("height","10px")
-      .style("border-radius","50%")
-      .style("background", colorForYear(y,idx))
-      .style("margin-right","6px");
-
-    item.append("span").text(y);
-  });
-}
-
-/* ---------------------------
-   TOGGLE YEAR
---------------------------- */
-function toggleYear(year, key){
-  const setRef = key === "gen" ? state.selectedYearsGen : state.selectedYearsOp;
-  if(setRef.has(year)) setRef.delete(year);
-  else setRef.add(year);
-  drawLineCharts();
-}
-
-/* ---------------------------
-   COMPARISON BARS
---------------------------- */
-function drawComparison(comparison){
-  const container = d3.select("#chart-compare");
-  container.selectAll("*").remove();
-
-  const w = container.node().clientWidth;
-  const h = 160;
-
-  const svg = container.append("svg").attr("width", w).attr("height", h);
-  const g = svg.append("g").attr("transform", "translate(120,20)");
-
-  const gen = +comparison.generation_total || 0;
-  const op  = +comparison.operating_total  || 0;
-  const max = Math.max(gen, op, 1);
-
-  const x = d3.scaleLinear().domain([0,max]).range([0, w-160]);
-
-  const data = [
-    {label:"Generation", value:gen, color:"#818cf8"},
-    {label:"Operating",  value:op,  color:"#38bdf8"}
-  ];
-
-  g.selectAll("rect")
-    .data(data)
-    .enter().append("rect")
-    .attr("y",(d,i)=>i*50)
-    .attr("width",d=>x(d.value))
-    .attr("height",26)
-    .attr("rx",8)
-    .attr("fill",d=>d.color);
-}
-
-/* ---------------------------
-   EVENTS
---------------------------- */
-["site","year","month","day"].forEach(id=>{
-  document.getElementById(id).addEventListener("change", loadAndDraw);
-});
-
-document.getElementById("btn-reset").addEventListener("click", ()=>{
-  document.getElementById("site").value = "";
-  document.getElementById("year").value = "";
-  document.getElementById("month").value = "";
-  document.getElementById("day").value = "";
-  loadAndDraw();
-});
-
-/* ---------------------------
-   INIT
---------------------------- */
 loadAndDraw();
-
-window.addEventListener("resize", ()=>{
-  clearTimeout(window._rs);
-  window._rs = setTimeout(loadAndDraw, 250);
-});
 </script>
-
-
 {% endblock %}

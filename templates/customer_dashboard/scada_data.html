@@ -6,8 +6,8 @@
     <div class="intel-hero-left">
       <div class="intel-hero-icon"><i class="fa-solid fa-wave-square"></i></div>
       <div>
-        <h2 class="intel-hero-title">SCADA Intelligence</h2>
-        <p class="intel-hero-sub">Upload a turbine SCADA recording to generate predictive diagnostics and KPI insights.</p>
+        <h2 class="intel-hero-title">{% if energy_type == 'solar' %}Solar {% endif %}SCADA Intelligence</h2>
+        <p class="intel-hero-sub">{% if energy_type == 'solar' %}Upload a solar plant or inverter SCADA recording to generate predictive diagnostics and KPI insights.{% else %}Upload a turbine SCADA recording to generate predictive diagnostics and KPI insights.{% endif %}</p>
       </div>
     </div>
     <span class="intel-hero-pill">
@@ -38,6 +38,7 @@
 
         <form method="post" enctype="multipart/form-data" id="scadaUpload" class="d-flex flex-column flex-grow-1">
           {% csrf_token %}
+          <input type="hidden" name="energy" value="{{ energy_type|default:'wind' }}">
           <div class="mb-3">
             <div class="intel-field-label">
               <label for="provider" class="mb-0">SCADA Provider</label>
@@ -112,6 +113,7 @@
       <div class="modal-body p-4">
         <form method="post" action="{% url 'scada_add_provider' %}">
           {% csrf_token %}
+          <input type="hidden" name="energy" value="{{ energy_type|default:'wind' }}">
           <div class="mb-3">
             <label for="newProviderName" class="intel-field-label">
               <span>Provider / Site Name</span>
@@ -170,6 +172,7 @@
             </div>
             <form method="post" action="{% url 'scada_delete_provider' cp.slug %}" class="d-inline">
               {% csrf_token %}
+              <input type="hidden" name="energy" value="{{ energy_type|default:'wind' }}">
               <button type="submit" class="intel-btn-delete py-1 px-2" title="Remove provider">
                 <i class="fa-regular fa-trash-can"></i>
               </button>

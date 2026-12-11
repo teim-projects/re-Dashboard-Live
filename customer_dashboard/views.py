@@ -1,6 +1,8 @@
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
 from django.db import connection
+from django.urls import reverse
+from core.energy_context import get_base_template, resolve_energy_context
 
 @login_required
 def wind_dashboard(request):
@@ -24,6 +26,8 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
 from django.db import connection
+from django.urls import reverse
+from core.energy_context import get_base_template, resolve_energy_context
 from django.db.utils import ProgrammingError
 
 from django.shortcuts import render
@@ -925,52 +929,10 @@ def detect_header_row(df):
     return 0
 
 
-def read_excel_multi(file_path, ext):
+def read_excel_multi(file_path, ext, is_solar=False):
     """Read multi-sheet Excel, CSV, or HTML-based XLS and skip meta header rows."""
-    def find_data_start(df):
-        """Return the index where data header starts (e.g. contains DATE/WEC)."""
-        for i, row in df.iterrows():
-            joined = " ".join(str(x).lower() for x in row if pd.notna(x))
-            if "date" in joined and "wec" in joined:
-                return i
-        return 0
-
-    if ext == ".csv":
-        df_preview = pd.read_csv(file_path, header=None)
-        start_row = find_data_start(df_preview)
-        df = pd.read_csv(file_path, header=start_row)
-        return {"main": df}
-
-    # --- Detect HTML disguised as .xls ---
-    with open(file_path, "rb") as f:
-        start_bytes = f.read(100).lower()
-        if b"<html" in start_bytes or b"<table" in start_bytes:
-            df_all = pd.read_html(file_path)[0]
-            start_row = find_data_start(df_all)
-            df = df_all.iloc[start_row:].reset_index(drop=True)
-            df.columns = [clean_col(c) for c in df.iloc[0]]
-            df = df[1:]  # drop header row from data
-            return {"main": df}
-
-    # --- Regular Excel / XLSX ---
-    if ext in [".xlsx", ".xlsm"]:
-        sheets = pd.read_excel(file_path, sheet_name=None, engine="openpyxl", header=None)
-    elif ext == ".xls":
-        sheets = pd.read_excel(file_path, sheet_name=None, engine="xlrd", header=None)
-    else:
-        raise Exception("Unsupported format")
-
-    cleaned_sheets = {}
-    for sheet_name, df in sheets.items():
-        start_row = find_data_start(df)
-        df = pd.read_excel(
-            file_path,
-            sheet_name=sheet_name,
-            engine="openpyxl" if ext != ".xls" else "xlrd",
-            header=start_row,
-        )
-        cleaned_sheets[sheet_name] = df
-    return cleaned_sheets
+    from core.solar_excel import read_excel_sheets
+    return read_excel_sheets(file_path, ext, is_solar=is_solar)
 
 # =================== MAIN VIEW =================== #
 def normalize_percentage(val):
@@ -1012,6 +974,7 @@ def normalize_percentage(val):
 
 @login_required
 def customer_upload(request):
+    energy = resolve_energy_context(request)
     username = request.user.username.lower()
     providers = Provider.objects.all()
     energy_types = EnergyType.objects.all()
@@ -1026,6 +989,11 @@ def customer_upload(request):
     user_tables = []
     for table in db_tables:
         if table.startswith(username + "_"):
+            tl = table.lower()
+            if energy == "solar" and "solar" not in tl:
+                continue
+            if energy == "wind" and "wind" not in tl:
+                continue
             parts = table.split("_")
             provider_slug = "_".join(parts[1:-1])
             energy_slug = parts[-1]
@@ -1049,9 +1017,11 @@ def customer_upload(request):
         filename = fs.save(data_file.name, data_file)
         file_path = fs.path(filename)
 
+        is_solar_table = "solar" in table_name.lower()
+
         try:
             ext = os.path.splitext(filename)[1].lower()
-            sheets = read_excel_multi(file_path, ext)
+            sheets = read_excel_multi(file_path, ext, is_solar=is_solar_table)
             uploaded_sheets = []
 
             for sheet_name, df in sheets.items():
@@ -1173,6 +1143,23 @@ def customer_upload(request):
                     cursor.execute(f"SHOW COLUMNS FROM `{target_table}`")
                     table_columns = [c[0].lower() for c in cursor.fetchall()]
 
+                if "solar" in table_name.lower():
+                    merge_cols = [
+                        "weather_condition_breakdown_details",
+                        "weather_condition__breakdown_details",
+                        "breakdown_details_weather_condition",
+                        "breakdown_details__weather_condition",
+                    ]
+                    for mc in merge_cols:
+                        if mc in df.columns:
+                            df["weather_condition"] = df[mc].apply(
+                                lambda x: x if isinstance(x, str) and not any(ch.isdigit() for ch in x) else "Nil"
+                            )
+                            df["breakdown_details"] = df[mc].apply(
+                                lambda x: x if isinstance(x, str) and any(ch.isdigit() for ch in x) else "Nil"
+                            )
+                            df.drop(columns=[mc], errors="ignore", inplace=True)
+
                 # =====================================================
                 # FILTER VALID COLUMNS
                 # =====================================================
@@ -1219,23 +1206,40 @@ def customer_upload(request):
                     continue
 
                 # =====================================================
-                # 🔥 SOLAR SAFETY: DROP NULLS + DEDUPE
+                # 🔥 SOLAR SAFETY: DROP NULLS + DEFAULT SITE/LOCATION + DEDUPE
                 # =====================================================
-                is_solar = "solar" in table_name.lower()
+                is_solar = "solar" in table_name.lower() and "breakdowndata" not in target_table.lower()
 
                 if is_solar:
-                    required = ["date", "site", "location"]
-                    existing = [c for c in required if c in df.columns]
-
-                    if len(existing) == 3:
-                        df = df.dropna(subset=existing)
-                        df = df.drop_duplicates(subset=existing, keep="last")
-                    else:
+                    if "date" not in df.columns:
                         messages.error(
                             request,
-                            f"❌ Solar table missing required columns: {required}"
+                            "❌ Solar table missing required column: date"
                         )
                         continue
+                    df = df.dropna(subset=["date"])
+                    if df.empty:
+                        continue
+                    default_site = (
+                        sheet_name.strip()
+                        if str(sheet_name).strip().lower() not in {"main", "sheet", "sheet1"}
+                        else (provider_name or "Default Site")
+                    )
+                    if "site" in table_columns:
+                        if "site" not in df.columns:
+                            df["site"] = default_site
+                        else:
+                            df["site"] = df["site"].fillna(default_site).replace("", default_site)
+                    if "location" in table_columns:
+                        if "location" not in df.columns:
+                            df["location"] = df["site"] if "site" in df.columns else default_site
+                        else:
+                            fallback_loc = df["site"] if "site" in df.columns else default_site
+                            df["location"] = df["location"].fillna(fallback_loc)
+                            df.loc[df["location"] == "", "location"] = fallback_loc
+                    dedupe_cols = [c for c in ["date", "site", "location"] if c in df.columns]
+                    if dedupe_cols:
+                        df = df.drop_duplicates(subset=dedupe_cols, keep="last")
 
                 if df.empty:
                     continue
@@ -1247,11 +1251,11 @@ def customer_upload(request):
                 col_sql = ", ".join(f"`{c}`" for c in final_cols)
                 placeholder_sql = ", ".join(["%s"] * len(final_cols))
 
-                if is_solar:
-                    update_cols = [
-                        c for c in final_cols
-                        if c not in ["date", "site", "location"]
-                    ]
+                update_cols = [
+                    c for c in final_cols
+                    if c not in ["date", "site", "location"]
+                ]
+                if is_solar and update_cols:
                     update_clause = ", ".join(
                         f"`{c}` = VALUES(`{c}`)" for c in update_cols
                     )
@@ -1294,12 +1298,14 @@ def customer_upload(request):
         finally:
             fs.delete(filename)
 
-        return redirect("customer_upload")
+        return redirect(f"/customer/customer_upload/?energy={energy}")
 
     return render(request, "customer_upload.html", {
         "user_tables": user_tables,
         "providers": providers,
         "energy_types": energy_types,
+        "energy_type": energy,
+        "base_template": get_base_template(energy),
     })
 
 
@@ -1910,6 +1916,7 @@ from django.db import connection
 
 @login_required
 def Modifydata(request):
+    energy = resolve_energy_context(request)
     user = request.user
 
     # --- Fetch all tables belonging to this user ---
@@ -1920,7 +1927,13 @@ def Modifydata(request):
             WHERE table_schema = DATABASE()
               AND table_name LIKE %s
         """, [f"{user.username}_%"])
-        tables = [row[0] for row in cursor.fetchall()]
+        all_tables = [row[0] for row in cursor.fetchall()]
+
+    tables = [
+        t for t in all_tables
+        if (energy == "solar" and "solar" in t.lower())
+        or (energy == "wind" and "wind" in t.lower())
+    ] or all_tables
 
     expected_tables = [{'name': t, 'label': t.replace('_', ' - ')} for t in tables]
 
@@ -1984,14 +1997,16 @@ def Modifydata(request):
                     f"⚠️ No rows found in {table_name} between {start_date} and {end_date}."
                 )
 
-            return redirect('Modifydata')
+            return redirect(f"/customer/Modifydata/?energy={energy}")
 
         except Exception as e:
             messages.error(request, f"❌ Error occurred: {str(e)}")
-            return redirect('Modifydata')
+            return redirect(f"/customer/Modifydata/?energy={energy}")
 
     return render(request, 'Modifydata.html', {
         'expected_tables': expected_tables,
+        'energy_type': energy,
+        'base_template': get_base_template(energy),
     })
 
 
@@ -2130,6 +2145,7 @@ def my_preventive_maintenance(request):
     User-side page: view, upload, and manage user's own preventive maintenance records.
     Also allows registering WTGs to create per-WTG checklists.
     """
+    energy = resolve_energy_context(request)
     user = request.user
     username = user.username
     ensure_wtg_table()
@@ -2182,9 +2198,9 @@ def my_preventive_maintenance(request):
         cursor.execute(f"""
             SELECT id, category, sub_category, duration, checkpoints_period, mw, description, energy_type
             FROM `{PM_TABLE_NAME}`
-            WHERE username = %s
+            WHERE username = %s AND LOWER(COALESCE(energy_type, %s)) = %s
             ORDER BY id DESC
-        """, [username])
+        """, [username, energy, energy])
         rows = cursor.fetchall()
         columns = [col[0] for col in cursor.description]
     records = [dict(zip(columns, r)) for r in rows]
@@ -2198,7 +2214,7 @@ def my_preventive_maintenance(request):
             messages.success(request, f"🗑️ Record {delete_id} deleted successfully.")
         except Exception as e:
             messages.error(request, f"❌ Delete failed: {e}")
-        return redirect("my_preventive_maintenance")
+        return redirect(f"/customer/my_preventive_maintenance?energy={energy}")
 
     # ------------------ EDIT RECORD ------------------ #
     if request.method == "POST" and request.POST.get("edit_id"):
@@ -2217,9 +2233,13 @@ def my_preventive_maintenance(request):
             messages.success(request, f"✅ Record {edit_id} updated successfully.")
         except Exception as e:
             messages.error(request, f"❌ Update failed: {e}")
-        return redirect("my_preventive_maintenance")
+        return redirect(f"/customer/my_preventive_maintenance?energy={energy}")
 
-    return render(request, "my_preventive_maintenance.html", {"records": records})
+    return render(request, "my_preventive_maintenance.html", {
+        "records": records,
+        "energy_type": energy,
+        "base_template": get_base_template(energy),
+    })
 
 
 
@@ -2537,6 +2557,8 @@ PM_WTG_TABLE = "preventive_maintenance_with_wtg"  # 🔧 replace with your actua
 @login_required
 def user_pm_report_dashboard(request):
     """User Preventive Maintenance Dashboard with ApexCharts and exportable reports."""
+    energy = resolve_energy_context(request)
+    base_template = get_base_template(energy)
     user = request.user
     username = user.username
 
@@ -2546,8 +2568,17 @@ def user_pm_report_dashboard(request):
         tables = [r[0] for r in cursor.fetchall()]
     if PM_WTG_TABLE not in tables:
         return render(request, "user_pm_report_dashboard.html", {
-            "error": "No preventive maintenance data found."
+            "error": "No preventive maintenance data found.",
+            "energy_type": energy,
+            "base_template": base_template,
         })
+
+    with connection.cursor() as cursor:
+        cursor.execute(f"SHOW COLUMNS FROM `{PM_WTG_TABLE}`")
+        pm_cols = {r[0].lower() for r in cursor.fetchall()}
+
+    energy_clause = " AND LOWER(COALESCE(energy_type, %s)) = %s" if "energy_type" in pm_cols else ""
+    energy_params = [energy, energy] if "energy_type" in pm_cols else []
 
     # ✅ Fetch overall completed / pending counts
     with connection.cursor() as cursor:
@@ -2556,8 +2587,8 @@ def user_pm_report_dashboard(request):
                 SUM(CASE WHEN status='Completed' THEN 1 ELSE 0 END) AS completed,
                 SUM(CASE WHEN status!='Completed' THEN 1 ELSE 0 END) AS pending
             FROM `{PM_WTG_TABLE}`
-            WHERE username=%s
-        """, [username])
+            WHERE username=%s{energy_clause}
+        """, [username, *energy_params])
         row = cursor.fetchone()
         completed = row[0] or 0
         pending = row[1] or 0
@@ -2572,9 +2603,9 @@ def user_pm_report_dashboard(request):
                    SUM(CASE WHEN status='Completed' THEN 1 ELSE 0 END) AS completed,
                    SUM(CASE WHEN status!='Completed' THEN 1 ELSE 0 END) AS pending
             FROM `{PM_WTG_TABLE}`
-            WHERE username=%s
+            WHERE username=%s{energy_clause}
             GROUP BY wtg_no
-        """, [username])
+        """, [username, *energy_params])
         wtg_stats = cursor.fetchall()
 
     wtg_labels = [r[0] for r in wtg_stats]
@@ -2586,10 +2617,10 @@ def user_pm_report_dashboard(request):
         cursor.execute(f"""
             SELECT DATE(completed_on), COUNT(*)
             FROM `{PM_WTG_TABLE}`
-            WHERE username=%s AND status='Completed' AND completed_on IS NOT NULL
+            WHERE username=%s AND status='Completed' AND completed_on IS NOT NULL{energy_clause}
             GROUP BY DATE(completed_on)
             ORDER BY DATE(completed_on)
-        """, [username])
+        """, [username, *energy_params])
         trend_rows = cursor.fetchall()
 
     trend_dates = [str(r[0]) for r in trend_rows]
@@ -2601,9 +2632,9 @@ def user_pm_report_dashboard(request):
         cursor.execute(f"""
             SELECT wtg_no, site, category, status, completed_on, remarks
             FROM `{PM_WTG_TABLE}`
-            WHERE username=%s AND status='Completed'
+            WHERE username=%s AND status='Completed'{energy_clause}
             ORDER BY completed_on DESC
-        """, [username])
+        """, [username, *energy_params])
         completed_records = [
             dict(zip([c[0] for c in cursor.description], r)) for r in cursor.fetchall()
         ]
@@ -2612,8 +2643,8 @@ def user_pm_report_dashboard(request):
         cursor.execute(f"""
             SELECT wtg_no, site, category, status
             FROM `{PM_WTG_TABLE}`
-            WHERE username=%s AND (status!='Completed' OR status IS NULL)
-        """, [username])
+            WHERE username=%s AND (status!='Completed' OR status IS NULL){energy_clause}
+        """, [username, *energy_params])
         pending_records = [
             dict(zip([c[0] for c in cursor.description], r)) for r in cursor.fetchall()
         ]
@@ -2622,8 +2653,8 @@ def user_pm_report_dashboard(request):
         cursor.execute(f"""
             SELECT wtg_no, site, category, status, completed_on
             FROM `{PM_WTG_TABLE}`
-            WHERE username=%s
-        """, [username])
+            WHERE username=%s{energy_clause}
+        """, [username, *energy_params])
         all_records = [
             dict(zip([c[0] for c in cursor.description], r)) for r in cursor.fetchall()
         ]
@@ -2641,6 +2672,8 @@ def user_pm_report_dashboard(request):
         "completed_records": completed_records,
         "pending_records": pending_records,
         "all_records": all_records,
+        "energy_type": energy,
+        "base_template": base_template,
     })
 
 
@@ -2726,12 +2759,21 @@ def _display_recurrence_filter_value(value):
 
 def _breakdown_analysis(request, recurrence_only=False):
     from customer_dashboard.data_service import get_breakdown_analysis_data, get_filter_context
-    f_ctx = get_filter_context(request.user, request)
+    from solardashboard.data_service import get_solar_filter_context
+
+    energy = resolve_energy_context(request)
+    if energy == "solar":
+        f_ctx = get_solar_filter_context(request.user, request)
+        loc_list = f_ctx.get("selected_locations") or []
+    else:
+        f_ctx = get_filter_context(request.user, request)
+        loc_list = f_ctx.get("selected_wtgs") or []
+
     btype = "recurrence" if recurrence_only else request.GET.get("btype", "repetitive")
     sev = request.GET.get("severity")
     wtg = request.GET.get("wtg")
-    if not wtg and f_ctx["selected_wtgs"]:
-        wtg = f_ctx["selected_wtgs"][0]
+    if not wtg and loc_list:
+        wtg = loc_list[0]
     data = get_breakdown_analysis_data(
         request.user,
         btype=btype,
@@ -2740,15 +2782,21 @@ def _breakdown_analysis(request, recurrence_only=False):
         date_from=f_ctx["date_from"],
         date_to=f_ctx["date_to"],
         customers=f_ctx["selected_customers"],
+        energy_type=energy,
     )
-    return render(request, "breakdown_analysis.html", {**data, **f_ctx})
+    return render(request, "breakdown_analysis.html", {
+        **data,
+        **f_ctx,
+        "energy_type": energy,
+        "base_template": get_base_template(energy),
+    })
 
 
 
 
 @login_required
 def customer_upload_dsm(request):
-
+    energy = resolve_energy_context(request)
     DSM_TABLE_NAME = "dsm_data"
 
     # Check DSM table exists
@@ -2839,6 +2887,8 @@ def customer_upload_dsm(request):
         "providers": providers,
         "energy_types": energy_types,
         "table_exists": table_exists,
+        "energy_type": energy,
+        "base_template": get_base_template(energy),
     })
 from django.core.mail import EmailMultiAlternatives
 from django.http import JsonResponse
@@ -3013,6 +3063,8 @@ def dsm_rate(error_pct, energy):
 # =====================
 @login_required
 def dsm_dashboard(request):
+    energy = resolve_energy_context(request)
+    base_template = get_base_template(energy)
 
     # ------------------- SAVE BUTTON -------------------
     if request.method == "POST" and request.POST.get("action") == "save":
@@ -3028,7 +3080,7 @@ def dsm_dashboard(request):
             forecast_max=request.POST.get("forecast_max"),
         )
         messages.success(request, "DSM result saved successfully!")
-        return redirect("dsm_dashboard")
+        return redirect(f"{reverse('dsm_dashboard')}?energy={energy}")
 
     # ===================== UPDATED GET BLOCK =====================
     if request.method == "GET":
@@ -3054,22 +3106,28 @@ def dsm_dashboard(request):
                 "img_url": settings.MEDIA_URL + "dsm_trend.png",
                 "next_img_url": settings.MEDIA_URL + "next_month_deviation.png",
                 "weekly_img_url": settings.MEDIA_URL + "weekly_dsm.png",
+                "energy_type": energy,
+                "base_template": base_template,
             }
             return render(request, "dsm.html", context)
 
         # No past result → blank dashboard
-        return render(request, "dsm.html", {"history": history})
+        return render(request, "dsm.html", {
+            "history": history,
+            "energy_type": energy,
+            "base_template": base_template,
+        })
 
     # ===================== FILE UPLOAD PROCESS =====================
     if "dsm_file" not in request.FILES:
         messages.error(request, "Please upload DSM Excel file")
-        return render(request, "dsm.html")
+        return render(request, "dsm.html", {"energy_type": energy, "base_template": base_template})
 
     try:
         df = pd.read_excel(request.FILES["dsm_file"])
     except Exception as e:
         messages.error(request, f"Excel read error: {e}")
-        return render(request, "dsm.html")
+        return render(request, "dsm.html", {"energy_type": energy, "base_template": base_template})
 
     df.columns = df.columns.str.strip()
 
@@ -3185,6 +3243,8 @@ def dsm_dashboard(request):
         "next_img_url": settings.MEDIA_URL + "next_month_deviation.png",
         "weekly_img_url": settings.MEDIA_URL + "weekly_dsm.png",
         "history": history,
+        "energy_type": energy,
+        "base_template": base_template,
     })
 # ======================
 # HISTORY PAGE

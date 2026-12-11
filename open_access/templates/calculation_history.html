@@ -1,4 +1,4 @@
-{% extends "basewind.html" %}
+{% extends base_template|default:"basewind.html" %}
 {% load static %}
 
 {% block content %}
@@ -490,7 +490,7 @@
 
       <div class="col-lg-4 text-lg-end mt-4 mt-lg-0">
         <div class="d-inline-flex flex-column align-items-lg-end gap-2">
-          <a href="{% url 'calculator' %}" class="btn-new-calc">
+          <a href="{% url 'calculator' %}?energy={{ energy_type|default:'wind' }}" class="btn-new-calc">
             <i class="fa-solid fa-plus"></i>
             <span>New Calculation</span>
           </a>
@@ -596,17 +596,17 @@
       <div class="d-flex align-items-center gap-2">
         <span class="text-muted small fw-bold text-uppercase me-2" style="font-size: 0.76rem;">Filter By:</span>
         <div class="pill-filter-group">
-          <a href="?plant_type=all&per_page={{ per_page }}" class="pill-filter-link {% if plant_type_filter == 'all' %}active-all{% endif %}">
+          <a href="?energy={{ energy_type|default:'wind' }}&plant_type=all&per_page={{ per_page }}" class="pill-filter-link {% if plant_type_filter == 'all' %}active-all{% endif %}">
             <i class="fa-solid fa-border-all"></i>
             <span>All Records</span>
             <span class="filter-pill-count" style="background: {% if plant_type_filter == 'all' %}#eef2ff{% else %}#e2e8f0{% endif %}; color: {% if plant_type_filter == 'all' %}#4338ca{% else %}#64748b{% endif %};">{{ total_records_count }}</span>
           </a>
-          <a href="?plant_type=wind&per_page={{ per_page }}" class="pill-filter-link {% if plant_type_filter == 'wind' %}active-wind{% endif %}">
+          <a href="?energy={{ energy_type|default:'wind' }}&plant_type=wind&per_page={{ per_page }}" class="pill-filter-link {% if plant_type_filter == 'wind' %}active-wind{% endif %}">
             <i class="fa-solid fa-wind"></i>
             <span>Wind</span>
             <span class="filter-pill-count" style="background: {% if plant_type_filter == 'wind' %}#f0fdf4{% else %}#e2e8f0{% endif %}; color: {% if plant_type_filter == 'wind' %}#15803d{% else %}#64748b{% endif %};">{{ wind_count }}</span>
           </a>
-          <a href="?plant_type=solar&per_page={{ per_page }}" class="pill-filter-link {% if plant_type_filter == 'solar' %}active-solar{% endif %}">
+          <a href="?energy={{ energy_type|default:'wind' }}&plant_type=solar&per_page={{ per_page }}" class="pill-filter-link {% if plant_type_filter == 'solar' %}active-solar{% endif %}">
             <i class="fa-solid fa-sun"></i>
             <span>Solar</span>
             <span class="filter-pill-count" style="background: {% if plant_type_filter == 'solar' %}#fffbeb{% else %}#e2e8f0{% endif %}; color: {% if plant_type_filter == 'solar' %}#b45309{% else %}#64748b{% endif %};">{{ solar_count }}</span>

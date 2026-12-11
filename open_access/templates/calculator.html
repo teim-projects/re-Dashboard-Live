@@ -1,4 +1,4 @@
-{% extends 'basewind.html' %}
+{% extends base_template|default:'basewind.html' %}
 {% load static %}
 
 {% block content %}
@@ -508,7 +508,7 @@
           </div>
 
           <!-- History Button -->
-          <a href="{% url 'calculation_history' %}" class="btn-history-pill" title="View Saved History">
+          <a href="{% url 'calculation_history' %}?energy={{ energy_type|default:'wind' }}" class="btn-history-pill" title="View Saved History">
             <i class="fa-solid fa-clock-rotate-left text-primary"></i>
             <span>Saved Records</span>
           </a>

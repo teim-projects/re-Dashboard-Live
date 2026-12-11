@@ -1,401 +1,335 @@
 {% extends "basesolar.html" %}
 {% load static %}
-{% block content %}
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
+{% block title %}Solar Generation by Day & Forecast{% endblock %}
+
+{% block style_css %}
+{% include "includes/solar_theme_css.html" %}
 <style>
-.page-wrapper { margin-top: 72px; font-family: 'Poppins', sans-serif; padding: 0 18px 24px; }
-.header-strip {
-  background: linear-gradient(90deg,#0054a6,#0079c4);
-  color:#fff; padding:10px 18px; border-radius:10px; text-align:center;
-  font-weight:700; font-size:18px; box-shadow:0 4px 12px rgba(0,0,0,0.15);
-}
+  .day-kpi-card {
+    position: relative;
+    overflow: hidden;
+    border-top: 3px solid transparent;
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+  }
+  .day-kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+  }
+  .day-kpi-indigo { border-top-color: #6366f1; }
+  .day-kpi-green  { border-top-color: #10b981; }
+  .day-kpi-cyan   { border-top-color: #06b6d4; }
+  .day-kpi-amber  { border-top-color: #f59e0b; }
 
-/* left filters */
-.layout { display:grid; grid-template-columns: 230px 1fr; gap:14px; margin-top:12px; }
-.filter-panel { background:#eef6ff; padding:14px; border-radius:10px; border-right:1px solid #dfefff; }
-.filter-label { font-size:13px; color:#2b4a6b; font-weight:600; margin-bottom:6px; }
-.filter-select, .filter-input { width:100%; padding:10px 12px; border-radius:10px; border:1px solid #d7e9ff; background:#fff; box-shadow:0 2px 6px rgba(0,0,0,0.03); }
-
-.filter-description { font-size:12px; color:#516c86; margin-top:10px; opacity:0.9; }
-
-/* charts */
-.charts { padding:8px; }
-.card { background:#f7fbff; border-radius:10px; padding:14px; margin-bottom:14px; border:1px solid #dceeff; box-shadow: 0 6px 16px rgba(8,40,96,0.04); }
-.chart-title { text-align:center; font-weight:700; margin-bottom:8px; color:#173e6a; }
-.canvas-wrap { height:320px; position:relative; }
-
-/* small form input */
-.form-row { margin-top:6px; }
-.small-muted { color:#6b7b8d; font-size:13px; margin-top:8px; text-align:center; }
-
-/* responsive */
-@media (max-width:900px) { .layout { grid-template-columns: 1fr; } .filter-panel{ order:2 } }
+  .day-stat-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: 999px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #334155;
+  }
+  .day-kind-badge {
+    display: inline-block;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.73rem;
+    font-weight: 700;
+  }
+  .day-kind-actual   { background: #e0e7ff; color: #3730a3; }
+  .day-kind-forecast { background: #dcfce7; color: #15803d; }
 </style>
+{% endblock %}
 
-<div class="page-wrapper">
-  <div class="header-strip">GENERATION BY DAY — SOLAR</div>
-<div class="layout">
-    
-    <!-- LEFT FILTER PANEL -->
-    <div class="filter-panel">
+{% block content %}
+<div class="container-fluid solar-page-wrap">
+
+  <!-- HEADER -->
+  <div class="page-header-card">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
       <div>
-        <div class="filter-label">Year</div>
-<select id="filter-year" class="filter-select">
-    <option value="">All</option>
-    {% for y in years %}
-        <option value="{{ y }}">{{ y }}</option>
-    {% endfor %}
-</select>
-
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-info-subtle text-info fw-bold px-2 py-1" style="font-size: 11px;">
+            <i class="fa-solid fa-wand-magic-sparkles me-1"></i>DAY-OF-MONTH &amp; SES FORECAST
+          </span>
+          <span class="text-muted small">Exponential Smoothing Projection</span>
+        </div>
+        <h3 class="fw-bold text-dark mt-1 mb-0">Generation by Day &amp; Forecast</h3>
+        <p class="text-muted small mb-0">Day-wise generation totals, generation hours &amp; 95% confidence forecast bands</p>
       </div>
-
-      <div style="margin-top:12px;">
-        <div class="filter-label">Month</div>
-<select id="filter-month" class="filter-select">
-    <option value="">All</option>
-    {% for m_num, m_name in months %}
-        <option value="{{ m_num }}">{{ m_name }}</option>
-    {% endfor %}
-</select>
-
-
+      <div class="d-flex flex-wrap align-items-center gap-2">
+        <span class="day-stat-chip"><i class="fa-solid fa-calendar-day text-primary"></i><span id="hdr-actual-days">0 Actual Days</span></span>
+        <span class="day-stat-chip"><i class="fa-solid fa-forward text-success"></i><span id="hdr-horizon">10 Days Forecast</span></span>
       </div>
+    </div>
+  </div>
 
-      <div style="margin-top:12px;">
-        <div class="filter-label">Day</div>
- <select id="filter-day" class="filter-select">
-    <option value="">All</option>
-    {% for d in days %}
-        <option value="{{ d }}">{{ d }}</option>
-    {% endfor %}
-</select>
+  <!-- UNIFIED 6-PILL FILTER BAR + FORECAST -->
+  {% include "includes/solar_filter_bar.html" with show_forecast=True %}
 
+  <!-- 4-CARD KPI DECK -->
+  <div class="row g-3 mb-4">
+    <div class="col-xl-3 col-md-6">
+      <div class="kpi-card day-kpi-card day-kpi-indigo h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Avg Day-of-Month Yield</span>
+          <div class="kpi-icon-bubble bg-primary-subtle text-primary"><i class="fa-solid fa-bolt"></i></div>
+        </div>
+        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpi-avg-gen">0</h3>
+        <small class="text-primary fw-semibold mt-2 d-block">kWh / Calendar Day</small>
       </div>
-
-      <div class="form-row" style="margin-top:12px;">
-        <div class="filter-label">Forecast Days</div>
-        <input id="forecast-days" class="filter-input" type="number" min="1" max="90" value="10" />
-      </div>
-
-      <p class="filter-description">
-        <i class="fa-solid fa-circle-info" style="color:#2b8ef6"></i>
-        quickly check short-term forecast (95% CI)
-      </p>
     </div>
 
-    <!-- RIGHT CHART AREA -->
-    <div class="charts">
-
-      <!-- CHART 1 -->
-      <div class="card">
-        <div class="chart-title">Generation Hours by Day</div>
-        <div class="canvas-wrap">
-          <canvas id="chart-gh"></canvas>
+    <div class="col-xl-3 col-md-6">
+      <div class="kpi-card day-kpi-card day-kpi-amber h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Peak Generation Day</span>
+          <div class="kpi-icon-bubble bg-warning-subtle text-warning"><i class="fa-solid fa-trophy"></i></div>
         </div>
+        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpi-peak-gen">0</h3>
+        <small class="text-warning fw-semibold mt-2 d-block" id="kpi-peak-day">Best performing day</small>
       </div>
-
-      <!-- CHART 2 -->
-      <div class="card">
-        <div class="chart-title">Daily Generation by Day</div>
-        <div class="canvas-wrap">
-          <canvas id="chart-gen"></canvas>
-        </div>
-      </div>
-
     </div>
 
+    <div class="col-xl-3 col-md-6">
+      <div class="kpi-card day-kpi-card day-kpi-green h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">SES Daily Forecast</span>
+          <div class="kpi-icon-bubble bg-success-subtle text-success"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
+        </div>
+        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpi-forecast-gen">0</h3>
+        <small class="text-success fw-semibold mt-2 d-block">Projected kWh / Day (&plusmn;95% CI)</small>
+      </div>
+    </div>
+
+    <div class="col-xl-3 col-md-6">
+      <div class="kpi-card day-kpi-card day-kpi-cyan h-100">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="text-muted small fw-bold text-uppercase">Avg Generation Hours</span>
+          <div class="kpi-icon-bubble bg-info-subtle text-info"><i class="fa-solid fa-clock"></i></div>
+        </div>
+        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpi-avg-gh">0.00 hrs</h3>
+        <small class="text-info fw-semibold mt-2 d-block" id="kpi-forecast-gh">SES Forecast: 0.00 hrs/day</small>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHARTS -->
+  <div class="visual-card mb-4">
+    <div class="visual-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <h5 class="fw-bold text-dark mb-0">Daily Generation (kWh) + Forecast</h5>
+        <small class="text-muted">Historical day profile with SES projection</small>
+      </div>
+      <span class="badge bg-primary-subtle text-primary px-3 py-1 fw-bold">kWh Profile</span>
+    </div>
+    <div class="card-body p-3"><div id="genDayChart" style="min-height: 340px;"></div></div>
+  </div>
+
+  <div class="visual-card mb-4">
+    <div class="visual-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <h5 class="fw-bold text-dark mb-0">Average Generation Hours by Day + Forecast</h5>
+        <small class="text-muted">Daily generation duration trend</small>
+      </div>
+      <span class="badge bg-info-subtle text-info px-3 py-1 fw-bold">Runtime Hours</span>
+    </div>
+    <div class="card-body p-3"><div id="ghDayChart" style="min-height: 320px;"></div></div>
+  </div>
+
+  <!-- PAGINATED DAY & FORECAST BREAKDOWN TABLE -->
+  <div class="visual-card mb-0">
+    <div class="visual-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <div>
+        <div class="d-flex align-items-center gap-2">
+          <h5 class="fw-bold text-dark mb-0">Day-by-Day &amp; SES Forecast Breakdown</h5>
+          <span id="dayLogCountBadge" class="badge bg-light text-secondary border fw-semibold px-2 py-1">0 records</span>
+        </div>
+        <small class="text-muted">Historical day totals paired with projected SES forecast &amp; 95% bounds</small>
+      </div>
+      <div class="solar-pg-toolbar">
+        <input type="search" id="dayLogSearch" class="solar-pg-search" placeholder="Search day or Actual/Forecast...">
+        <select id="dayLogPageSize" class="solar-pg-select" aria-label="Rows per page">
+          <option value="10" selected>10 / page</option>
+          <option value="15">15 / page</option>
+          <option value="31">31 / page</option>
+          <option value="50">50 / page</option>
+        </select>
+        <button type="button" id="dayLogCsvBtn" class="solar-pg-csv"><i class="fa-solid fa-download me-1"></i>CSV</button>
+      </div>
+    </div>
+    <div class="card-body p-3 pb-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr>
+              <th>Day / Horizon</th>
+              <th>Series Type</th>
+              <th class="text-end">Generation (kWh)</th>
+              <th class="text-end">Lower 95% (kWh)</th>
+              <th class="text-end">Upper 95% (kWh)</th>
+              <th class="text-end">Avg Gen Hours</th>
+            </tr>
+          </thead>
+          <tbody id="dayLogBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="solar-pg-footer">
+      <span id="dayLogRangeInfo" class="solar-pg-range">Showing 0 of 0 records</span>
+      <div id="dayLogPagination" class="solar-pg-nav"></div>
+    </div>
+  </div>
 </div>
 
-</div>
-
+{% include "includes/solar_table_paginator.html" %}
+<script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
 <script>
 const API = "{% url 'api_generation_by_day' %}";
+let genChart = null, ghChart = null;
 
-let chartGen = null;
-let chartGh = null;
-
-function createGradient(ctx, area) {
-  const g = ctx.createLinearGradient(0, 0, 0, area.height);
-  g.addColorStop(0, "rgba(129, 140, 248, 0.35)");
-  g.addColorStop(1, "rgba(129, 140, 248, 0.05)");
-  return g;
+function fmtKwh(n) {
+  n = Number(n) || 0;
+  if (Math.abs(n) >= 1e6) return (n / 1e6).toFixed(2) + "M";
+  if (Math.abs(n) >= 1e3) return (n / 1e3).toFixed(1) + "K";
+  return Math.round(n).toLocaleString();
 }
 
-async function loadAndDraw() {
-  const year = document.getElementById("filter-year").value;
-  const month = document.getElementById("filter-month").value;
-  const day = document.getElementById("filter-day").value;
-  const h = +document.getElementById("forecast-days").value || 10;
+const dayPaginator = SolarTablePaginator.create({
+  rows: [],
+  tbodyId: "dayLogBody",
+  searchInputId: "dayLogSearch",
+  pageSizeSelectId: "dayLogPageSize",
+  countBadgeId: "dayLogCountBadge",
+  rangeInfoId: "dayLogRangeInfo",
+  paginationNavId: "dayLogPagination",
+  csvBtnId: "dayLogCsvBtn",
+  csvFilename: "solar_generation_by_day_forecast.csv",
+  csvHeaders: ["Day", "Type", "Generation (kWh)", "Lower 95% (kWh)", "Upper 95% (kWh)", "Avg Gen Hours"],
+  getCsvRow: (r) => [r.label, r.kind, r.gen, r.gen_lower ?? "", r.gen_upper ?? "", r.gh],
+  getSearchText: (r) => `${r.label} ${r.kind}`,
+  defaultPageSize: 10,
+  emptyColspan: 6,
+  emptyMessage: "No day-wise data found.",
+  renderRow: (r, _idx, esc) => `
+    <tr>
+      <td><strong class="text-dark font-monospace">${esc(r.label)}</strong></td>
+      <td><span class="day-kind-badge ${r.kind === "Actual" ? "day-kind-actual" : "day-kind-forecast"}">${esc(r.kind)}</span></td>
+      <td class="text-end font-monospace fw-bold text-primary">${Number(r.gen || 0).toLocaleString(undefined, { maximumFractionDigits: 1 })}</td>
+      <td class="text-end font-monospace text-muted">${r.gen_lower != null ? Number(r.gen_lower).toLocaleString(undefined, { maximumFractionDigits: 1 }) : "-"}</td>
+      <td class="text-end font-monospace text-muted">${r.gen_upper != null ? Number(r.gen_upper).toLocaleString(undefined, { maximumFractionDigits: 1 }) : "-"}</td>
+      <td class="text-end font-monospace text-info fw-semibold">${Number(r.gh || 0).toFixed(2)} hrs</td>
+    </tr>`,
+});
 
-  const params = new URLSearchParams();
-  if (year) params.append("year", year);
-  if (month) params.append("month", month);
-  if (day) params.append("day", day);
-  params.append("forecast_days", h);
+async function fetchData() {
+  const params = new URLSearchParams(window.location.search);
+  const f = document.getElementById("forecast-days")?.value;
+  if (f) params.set("forecast_days", f);
 
   const res = await fetch(API + "?" + params.toString());
   const data = await res.json();
+
+  if (genChart) genChart.destroy();
+  if (ghChart) ghChart.destroy();
+
   if (data.status !== "ok") {
-    // clear charts
-    if (chartGen) chartGen.destroy();
-    if (chartGh) chartGh.destroy();
+    dayPaginator.setRows([]);
+    document.querySelector("#genDayChart").innerHTML = '<div class="text-center text-muted py-5">No data available for selected filters.</div>';
+    document.querySelector("#ghDayChart").innerHTML = '<div class="text-center text-muted py-5">No data available for selected filters.</div>';
     return;
   }
 
-  drawChartGen(data);
-  drawChartGh(data);
-  // optionally populate year dropdown (if provided in response in future)
-}
+  const kpis = data.kpis || {};
+  const genArr = data.gen_series || [];
+  const ghArr = data.gh_series || [];
+  const avgGen = kpis.avg_daily_gen ?? (genArr.length ? genArr.reduce((a, b) => a + b, 0) / genArr.length : 0);
+  const peakGen = kpis.peak_gen ?? (genArr.length ? Math.max(...genArr) : 0);
+  const peakDay = kpis.peak_day ?? "-";
+  const avgGh = kpis.avg_daily_gh ?? (ghArr.length ? ghArr.reduce((a, b) => a + b, 0) / ghArr.length : 0);
 
-// ---------- Generation chart (sum) ----------
-function drawChartGen(data) {
-  const ctx = document.getElementById("chart-gen").getContext("2d");
-  if (chartGen) chartGen.destroy();
+  const fGenObj = data.forecast_gen || {};
+  const fGhObj = data.forecast_gh || {};
+  const fGen = fGenObj.forecast || [];
+  const fGenUp = fGenObj.upper || [];
+  const fGenLow = fGenObj.lower || [];
+  const fGh = fGhObj.forecast || [];
+  const fGhUp = fGhObj.upper || [];
+  const fGhLow = fGhObj.lower || [];
 
-  const labelsHistoric = data.days.map(d => d.toString());
-  const start = data.forecast_gen.start_day;
-  const forecastLabels = [];
-  for (let i = 0; i < data.forecast_days; i++) forecastLabels.push((start + i).toString());
+  document.getElementById("kpi-avg-gen").textContent = fmtKwh(avgGen);
+  document.getElementById("kpi-peak-gen").textContent = fmtKwh(peakGen);
+  document.getElementById("kpi-peak-day").textContent = `Peak reached on Day ${peakDay}`;
+  document.getElementById("kpi-forecast-gen").textContent = fmtKwh(kpis.forecast_gen_avg ?? fGen[0] ?? 0);
+  document.getElementById("kpi-avg-gh").textContent = Number(avgGh).toFixed(2) + " hrs";
+  document.getElementById("kpi-forecast-gh").textContent = `SES Forecast: ${Number(kpis.forecast_gh_avg ?? fGh[0] ?? 0).toFixed(2)} hrs/day`;
 
-  // combined labels for x-axis: historic days followed by forecast days
-  const allLabels = labelsHistoric.concat(forecastLabels);
+  document.getElementById("hdr-actual-days").textContent = `${(data.days || []).length} Actual Days`;
+  document.getElementById("hdr-horizon").textContent = `${fGen.length} Days Forecast`;
 
-  // dataset: historic gen (solid)
-  const histData = data.gen_series.slice();
-  // pad histData for forecast-length so line is broken (we will have nulls)
-  const histPlot = histData.concat(Array(data.forecast_days).fill(null));
+  const days = (data.days || []).map(x => "Day " + x);
+  const fDays = fGen.map((_, idx) => "F+" + (idx + 1));
+  const allCats = [...days, ...fDays];
 
-  // forecast line (placed on forecast positions)
-  const fcastPlot = Array(labelsHistoric.length).fill(null).concat(data.forecast_gen.forecast);
+  const histGen = [...genArr, ...new Array(fGen.length).fill(null)];
+  const projGen = [...new Array(Math.max(0, genArr.length - 1)).fill(null), ...(genArr.length ? [genArr[genArr.length - 1]] : []), ...fGen];
 
-  // upper/lower for cone: we will supply upper dataset (null for historic) and lower dataset (null for historic),
-  const upper = Array(labelsHistoric.length).fill(null).concat(data.forecast_gen.upper);
-  const lower = Array(labelsHistoric.length).fill(null).concat(data.forecast_gen.lower);
-
-  // build chart
-  chartGen = new Chart(ctx, {
-    type: 'line',
-    data: {
-      labels: allLabels,
-      datasets: [
-        {
-          label: 'Daily Generation',
-          data: histPlot,
-          borderColor: '#818cf8',
-          backgroundColor: '#818cf8',
-          tension: 0.35,
-          pointRadius: 2,
-          borderWidth: 2.5,
-          spanGaps: false
-        },
-        // forecast line
-        {
-          label: 'Forecast (SES)',
-          data: fcastPlot,
-          borderColor: '#34d399',
-          backgroundColor: '#34d399',
-          borderWidth: 2.5,
-          tension: 0.35,
-          borderDash: [],     // user requested solid forecast (style B)
-          pointRadius: 3,
-          pointStyle: 'circle',
-        },
-
-        // Upper bound (invisible line)
-        {
-          label: 'Upper',
-          data: upper,
-          borderColor: 'rgba(0,0,0,0)', // invisible
-          backgroundColor: (ctx) => {
-            const area = ctx.chart.chartArea;
-            if (!area) return null;
-            return createGradient(ctx.chart.ctx, area);
-          },
-          fill: '+1', // fill to the next dataset (lower) -> we'll arrange order so it fills correctly
-          tension: 0.3,
-          pointRadius: 0,
-        },
-
-        // Lower bound - used to create filled cone between Upper and Lower
-        {
-          label: 'Lower',
-          data: lower,
-          borderColor: 'rgba(0,0,0,0)',
-          backgroundColor: (ctx) => {
-            const area = ctx.chart.chartArea;
-            if (!area) return null;
-            return createGradient(ctx.chart.ctx, area);
-          },
-          fill: '-1', // fill to previous dataset (Upper)
-          pointRadius: 0,
-        }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      interaction: { mode: 'index', intersect: false },
-      plugins: {
-        tooltip: {
-          enabled: true,
-          callbacks: {
-            label: function(ctx) {
-              const i = ctx.dataIndex;
-              const val = ctx.parsed.y;
-              const label = ctx.dataset.label || '';
-              // if forecast point, show upper/lower too
-              if (label === 'Forecast (SES)') {
-                const idxForecast = i - (data.days.length);
-                if (idxForecast >= 0 && idxForecast < data.forecast_days) {
-                  const f = data.forecast_gen.forecast[idxForecast];
-                  const u = data.forecast_gen.upper[idxForecast];
-                  const l = data.forecast_gen.lower[idxForecast];
-                  return [
-                    `Forecast: ${Number(f).toLocaleString()}`,
-                    `Upper bound: ${Number(u).toLocaleString()}`,
-                    `Lower bound: ${Number(l).toLocaleString()}`
-                  ];
-                }
-              }
-              return `${label}: ${val !== null ? Number(val).toLocaleString() : '—'}`;
-            }
-          }
-        },
-        legend: { display: false }
-      },
-      scales: {
-        x: {
-          title: { display: true, text: 'Day' }
-        },
-        y: {
-          title: { display: true, text: 'Sum of Daily Generation' },
-          beginAtZero: true
-        }
-      }
-    }
+  genChart = new ApexCharts(document.querySelector("#genDayChart"), {
+    chart: { type: "line", height: 340, toolbar: { show: false } },
+    series: [
+      { name: "Actual Generation", data: histGen },
+      { name: "SES Forecast", data: projGen }
+    ],
+    xaxis: { categories: allCats },
+    stroke: { curve: "smooth", width: [3, 3], dashArray: [0, 6] },
+    colors: ["#818cf8", "#34d399"]
   });
-}
+  genChart.render();
 
-// ---------- Generation hours chart (average gh) ----------
-function drawChartGh(data) {
-  const ctx = document.getElementById("chart-gh").getContext("2d");
-  if (chartGh) chartGh.destroy();
+  const histGh = [...ghArr, ...new Array(fGh.length).fill(null)];
+  const projGh = [...new Array(Math.max(0, ghArr.length - 1)).fill(null), ...(ghArr.length ? [ghArr[ghArr.length - 1]] : []), ...fGh];
 
-  const labelsHistoric = data.days.map(d => d.toString());
-  const start = data.forecast_gh.start_day;
-  const forecastLabels = [];
-  for (let i = 0; i < data.forecast_days; i++) forecastLabels.push((start + i).toString());
-  const allLabels = labelsHistoric.concat(forecastLabels);
-
-  const histData = data.gh_series.slice();
-  const histPlot = histData.concat(Array(data.forecast_days).fill(null));
-  const fcastPlot = Array(labelsHistoric.length).fill(null).concat(data.forecast_gh.forecast);
-  const upper = Array(labelsHistoric.length).fill(null).concat(data.forecast_gh.upper);
-  const lower = Array(labelsHistoric.length).fill(null).concat(data.forecast_gh.lower);
-
-  chartGh = new Chart(ctx, {
-    type: 'line',
-    data: {
-      labels: allLabels,
-      datasets: [
-        {
-          label: 'Generation Hours (avg)',
-          data: histPlot,
-          borderColor: '#818cf8',
-          backgroundColor: '#818cf8',
-          tension: 0.35,
-          borderWidth: 2.5,
-          pointRadius: 2
-        },
-        {
-          label: 'Forecast (SES)',
-          data: fcastPlot,
-          borderColor: '#38bdf8',
-          backgroundColor: '#38bdf8',
-          borderWidth: 2.5,
-          tension: 0.35,
-          pointRadius: 3
-        },
-        {
-          label: 'Upper',
-          data: upper,
-          borderColor: 'rgba(0,0,0,0)',
-          backgroundColor: (ctx) => {
-            const area = ctx.chart.chartArea;
-            if (!area) return null;
-            return createGradient(ctx.chart.ctx, area);
-          },
-          fill: '+1',
-          pointRadius: 0
-        },
-        {
-          label: 'Lower',
-          data: lower,
-          borderColor: 'rgba(0,0,0,0)',
-          backgroundColor: (ctx) => {
-            const area = ctx.chart.chartArea;
-            if (!area) return null;
-            return createGradient(ctx.chart.ctx, area);
-          },
-          fill: '-1',
-          pointRadius: 0
-        }
-      ]
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      interaction: { mode: 'index', intersect: false },
-      plugins: {
-        tooltip: {
-          enabled: true,
-          callbacks: {
-            label: function(ctx) {
-              const label = ctx.dataset.label || '';
-              const i = ctx.dataIndex;
-              if (label === 'Forecast (SES)') {
-                const idx = i - (data.days.length);
-                if (idx >= 0 && idx < data.forecast_days) {
-                  const f = data.forecast_gh.forecast[idx];
-                  const u = data.forecast_gh.upper[idx];
-                  const l = data.forecast_gh.lower[idx];
-                  return [
-                    `Forecast: ${Number(f)}`,
-                    `Upper bound: ${Number(u)}`,
-                    `Lower bound: ${Number(l)}`
-                  ];
-                }
-              }
-              const val = ctx.parsed.y;
-              return `${label}: ${val !== null ? val : '—'}`;
-            }
-          }
-        },
-        legend: { display: false }
-      },
-      scales: {
-        x: { title: { display: true, text: 'Day' } },
-        y: { title: { display: true, text: 'Average of Generation Hours (Decimal)' } }
-      }
-    }
+  ghChart = new ApexCharts(document.querySelector("#ghDayChart"), {
+    chart: { type: "line", height: 320, toolbar: { show: false } },
+    series: [
+      { name: "Actual Gen Hours", data: histGh },
+      { name: "SES Forecast", data: projGh }
+    ],
+    xaxis: { categories: allCats },
+    stroke: { curve: "smooth", width: [3, 3], dashArray: [0, 6] },
+    colors: ["#38bdf8", "#fbbf24"]
   });
+  ghChart.render();
+
+  const tableRows = [];
+  (data.days || []).forEach((d, idx) => {
+    tableRows.push({
+      label: `Day ${d}`,
+      kind: "Actual",
+      gen: genArr[idx] ?? 0,
+      gen_lower: null,
+      gen_upper: null,
+      gh: ghArr[idx] ?? 0,
+    });
+  });
+  fGen.forEach((val, idx) => {
+    tableRows.push({
+      label: `Forecast F+${idx + 1}`,
+      kind: "SES Forecast",
+      gen: val,
+      gen_lower: fGenLow[idx] ?? null,
+      gen_upper: fGenUp[idx] ?? null,
+      gh: fGh[idx] ?? 0,
+    });
+  });
+  dayPaginator.setRows(tableRows);
 }
 
-// ---------- Wire inputs ----------
-document.getElementById("forecast-days").addEventListener("change", loadAndDraw);
-document.getElementById("filter-year").addEventListener("change", loadAndDraw);
-document.getElementById("filter-month").addEventListener("change", loadAndDraw);
-document.getElementById("filter-day").addEventListener("change", loadAndDraw);
-
-// initial load
-loadAndDraw();
-
-// responsive redraw
-window.addEventListener("resize", () => {
-  clearTimeout(window._rs);
-  window._rs = setTimeout(loadAndDraw, 220);
-});
+document.getElementById("forecast-days")?.addEventListener("change", fetchData);
+fetchData();
 </script>
 {% endblock %}

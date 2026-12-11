@@ -211,52 +211,10 @@ def detect_header_row(df):
     return 0
 
 
-def read_excel_multi(file_path, ext):
+def read_excel_multi(file_path, ext, is_solar=False):
     """Read multi-sheet Excel, CSV, or HTML-based XLS and skip meta header rows."""
-    def find_data_start(df):
-        """Return the index where data header starts (e.g. contains DATE/WEC)."""
-        for i, row in df.iterrows():
-            joined = " ".join(str(x).lower() for x in row if pd.notna(x))
-            if "date" in joined and "wec" in joined:
-                return i
-        return 0
-
-    if ext == ".csv":
-        df_preview = pd.read_csv(file_path, header=None)
-        start_row = find_data_start(df_preview)
-        df = pd.read_csv(file_path, header=start_row)
-        return {"main": df}
-
-    # --- Detect HTML disguised as .xls ---
-    with open(file_path, "rb") as f:
-        start_bytes = f.read(100).lower()
-        if b"<html" in start_bytes or b"<table" in start_bytes:
-            df_all = pd.read_html(file_path)[0]
-            start_row = find_data_start(df_all)
-            df = df_all.iloc[start_row:].reset_index(drop=True)
-            df.columns = [clean_col(c) for c in df.iloc[0]]
-            df = df[1:]  # drop header row from data
-            return {"main": df}
-
-    # --- Regular Excel / XLSX ---
-    if ext in [".xlsx", ".xlsm"]:
-        sheets = pd.read_excel(file_path, sheet_name=None, engine="openpyxl", header=None)
-    elif ext == ".xls":
-        sheets = pd.read_excel(file_path, sheet_name=None, engine="xlrd", header=None)
-    else:
-        raise Exception("Unsupported format")
-
-    cleaned_sheets = {}
-    for sheet_name, df in sheets.items():
-        start_row = find_data_start(df)
-        df = pd.read_excel(
-            file_path,
-            sheet_name=sheet_name,
-            engine="openpyxl" if ext != ".xls" else "xlrd",
-            header=start_row,
-        )
-        cleaned_sheets[sheet_name] = df
-    return cleaned_sheets
+    from core.solar_excel import read_excel_sheets
+    return read_excel_sheets(file_path, ext, is_solar=is_solar)
 
 # =================== MAIN VIEW =================== #
 def normalize_percentage(val):
@@ -326,9 +284,11 @@ def upload_files(request):
         filename = fs.save(data_file.name, data_file)
         file_path = fs.path(filename)
 
+        is_solar_table = "solar" in table_name.lower()
+
         try:
             ext = os.path.splitext(filename)[1].lower()
-            sheets = read_excel_multi(file_path, ext)
+            sheets = read_excel_multi(file_path, ext, is_solar=is_solar_table)
             uploaded_sheets = []
 
             for sheet_name, df in sheets.items():
@@ -441,11 +401,38 @@ def upload_files(request):
                             df["breakdown_details"] = df[mc].apply(
                                 lambda x: x if isinstance(x, str) and any(ch.isdigit() for ch in x) else "Nil"
                             )
-                            df.drop(columns=[mc], errors="ignore")
+                            df.drop(columns=[mc], errors="ignore", inplace=True)
 
                 # ---------------- VALID COLUMN FILTER (run AFTER split) ----------------
                 valid_cols = [c for c in df.columns if c in table_columns]
                 df = df[valid_cols]
+
+                is_solar = "solar" in table_name.lower() and "breakdowndata" not in target_table.lower()
+                if is_solar:
+                    if "date" in df.columns:
+                        df = df.dropna(subset=["date"])
+                    if df.empty:
+                        continue
+                    default_site = (
+                        sheet_name.strip()
+                        if str(sheet_name).strip().lower() not in {"main", "sheet", "sheet1"}
+                        else (provider_name or "Default Site")
+                    )
+                    if "site" in table_columns:
+                        if "site" not in df.columns:
+                            df["site"] = default_site
+                        else:
+                            df["site"] = df["site"].fillna(default_site).replace("", default_site)
+                    if "location" in table_columns:
+                        if "location" not in df.columns:
+                            df["location"] = df["site"] if "site" in df.columns else default_site
+                        else:
+                            fallback_loc = df["site"] if "site" in df.columns else default_site
+                            df["location"] = df["location"].fillna(fallback_loc)
+                            df.loc[df["location"] == "", "location"] = fallback_loc
+                    dedupe_cols = [c for c in ["date", "site", "location"] if c in df.columns]
+                    if dedupe_cols:
+                        df = df.drop_duplicates(subset=dedupe_cols, keep="last")
                 if has_canonical_mapping:
                     required_fields = ["gen_date", "loc_no", "breakdown_remarks"]
                     df = df.dropna(subset=required_fields)
@@ -489,14 +476,14 @@ def upload_files(request):
                     continue
 
                 # ---------------- UPSERT FOR SOLAR ----------------
-                is_solar = "solar" in table_name.lower()
+                is_solar = "solar" in table_name.lower() and "breakdowndata" not in target_table.lower()
 
                 final_cols = list(df.columns)
                 columns = ", ".join(f"`{c}`" for c in final_cols)
                 placeholders = ", ".join(["%s"] * len(final_cols))
 
-                if is_solar:
-                    update_cols = [c for c in final_cols if c not in ["date", "site", "location"]]
+                update_cols = [c for c in final_cols if c not in ["date", "site", "location"]]
+                if is_solar and update_cols:
                     update_clause = ", ".join([f"`{c}`=VALUES(`{c}`)" for c in update_cols])
 
                     sql = f"""
@@ -1213,7 +1200,17 @@ def dashboard(request):
         }
         return render(request, "tracking_dashboard.html", context)
 
-    # Normal user dashboard - populate with real wind analytics
+    # Normal user dashboard - route Solar-only users to Solar, Wind users to Wind
+    try:
+        energy_names = {
+            e.name.strip().lower()
+            for e in user.userprofile.energy_types.all()
+        }
+        if "solar" in energy_names and "wind" not in energy_names:
+            return redirect("solar_dashboard")
+    except Exception:
+        pass
+
     from customer_dashboard.views import wind_dashboard as cust_wind_dashboard
     return cust_wind_dashboard(request)
 

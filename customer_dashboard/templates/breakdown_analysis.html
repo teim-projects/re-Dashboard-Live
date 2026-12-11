@@ -1,4 +1,4 @@
-{% extends "basewind.html" %}
+{% extends base_template|default:"basewind.html" %}
 {% load custom_filters %}
 {% load humanize %}
 
@@ -413,14 +413,24 @@
       <a href="{% url 'wind_breakdown_hours' %}" class="btn btn-sm btn-outline-primary px-3 py-1 rounded-pill">
         <i class="fas fa-clock me-1"></i> Breakdown Hours
       </a>
+      {% if energy_type == "solar" %}
+      <a href="{% url 'solar_overall_breakdown_analysis' %}" class="btn btn-sm btn-outline-secondary px-3 py-1 rounded-pill">
+        <i class="fas fa-chart-pie me-1"></i> Fleet Overview
+      </a>
+      {% else %}
       <a href="{% url 'dashboard_breakdown' %}" class="btn btn-sm btn-outline-secondary px-3 py-1 rounded-pill">
         <i class="fas fa-chart-pie me-1"></i> Fleet Overview
       </a>
+      {% endif %}
     </div>
   </div>
 
   <!-- UNIFIED 6-PILL FILTER BAR -->
-  {% include "includes/wind_filter_bar.html" %}
+  {% if energy_type == "solar" %}
+    {% include "includes/solar_filter_bar.html" %}
+  {% else %}
+    {% include "includes/wind_filter_bar.html" %}
+  {% endif %}
 
   <!-- SECONDARY MODERN FILTER SECTION -->
   <div class="filter-wrapper">

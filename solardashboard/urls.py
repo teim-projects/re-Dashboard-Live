@@ -59,5 +59,9 @@ path(
     views.api_overall_breakdown_analysis,
     name="api_overall_breakdown_analysis"
 ),
+path("solar_grid_and_plant/", views.solar_grid_and_plant, name="solar_grid_and_plant"),
+path("solar_plant_availability/", views.solar_plant_availability, name="solar_plant_availability"),
+path("solar_grid_availability/", views.solar_grid_availability, name="solar_grid_availability"),
+path("api/solar-grid-availability/", views.api_solar_grid_availability, name="api_solar_grid_availability"),
 
 ]
