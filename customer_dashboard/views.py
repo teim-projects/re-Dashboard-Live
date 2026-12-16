@@ -3642,6 +3642,7 @@ def _build_breakdown_management_visuals(alerts, btype):
     asset_hours = {}
     component_counts = {}
     component_hours = {}
+    component_dates = {}
     month_counts = {}
     severity_counts = {}
     duration_bands = {
@@ -3652,6 +3653,7 @@ def _build_breakdown_management_visuals(alerts, btype):
     }
     recorded_hours = []
     repeat_gaps = []
+    extended_events_by_asset = {}
 
     def clean_label(value, fallback):
         if value is None or pd.isna(value):
@@ -3683,6 +3685,9 @@ def _build_breakdown_management_visuals(alerts, btype):
         if not pd.isna(event_date):
             month = event_date.strftime("%Y-%m")
             month_counts[month] = month_counts.get(month, 0) + 1
+            component_dates.setdefault(component, set()).add(
+                event_date.strftime("%Y-%m-%d")
+            )
 
         severity = clean_label(alert.get("severity"), "Unknown")
         severity_counts[severity] = severity_counts.get(severity, 0) + 1
@@ -3707,6 +3712,32 @@ def _build_breakdown_management_visuals(alerts, btype):
         gap = pd.to_numeric(alert.get("day_gap"), errors="coerce")
         if not pd.isna(gap) and gap >= 0:
             repeat_gaps.append(float(gap))
+        if extended:
+            event_date = pd.to_datetime(alert.get("date"), errors="coerce")
+            event_end_date = pd.to_datetime(
+                alert.get("end_date", alert.get("date")),
+                errors="coerce",
+            )
+            if pd.notna(event_date):
+                provider = clean_label(alert.get("provider_label"), "")
+                event_key = (provider, asset)
+                extended_events_by_asset.setdefault(event_key, []).append(
+                    (
+                        event_date,
+                        event_end_date if pd.notna(event_end_date) else event_date,
+                    )
+                )
+
+    extended_gaps = []
+    if extended:
+        for events in extended_events_by_asset.values():
+            events.sort(key=lambda event: event[0])
+            for previous, current in zip(events, events[1:]):
+                gap_days = (current[0] - previous[1]).total_seconds() / 86400
+                if gap_days >= 0:
+                    extended_gaps.append(gap_days)
+
+    mtbf_gaps = repeat_gaps or extended_gaps
 
     def ranked_data(counts, hours):
         labels = set(counts) | set(hours)
@@ -3740,13 +3771,14 @@ def _build_breakdown_management_visuals(alerts, btype):
     else:
         monthly_data = []
     total_hours = sum(recorded_hours)
+    component_data = ranked_data(component_counts, component_hours)
+    for row in component_data:
+        row["dates"] = sorted(component_dates.get(row["label"], set()))
+
     return {
         "management_monthly_data": monthly_data,
         "management_asset_data": ranked_data(asset_counts, asset_hours),
-        "management_component_data": ranked_data(
-            component_counts,
-            component_hours,
-        ),
+        "management_component_data": component_data,
         "management_severity_data": [
             {"label": severity, "count": severity_counts.get(severity, 0)}
             for severity in ("Critical", "High", "Medium", "Low", "Unknown")
@@ -3761,6 +3793,16 @@ def _build_breakdown_management_visuals(alerts, btype):
             "average_repeat_gap_days": (
                 round(sum(repeat_gaps) / len(repeat_gaps), 1)
                 if repeat_gaps
+                else None
+            ),
+            "mean_time_to_repair_hours": (
+                round(total_hours / len(recorded_hours), 1)
+                if recorded_hours
+                else None
+            ),
+            "mean_time_between_failures_days": (
+                round(sum(mtbf_gaps) / len(mtbf_gaps), 1)
+                if mtbf_gaps
                 else None
             ),
             "recorded_duration_hours": round(total_hours, 1),
@@ -6925,7 +6967,7 @@ def _breakdown_analysis(
             username,
             cache_source_tables,
             (
-                "breakdown-dashboard-v4-provider-table-source",
+                "breakdown-dashboard-v7-provider-table-source",
                 energy_type,
                 btype,
                 tuple(sorted(

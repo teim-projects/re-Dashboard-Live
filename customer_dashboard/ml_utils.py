@@ -377,6 +377,7 @@ class BreakdownMLAnalyzer:
                             "subsystem_name": subsystem_name,
                             "standard_component": standard_component,
                             "day_gap": day_gap,
+                            "duration_hours": row.get("duration_hours"),
                             "message": (
                                 f"⚠️ WTG {machine}: '{cur_remark}' repeated within last "
                                 f"{self.days_window} days (previous on {prev_date.date()}, "

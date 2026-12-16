@@ -12,7 +12,7 @@ from solardashboard.views import (
 
 
 class SolarOverallBreakdownApiTests(SimpleTestCase):
-    def test_api_aggregates_ingested_breakdowns_without_generation_hours_column(self):
+    def test_api_uses_mapped_category_hours_for_grid_failure_share(self):
         table_columns = {
             "solar_tester_provider_solar_breakdowndata": [
                 "gen_date",
@@ -20,6 +20,11 @@ class SolarOverallBreakdownApiTests(SimpleTestCase):
                 "weather",
                 "breakdown_remarks",
                 "event_category",
+                "event_category_source",
+                "event_category_gf",
+                "event_category_fm",
+                "event_category_u",
+                "event_category_s",
                 "capacity_weighted_hrs",
             ],
             "solar_tester_provider_solar": [
@@ -32,12 +37,17 @@ class SolarOverallBreakdownApiTests(SimpleTestCase):
         table_rows = {
             "solar_tester_provider_solar_breakdowndata": (
                 [
-                    "dt", "bd", "event_category", "event_duration",
+                    "dt", "bd", "event_category", "event_category_source",
+                    "category_gf", "category_fm", "category_u", "category_s",
+                    "event_duration",
                     "weather", "weather_site",
                 ],
                 [(
-                    date(2025, 2, 3), "Inverter fault", "UNSCHEDULED", 2.5,
-                    "Clear", "Z-17",
+                    date(2025, 2, 3), "Grid failure", "EXTERNAL_FORCE_MAJEURE",
+                    None, 13.67, 0, 0, 0, 0, "Clear", "Z-17",
+                ), (
+                    date(2025, 2, 3), "Inverter fault", "UNSCHEDULED",
+                    "U", 0, 0, 296.6, 0, 296.6, "Clear", "Z-17",
                 )],
             ),
             "solar_tester_provider_solar": (
@@ -86,10 +96,16 @@ class SolarOverallBreakdownApiTests(SimpleTestCase):
             response = api_overall_breakdown_analysis(request)
 
         payload = json.loads(response.content)
-        self.assertEqual(payload["kpis"]["gt_breakdown_percentage"], 25.0)
+        self.assertEqual(
+            payload["kpis"]["grid_failure_share_percentage"],
+            4.41,
+        )
         self.assertEqual(
             payload["breakdown_table"],
-            [{"label": "Inverter Fault", "count": 1}],
+            [
+                {"label": "Grid Failure", "count": 1},
+                {"label": "Inverter Fault", "count": 1},
+            ],
         )
         self.assertEqual(
             payload["weather_table"],

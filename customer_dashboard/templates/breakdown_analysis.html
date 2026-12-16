@@ -239,6 +239,26 @@ document.addEventListener("DOMContentLoaded", function () {
         {% endif %}
 
     </div>
+    <div class="row g-4 mb-4">
+        <div class="col-md-6">
+            <div class="kpi-card">
+                <div class="icon-wrapper" style="background:#f59e0b;">
+                    <i class="fa-solid fa-screwdriver-wrench"></i>
+                </div>
+                <h3>{{ management_kpis.mean_time_to_repair_hours|default_if_none:"N/A" }}{% if management_kpis.mean_time_to_repair_hours != None %} hrs{% endif %}</h3>
+                <p>Mean Time to Repair (MTTR)</p>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="kpi-card">
+                <div class="icon-wrapper purple">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                </div>
+                <h3>{{ management_kpis.mean_time_between_failures_days|default_if_none:"N/A" }}{% if management_kpis.mean_time_between_failures_days != None %} days{% endif %}</h3>
+                <p>Mean Time Between Failures (MTBF)</p>
+            </div>
+        </div>
+    </div>
     {% endif %}
 
     <!-- CHART -->
@@ -1049,7 +1069,22 @@ function sendBreakdownEmail() {
                 borderRadius: 4
             }]
         },
-        options: rankingChartOptions()
+        options: {
+            ...rankingChartOptions(),
+            plugins: {
+                ...rankingChartOptions().plugins,
+                tooltip: {
+                    ...rankingChartOptions().plugins.tooltip,
+                    callbacks: {
+                        afterBody: items => {
+                            const component = componentData[items[0].dataIndex];
+                            const dates = component && component.dates ? component.dates : [];
+                            return dates.length ? ["Occurrence dates:", ...dates] : [];
+                        }
+                    }
+                }
+            }
+        }
     });
 
     new Chart(document.getElementById("managementProfileChart"), {

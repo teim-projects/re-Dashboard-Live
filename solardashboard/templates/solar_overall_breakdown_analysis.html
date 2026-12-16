@@ -276,7 +276,7 @@ tfoot td {
     <div class="card" style="padding: 0; border:none; background:transparent; box-shadow:none;">
       <div class="kpi-wrapper">
         <span class="kpi-val" id="kpi-breakdown">0%</span>
-        <span class="kpi-label">GT Breakdown</span>
+        <span class="kpi-label">Grid Failure (GF) Share</span>
       </div>
     </div>
   </div>
@@ -348,7 +348,7 @@ async function loadData(){
     cachedData = d;
 
     // KPI Update
-    document.getElementById("kpi-breakdown").innerText = d.kpis.gt_breakdown_percentage + "%";
+    document.getElementById("kpi-breakdown").innerText = d.kpis.grid_failure_share_percentage + "%";
 
     // Year Filter Populate (Once)
     const y = document.getElementById("filter-year");

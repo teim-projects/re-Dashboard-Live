@@ -3118,16 +3118,10 @@ def api_overall_breakdown_analysis(request):
         if table.lower().endswith("_solar_breakdowndata")
     ]
     breakdown_sources = breakdown_tables or solar_tables
-    generation_sources = [
-        table for table in solar_tables
-        if table not in breakdown_tables
-    ]
     weather_sources = solar_tables
 
     # ---- accumulators (HOURS) ----
     gf_total = fm_total = s_total = u_total = 0.0
-    generation_hours_total = 0.0
-
     breakdown_counter = defaultdict(int)
     weather_counter = defaultdict(int)
     weather_seen = set()
@@ -3136,7 +3130,6 @@ def api_overall_breakdown_analysis(request):
     # ---- process each user's solar table ----
     for table in solar_tables:
         is_breakdown_source = table in breakdown_sources
-        is_generation_source = table in generation_sources or not breakdown_tables
         is_weather_source = table in weather_sources
         with connection.cursor() as cursor:
             cursor.execute(f"SHOW COLUMNS FROM `{table}`;")
@@ -3147,15 +3140,22 @@ def api_overall_breakdown_analysis(request):
             col_map, "date", "reading_date", "generation_date", "gen_date",
             "event_date",
         )
-        genh_col = _pick(
-            col_map, "generation hours", "generation_hours", "gen_hours",
-            "generation_hours_decimal",
+        gf_col = _pick(
+            col_map, "gf", "gf_hrs", "gf_hours", "grid_failure",
+            "grid_failure_hrs", "grid_failure_hours",
         )
-
-        gf_col = _pick(col_map, "gf")
-        fm_col = _pick(col_map, "fm")
-        s_col  = _pick(col_map, "s")
-        u_col  = _pick(col_map, "u")
+        fm_col = _pick(
+            col_map, "fm", "fm_hrs", "fm_hours", "forced_major",
+            "forced_major_hrs", "force_majeure",
+        )
+        s_col = _pick(
+            col_map, "s", "s_hrs", "s_hours", "scheduled",
+            "scheduled_hrs", "scheduled_hours",
+        )
+        u_col = _pick(
+            col_map, "u", "u_hrs", "u_hours", "unscheduled",
+            "unscheduled_hrs", "unscheduled_hours",
+        )
 
         weather_col = _pick(
             col_map, "weather condition", "weather_condition", "weather",
@@ -3168,9 +3168,28 @@ def api_overall_breakdown_analysis(request):
             "breakdown_remarks", "unnamed_19",
         )
         event_category_col = _pick(col_map, "event_category")
-        duration_col = _pick(
-            col_map, "capacity_weighted_hrs", "duration_hrs",
-            "actual_equipment_hrs",
+        event_category_source_col = _pick(col_map, "event_category_source")
+        mapped_category_cols = {
+            "gf": _pick(col_map, "event_category_gf"),
+            "fm": _pick(col_map, "event_category_fm"),
+            "s": _pick(col_map, "event_category_s"),
+            "u": _pick(col_map, "event_category_u"),
+        }
+        duration_cols = [
+            column
+            for column in (
+                _pick(col_map, "capacity_weighted_hrs"),
+                _pick(col_map, "duration_hrs"),
+                _pick(col_map, "actual_equipment_hrs"),
+            )
+            if column
+        ]
+        duration_sql = (
+            "COALESCE("
+            + ", ".join(f"NULLIF(`{column}`, 0)" for column in duration_cols)
+            + ", 0)"
+            if duration_cols
+            else "NULL"
         )
 
         if not date_col:
@@ -3197,8 +3216,6 @@ def api_overall_breakdown_analysis(request):
             f"`{date_col}` AS dt",
         ]
 
-        if genh_col and is_generation_source:
-            select_cols.append(f"`{genh_col}` AS genh")
         if is_breakdown_source:
             if gf_col:
                 select_cols.append(f"`{gf_col}` AS gf")
@@ -3212,8 +3229,15 @@ def api_overall_breakdown_analysis(request):
                 select_cols.append(f"`{bd_col}` AS bd")
             if event_category_col:
                 select_cols.append(f"`{event_category_col}` AS event_category")
-            if duration_col:
-                select_cols.append(f"`{duration_col}` AS event_duration")
+            if event_category_source_col:
+                select_cols.append(
+                    f"`{event_category_source_col}` AS event_category_source"
+                )
+            for category, column in mapped_category_cols.items():
+                if column:
+                    select_cols.append(f"`{column}` AS category_{category}")
+            if duration_cols:
+                select_cols.append(f"{duration_sql} AS event_duration")
         if weather_col and is_weather_source:
             select_cols.append(f"`{weather_col}` AS weather")
             if site_col:
@@ -3243,9 +3267,6 @@ def api_overall_breakdown_analysis(request):
 
             years_set.add(dt.year)
 
-            if is_generation_source:
-                generation_hours_total += _to_hours(row.get("genh"))
-
             if is_weather_source and row.get("weather"):
                 w = str(row["weather"]).strip().lower()
                 w = " ".join(w.split())
@@ -3259,23 +3280,55 @@ def api_overall_breakdown_analysis(request):
                     weather_counter[w] += 1
 
             if is_breakdown_source:
-                # Raw DGR tables store the four category durations in separate cells.
-                has_category_columns = any((gf_col, fm_col, s_col, u_col))
-                if has_category_columns:
-                    gf_total += _to_hours(row.get("gf"))
-                    fm_total += _to_hours(row.get("fm"))
-                    s_total += _to_hours(row.get("s"))
-                    u_total += _to_hours(row.get("u"))
-                elif row.get("event_category"):
-                    # Ingested Solar DGR tables store one normalized event per row.
-                    category = str(row["event_category"]).strip().upper()
-                    duration = _to_hours(row.get("event_duration"))
-                    if category in {"EXTERNAL_FORCE_MAJEURE", "FORCED_MAJOR"}:
+                category_source = str(
+                    row.get("event_category_source") or ""
+                ).strip().upper()
+                category = str(row.get("event_category") or "").strip().upper()
+                duration = _to_hours(row.get("event_duration"))
+                if category_source in {"GF", "FM", "S", "U"} and duration > 0:
+                    if category_source == "GF":
+                        gf_total += duration
+                    elif category_source == "FM":
                         fm_total += duration
-                    elif category == "SCHEDULED":
+                    elif category_source == "S":
                         s_total += duration
-                    elif category == "UNSCHEDULED":
+                    else:
                         u_total += duration
+                else:
+                    raw_category_hours = {
+                        "gf": _to_hours(row.get("gf")),
+                        "fm": _to_hours(row.get("fm")),
+                        "s": _to_hours(row.get("s")),
+                        "u": _to_hours(row.get("u")),
+                    }
+                    mapped_category_hours = {
+                        category_key: _to_hours(row.get(f"category_{category_key}"))
+                        for category_key in mapped_category_cols
+                    }
+                    if any(hours > 0 for hours in raw_category_hours.values()):
+                        gf_total += raw_category_hours["gf"]
+                        fm_total += raw_category_hours["fm"]
+                        s_total += raw_category_hours["s"]
+                        u_total += raw_category_hours["u"]
+                    elif any(
+                        hours > 0 for hours in mapped_category_hours.values()
+                    ):
+                        gf_total += mapped_category_hours["gf"]
+                        fm_total += mapped_category_hours["fm"]
+                        s_total += mapped_category_hours["s"]
+                        u_total += mapped_category_hours["u"]
+                    else:
+                        if category_source == "GF":
+                            gf_total += duration
+                        elif category_source == "FM" or category in {
+                            "EXTERNAL_FORCE_MAJEURE",
+                            "FORCED_MAJOR",
+                        }:
+                            fm_total += duration
+                        elif category_source == "S" or category == "SCHEDULED":
+                            s_total += duration
+                        elif category_source == "U" or category == "UNSCHEDULED":
+                            u_total += duration
 
                 if row.get("bd"):
                     b = str(row["bd"]).strip().lower()
@@ -3285,17 +3338,17 @@ def api_overall_breakdown_analysis(request):
     # ================= KPI =================
     breakdown_hours = gf_total + fm_total + s_total + u_total
 
-    gt_breakdown_percentage = round(
-        (breakdown_hours / generation_hours_total * 100)
-        if generation_hours_total else 0,
-        2
+    grid_failure_share_percentage = (
+        round(gf_total / breakdown_hours * 100, 2)
+        if breakdown_hours
+        else 0
     )
 
     return JsonResponse({
         "status": "ok",
 
         "kpis": {
-            "gt_breakdown_percentage": gt_breakdown_percentage
+            "grid_failure_share_percentage": grid_failure_share_percentage
         },
 
         "filters": {

@@ -359,6 +359,7 @@ class BreakdownManagementVisualsTests(SimpleTestCase):
                 "date": "2025-01-03",
                 "severity": "Critical",
                 "day_gap": 2,
+                "duration_hours": 2,
                 "standard_component": "Gearbox",
             },
             {
@@ -366,6 +367,8 @@ class BreakdownManagementVisualsTests(SimpleTestCase):
                 "date": "2025-02-04",
                 "severity": "High",
                 "day_gap": 4,
+                "duration_hours": 4,
+                "standard_component": "Gearbox",
                 "rds_code": "MDK20",
             },
             {
@@ -385,7 +388,19 @@ class BreakdownManagementVisualsTests(SimpleTestCase):
         self.assertEqual(visuals["management_asset_data"][0]["label"], "WTG-1")
         self.assertEqual(visuals["management_component_data"][0]["label"], "Gearbox")
         self.assertEqual(
+            visuals["management_component_data"][0]["dates"],
+            ["2025-01-03", "2025-02-04"],
+        )
+        self.assertEqual(
             visuals["management_kpis"]["average_repeat_gap_days"],
+            3.0,
+        )
+        self.assertEqual(
+            visuals["management_kpis"]["mean_time_to_repair_hours"],
+            3.0,
+        )
+        self.assertEqual(
+            visuals["management_kpis"]["mean_time_between_failures_days"],
             3.0,
         )
         self.assertEqual(
@@ -423,6 +438,10 @@ class BreakdownManagementVisualsTests(SimpleTestCase):
             visuals["management_kpis"]["average_duration_hours"],
             330.7,
         )
+        self.assertEqual(
+            visuals["management_kpis"]["mean_time_to_repair_hours"],
+            330.7,
+        )
         self.assertEqual(visuals["management_asset_data"][0]["label"], "WTG-2")
         self.assertEqual(
             visuals["management_duration_data"],
@@ -431,6 +450,36 @@ class BreakdownManagementVisualsTests(SimpleTestCase):
                 {"label": "7-30 days", "count": 1},
                 {"label": "Over 30 days", "count": 1},
             ],
+        )
+
+    def test_extended_mtbf_uses_uptime_between_same_asset_events(self):
+        visuals = _build_breakdown_management_visuals([
+            {
+                "machine": "WTG-1",
+                "provider_label": "OEM A",
+                "date": "2025-01-01",
+                "end_date": "2025-01-02",
+                "duration_hours": 24,
+            },
+            {
+                "machine": "WTG-1",
+                "provider_label": "OEM A",
+                "date": "2025-01-10",
+                "end_date": "2025-01-10",
+                "duration_hours": 8,
+            },
+            {
+                "machine": "WTG-2",
+                "provider_label": "OEM A",
+                "date": "2025-01-01",
+                "end_date": "2025-01-01",
+                "duration_hours": 10,
+            },
+        ], "extended")
+
+        self.assertEqual(
+            visuals["management_kpis"]["mean_time_between_failures_days"],
+            8.0,
         )
 
 
@@ -479,6 +528,7 @@ class BreakdownMLAnalyzerSchemaTests(SimpleTestCase):
                 "loc_no": "WTG-1",
                 "provider": "OEM A",
                 "breakdown_remarks": "gearbox oil temperature high",
+                "duration_hours": 2,
             },
             {
                 "gen_date": "2025-01-02",
@@ -491,6 +541,7 @@ class BreakdownMLAnalyzerSchemaTests(SimpleTestCase):
                 "loc_no": "WTG-1",
                 "provider": "OEM A",
                 "breakdown_remarks": "gearbox oil temperature high",
+                "duration_hours": 6,
             },
         ]))
 
@@ -499,6 +550,7 @@ class BreakdownMLAnalyzerSchemaTests(SimpleTestCase):
         self.assertEqual(len(alerts), 1)
         self.assertEqual(alerts[0]["provider_label"], "OEM A")
         self.assertEqual(alerts[0]["date"], "2025-01-03")
+        self.assertEqual(alerts[0]["duration_hours"], 6)
 
     def test_analysis_uses_canonical_headers_and_attaches_taxonomy(self):
         analyzer = BreakdownMLAnalyzer(similarity_threshold=0.6, days_window=8)
