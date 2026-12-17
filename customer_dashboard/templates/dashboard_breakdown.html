@@ -43,6 +43,19 @@
   .kpi-card.worst-wtg::before { background: #f59e0b; }
   .kpi-card.top-cause::before { background: #8b5cf6; }
   .kpi-card.trips::before { background: #3b82f6; }
+  .category-card::before { background: var(--category-color, #64748b); }
+  .category-code {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    color: var(--category-color, #334155);
+    background: #f1f5f9;
+    font-size: 0.72rem;
+    font-weight: 800;
+  }
 
   .kpi-title {
     font-size: 0.78rem;
@@ -93,22 +106,6 @@
     color: #64748b;
     margin-top: 2px;
   }
-  .btn-filter-toggle {
-    font-size: 0.75rem;
-    font-weight: 600;
-    padding: 4px 10px;
-    border-radius: 6px;
-    border: 1px solid #cbd5e1;
-    background: #f8fafc;
-    color: #475569;
-    cursor: pointer;
-    transition: all 0.15s ease;
-  }
-  .btn-filter-toggle.active {
-    background: #1e293b;
-    color: #ffffff;
-    border-color: #1e293b;
-  }
   .table-card {
     background: #ffffff;
     border-radius: var(--card-radius);
@@ -146,15 +143,39 @@
       <p class="text-muted small m-0 mt-1">Operational downtime loss allocation, root cause diagnostics &amp; fleet trip analysis</p>
     </div>
 
-    <div>
-      <a href="{% url 'breakdown_analysis' %}" class="btn btn-sm btn-outline-primary px-3 py-1 rounded-pill">
-        <i class="fas fa-chart-line me-1"></i> Pareto 80/20 View
+    <!-- Filter Buttons -->
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <button type="button" class="btn btn-sm btn-white border shadow-sm px-3 py-1 rounded-pill" data-bs-toggle="modal" data-bs-target="#dateRangeModal">
+        <i class="fas fa-calendar-alt text-primary me-1"></i> Date Range
+      </button>
+      <button type="button" class="btn btn-sm btn-white border shadow-sm px-3 py-1 rounded-pill" data-bs-toggle="modal" data-bs-target="#providerModal">
+        <i class="fas fa-industry text-info me-1"></i> OEM Provider
+      </button>
+      <button type="button" class="btn btn-sm btn-white border shadow-sm px-3 py-1 rounded-pill" data-bs-toggle="modal" data-bs-target="#wtgModal">
+        <i class="fas fa-fan text-success me-1"></i> {% if energy_type == "solar" %}Asset Select{% else %}WTG Select{% endif %}
+      </button>
+      <a href="{% url 'breakdown_analysis' %}{% if energy_type == 'solar' %}?energy_type=solar{% endif %}" class="btn btn-sm btn-outline-primary px-3 py-1 rounded-pill">
+        <i class="fas fa-chart-line me-1"></i> Breakdown analysis
       </a>
     </div>
   </div>
 
-  <!-- UNIFIED 6-PILL FILTER BAR -->
-  {% include "includes/wind_filter_bar.html" %}
+  <!-- ACTIVE FILTERS BAR -->
+  {% if date_from or date_to or selected_providers or selected_wtgs or energy_type == "solar" %}
+  <div class="d-flex flex-wrap gap-2 mb-4 align-items-center bg-white p-2 px-3 rounded-3 border">
+    <span class="text-muted small fw-semibold"><i class="fas fa-filter text-primary me-1"></i> Active Filters:</span>
+    {% if energy_type == "solar" %}<span class="filter-chip">Energy: Solar</span>{% endif %}
+    {% if date_from and date_to %}
+      <span class="filter-chip"><i class="far fa-calendar"></i> {{ date_from }} to {{ date_to }}</span>
+    {% endif %}
+    {% for p in selected_providers %}
+      <span class="filter-chip"><i class="fas fa-industry"></i> OEM: {{ p }}</span>
+    {% endfor %}
+    {% for w in selected_wtgs %}
+      <span class="filter-chip"><i class="fas fa-fan"></i> {% if energy_type == "solar" %}Asset{% else %}WTG{% endif %}: {{ w }}</span>
+    {% endfor %}
+  </div>
+  {% endif %}
 
   <!-- KPI SUMMARY CARDS (GF, FM, S, U) -->
   <div class="row g-3 mb-4">
@@ -162,12 +183,12 @@
       <div class="kpi-card tot-hrs">
         <div class="d-flex justify-content-between align-items-start">
           <div>
-            <div class="kpi-title">GF (Grid Fault)</div>
-            <div class="kpi-value text-danger">{{ kpi_gf_hrs|floatformat:1|intcomma }} <span style="font-size: 1rem; font-weight: 500;">hrs</span></div>
-            <div class="kpi-subtext"><i class="fas fa-tower-broadcast text-danger me-1"></i> {{ kpi_gf_pct }}% of breakdown loss</div>
+            <div class="kpi-title">Breakdown events</div>
+            <div class="kpi-value text-primary">{{ kpi_total_incidents|intcomma }} <span style="font-size: 1rem; font-weight: 500;">events</span></div>
+            <div class="kpi-subtext"><i class="fas fa-list-check text-primary me-1"></i> Across {{ kpi_total_wtgs }} {% if energy_type == "solar" %}assets{% else %}turbines{% endif %}</div>
           </div>
-          <div class="p-2 bg-rose-50 text-danger rounded-3">
-            <i class="fas fa-tower-broadcast fa-lg"></i>
+          <div class="p-2 bg-blue-50 text-primary rounded-3">
+            <i class="fas fa-bolt fa-lg"></i>
           </div>
         </div>
       </div>
@@ -177,12 +198,12 @@
       <div class="kpi-card worst-wtg">
         <div class="d-flex justify-content-between align-items-start">
           <div>
-            <div class="kpi-title">FM (Force Majeure)</div>
-            <div class="kpi-value text-warning">{{ kpi_fm_hrs|floatformat:1|intcomma }} <span style="font-size: 1rem; font-weight: 500;">hrs</span></div>
-            <div class="kpi-subtext"><i class="fas fa-cloud-bolt text-warning me-1"></i> {{ kpi_fm_pct }}% of breakdown loss</div>
+            <div class="kpi-title">Assets with repeat events</div>
+            <div class="kpi-value text-warning">{{ kpi_repeat_assets|intcomma }}</div>
+            <div class="kpi-subtext"><i class="fas fa-repeat text-warning me-1"></i> {{ kpi_repeat_asset_share|floatformat:1 }}% of filtered assets</div>
           </div>
           <div class="p-2 bg-amber-50 text-warning rounded-3">
-            <i class="fas fa-cloud-bolt fa-lg"></i>
+            <i class="fas fa-arrows-rotate fa-lg"></i>
           </div>
         </div>
       </div>
@@ -192,12 +213,12 @@
       <div class="kpi-card top-cause">
         <div class="d-flex justify-content-between align-items-start">
           <div>
-            <div class="kpi-title">S (Scheduled Shutdown)</div>
-            <div class="kpi-value text-purple" style="color: #8b5cf6;">{{ kpi_s_hrs|floatformat:1|intcomma }} <span style="font-size: 1rem; font-weight: 500;">hrs</span></div>
-            <div class="kpi-subtext"><i class="fas fa-calendar-check me-1" style="color: #8b5cf6;"></i> {{ kpi_s_pct }}% of breakdown loss</div>
+            <div class="kpi-title">Average event duration</div>
+            <div class="kpi-value text-primary">{{ kpi_avg_trip_dur|floatformat:1|intcomma }} <span style="font-size: 1rem; font-weight: 500;">hrs</span></div>
+            <div class="kpi-subtext"><i class="fas fa-hourglass-half text-primary me-1"></i> Downtime per breakdown event</div>
           </div>
-          <div class="p-2 bg-purple-50 rounded-3" style="color: #8b5cf6;">
-            <i class="fas fa-calendar-check fa-lg"></i>
+          <div class="p-2 bg-blue-50 text-primary rounded-3">
+            <i class="fas fa-clock fa-lg"></i>
           </div>
         </div>
       </div>
@@ -207,70 +228,63 @@
       <div class="kpi-card trips">
         <div class="d-flex justify-content-between align-items-start">
           <div>
-            <div class="kpi-title">U (Unscheduled Breakdown)</div>
-            <div class="kpi-value text-primary">{{ kpi_u_hrs|floatformat:1|intcomma }} <span style="font-size: 1rem; font-weight: 500;">hrs</span></div>
-            <div class="kpi-subtext"><i class="fas fa-triangle-exclamation text-primary me-1"></i> {{ kpi_u_pct }}% of breakdown loss</div>
+            <div class="kpi-title">Largest downtime cause</div>
+            <div class="kpi-value text-purple" style="font-size: 1.15rem; font-weight: 800; line-height: 1.3;">{{ kpi_top_cause }}</div>
+            <div class="kpi-subtext"><i class="fas fa-fire text-purple me-1"></i> {{ kpi_top_cause_hrs|floatformat:1|intcomma }} hrs lost</div>
           </div>
-          <div class="p-2 bg-blue-50 text-primary rounded-3">
-            <i class="fas fa-triangle-exclamation fa-lg"></i>
+          <div class="p-2 bg-purple-50 text-purple rounded-3">
+            <i class="fas fa-bullseye fa-lg"></i>
           </div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- HORIZONTAL BREAKDOWN RANKING -->
+  <div class="row g-3 mb-4" aria-label="Breakdowns by event category">
+    {% for category in category_cards %}
+    <div class="col-xl-3 col-md-6">
+      <div class="kpi-card category-card" style="--category-color: {% if category.code == 'FM' %}#dc2626{% elif category.code == 'GF' %}#7c3aed{% elif category.code == 'S' %}#0891b2{% else %}#d97706{% endif %};">
+        <div class="d-flex justify-content-between align-items-start">
+          <div>
+            <div class="kpi-title">{{ category.label }}</div>
+            <div class="kpi-value">{{ category.count|intcomma }}</div>
+            <div class="kpi-subtext">{{ category.hours|floatformat:1|intcomma }} downtime hours</div>
+          </div>
+          <span class="category-code">{{ category.code }}</span>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- ASSET RECURRENCE AND EVENT DURATION -->
   <div class="chart-card">
     <div class="chart-header">
       <div>
         <h5 class="chart-title">
-          <i class="fas fa-chart-bar text-danger"></i>
-          Turbine-Wise Downtime Ranking
+          <i class="fas fa-bullseye text-danger"></i>
+          Repeat-event risk by {% if energy_type == "solar" %}asset{% else %}turbine{% endif %}
         </h5>
-        <div class="chart-subtitle">Clean horizontal ranking isolating high-outage turbines across the fleet</div>
-      </div>
-      <div class="d-flex align-items-center gap-2 flex-wrap">
-        <div class="d-flex gap-1" id="rankingSwitcher">
-          <button type="button" class="btn-filter-toggle active" data-view="top10">Top 10 (Critical)</button>
-          <button type="button" class="btn-filter-toggle" data-view="bottom10">Bottom 10 (Reliable)</button>
-          <button type="button" class="btn-filter-toggle" data-view="top25">Top 25</button>
-          <button type="button" class="btn-filter-toggle" data-view="all">All WTGs</button>
-        </div>
-        <div class="d-flex align-items-center gap-1 ms-2">
-          <span class="small text-muted fw-bold">Page Size:</span>
-          <select id="chartPageSize" class="form-select form-select-sm" style="width: auto; font-size: 11px; padding: 2px 24px 2px 8px;">
-            <option value="10" selected>10 WTGs</option>
-            <option value="15">15 WTGs</option>
-            <option value="25">25 WTGs</option>
-            <option value="all">All WTGs</option>
-          </select>
-        </div>
+        <div class="chart-subtitle">Frequent and long-duration failures sit in the upper-right; prioritize those assets for corrective action.</div>
       </div>
     </div>
     <div class="p-3">
-      <div id="breakdownRankingChart" style="min-height: 480px;"></div>
-      <div class="d-flex justify-content-between align-items-center pt-2 mt-2 border-top flex-wrap gap-2 text-muted small">
-        <span id="chartPaginationInfo" class="badge bg-light text-dark border px-2 py-1 font-monospace">Loading...</span>
-        <nav aria-label="Chart Pagination">
-          <ul class="pagination pagination-sm mb-0" id="chartPaginationNav"></ul>
-        </nav>
-      </div>
+      <div id="assetRiskChart" style="min-height: 390px;"></div>
     </div>
   </div>
 
-  <!-- MONTHLY TREND & TOP CAUSES -->
+  <!-- CAUSE PRIORITY AND CATEGORY IMPACT -->
   <div class="row g-4 mb-4">
     <div class="col-lg-7">
       <div class="chart-card h-100 mb-0">
         <div class="chart-header">
           <div>
-            <h5 class="chart-title"><i class="fas fa-chart-area text-danger"></i> Monthly Downtime Trend</h5>
-            <div class="chart-subtitle">12-Month progression of lost hours</div>
+            <h5 class="chart-title"><i class="fas fa-chart-column text-danger"></i> Downtime cause Pareto</h5>
+            <div class="chart-subtitle">Rank causes by lost hours and see their cumulative share of total downtime.</div>
           </div>
-          <div class="badge bg-light text-muted border">Monthly Hours</div>
         </div>
         <div class="p-3">
-          <div id="monthlyBdTrendChart" style="min-height: 400px;"></div>
+          <div id="causeParetoChart" style="min-height: 320px;"></div>
         </div>
       </div>
     </div>
@@ -279,56 +293,66 @@
       <div class="chart-card h-100 mb-0">
         <div class="chart-header">
           <div>
-            <h5 class="chart-title"><i class="fas fa-pie-chart text-warning"></i> Root Cause Breakdown</h5>
-            <div class="chart-subtitle">Distribution of hours lost by error type</div>
+            <h5 class="chart-title"><i class="fas fa-layer-group text-warning"></i> Event category impact</h5>
+            <div class="chart-subtitle">Compare event frequency with downtime hours by category.</div>
           </div>
         </div>
         <div class="p-3">
-          <div id="causeDonutChart" style="min-height: 400px;"></div>
+          <div id="categoryImpactChart" style="min-height: 320px;"></div>
         </div>
       </div>
     </div>
   </div>
+  {{ category_cards|json_script:"category-chart-data" }}
 
-  <!-- TURBINE BREAKDOWN TABLE -->
+  <!-- ASSET EVENT DECISION TABLE -->
   <div class="table-card">
     <div class="d-flex justify-content-between align-items-center mb-3">
-      <h5 class="fw-bold text-dark m-0"><i class="fas fa-table me-2 text-danger"></i>Turbine Breakdown Ledger</h5>
-      <span class="badge bg-light text-muted border px-3 py-2">Total Turbines: {{ table_data|length }}</span>
+      <div>
+        <h5 class="fw-bold text-dark m-0"><i class="fas fa-list-check me-2 text-danger"></i>Asset Event Decision Queue</h5>
+        <p class="text-muted small m-0 mt-1">Prioritized by repeat-event frequency and average event duration relative to the filtered fleet.</p>
+      </div>
+      <span class="badge bg-light text-muted border px-3 py-2">Assets reviewed: {{ priority_table_data|length }}</span>
     </div>
     <div class="table-responsive">
       <table id="bdTable" class="table table-hover align-middle w-100">
         <thead class="table-light">
           <tr>
-            <th style="width: 60px;">Rank</th>
-            <th>Turbine ID</th>
+            <th style="width: 60px;">Priority</th>
+            <th>{% if energy_type == "solar" %}Asset{% else %}Turbine{% endif %}</th>
             <th>OEM Provider</th>
-            <th>Total Downtime Hours</th>
-            <th>Trip Count</th>
-            <th>Avg Trip Duration</th>
-            <th>Status</th>
+            <th>Events</th>
+            <th>Avg event duration</th>
+            <th>Total downtime</th>
+            <th>Decision signal</th>
           </tr>
         </thead>
         <tbody>
-          {% for row in table_data %}
+          {% for row in priority_table_data %}
           <tr>
-            <td class="fw-bold text-center">{{ row.rank }}</td>
+            <td class="fw-bold text-center">{{ row.priority_rank }}</td>
             <td class="fw-bold text-primary">
-              <a href="{% url 'wind_drill_down' %}?wtg={{ row.wtg|default:row.wtg_no }}" class="text-decoration-none">
-                <i class="fas fa-fan me-1 text-muted"></i>{{ row.wtg|default:row.wtg_no }}
+              {% if energy_type == "solar" %}
+              <span><i class="fas fa-solar-panel me-1 text-muted"></i>{{ row.wtg }}</span>
+              {% else %}
+              <a href="{% url 'wind_drill_down' %}?wtg={{ row.wtg }}" class="text-decoration-none">
+                <i class="fas fa-fan me-1 text-muted"></i>{{ row.wtg }}
               </a>
+              {% endif %}
             </td>
             <td><span class="badge bg-light text-dark border">{{ row.oem }}</span></td>
-            <td class="fw-bold text-danger">{{ row.hours|floatformat:1|intcomma }} hrs</td>
             <td class="fw-semibold text-dark">{{ row.incidents|intcomma }}</td>
-            <td class="text-muted">{{ row.avg_incident_dur|default:"0.0" }} hrs</td>
+            <td class="text-muted">{{ row.avg_incident_dur|floatformat:1 }} hrs</td>
+            <td class="fw-bold text-danger">{{ row.hours|floatformat:1|intcomma }} hrs</td>
             <td>
-              {% if row.status == 'Critical' %}
-                <span class="badge badge-critical px-2 py-1"><i class="fas fa-circle-exclamation me-1"></i>High Outage</span>
-              {% elif row.status == 'Moderate' %}
-                <span class="badge badge-moderate px-2 py-1"><i class="fas fa-circle-info me-1"></i>Moderate</span>
+              {% if row.decision_signal == 'Recurring + prolonged' %}
+                <span class="badge badge-critical px-2 py-1"><i class="fas fa-triangle-exclamation me-1"></i>Recurring + prolonged</span>
+              {% elif row.decision_signal == 'Recurring' %}
+                <span class="badge badge-moderate px-2 py-1"><i class="fas fa-repeat me-1"></i>Recurring</span>
+              {% elif row.decision_signal == 'Prolonged' %}
+                <span class="badge bg-info-subtle text-info border border-info-subtle px-2 py-1"><i class="fas fa-clock me-1"></i>Prolonged</span>
               {% else %}
-                <span class="badge badge-normal px-2 py-1"><i class="fas fa-circle-check me-1"></i>Reliable</span>
+                <span class="badge badge-normal px-2 py-1"><i class="fas fa-circle-check me-1"></i>Within fleet average</span>
               {% endif %}
             </td>
           </tr>
@@ -340,6 +364,86 @@
 
 </div>
 
+<!-- MODALS -->
+<div class="modal fade" id="dateRangeModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="get">
+        <input type="hidden" name="energy_type" value="{{ energy_type }}">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold">Select Date Range</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">From Date</label>
+            <input type="date" name="date_from" value="{{ date_from }}" class="form-control">
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">To Date</label>
+            <input type="date" name="date_to" value="{{ date_to }}" class="form-control">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="submit" class="btn btn-primary px-4">Apply Date Filter</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="providerModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="get">
+        <input type="hidden" name="energy_type" value="{{ energy_type }}">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold">Filter by OEM Provider</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          {% for p in providers %}
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="provider" value="{{ p }}" id="prov_{{ forloop.counter }}"
+              {% if p in selected_providers %}checked{% endif %}>
+            <label class="form-check-label" for="prov_{{ forloop.counter }}">{{ p }}</label>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="modal-footer">
+          <button type="submit" class="btn btn-primary px-4">Apply OEM Filter</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="wtgModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form method="get">
+        <input type="hidden" name="energy_type" value="{{ energy_type }}">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold">Select {% if energy_type == "solar" %}Solar Assets{% else %}Specific Turbines{% endif %}</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body" style="max-height: 400px; overflow-y: auto;">
+          {% for w in wtgs %}
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="wtg" value="{{ w }}" id="wtg_{{ forloop.counter }}"
+              {% if w in selected_wtgs %}checked{% endif %}>
+            <label class="form-check-label" for="wtg_{{ forloop.counter }}">{{ w }}</label>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="modal-footer">
+          <button type="submit" class="btn btn-primary px-4">Apply {% if energy_type == "solar" %}Asset{% else %}WTG{% endif %} Filter</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
 <!-- SCRIPTS -->
 <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
@@ -347,258 +451,140 @@
 
 <script>
   const fullWtgData = {{ all_wtgs_json|safe|default:"[]" }};
-  const monthlyCats = {{ monthly_cats_json|safe|default:"[]" }};
-  const monthlyBd = {{ monthly_bd_json|safe|default:"[]" }};
-  const topCauses = {{ top_causes_json|safe|default:"{}" }};
+  const allCauses = {{ all_causes_json|safe|default:"[]" }};
+  const categoryData = JSON.parse(document.getElementById("category-chart-data").textContent);
 
-  let rankingChartInstance = null;
-  let monthlyTrendInstance = null;
-  let causeChartInstance = null;
-  let chartSourceData = [...fullWtgData];
-  let chartPageSize = 10;
-  let chartCurrentPage = 1;
-  let isBottomMode = false;
+  function renderAssetRiskChart() {
+    const points = fullWtgData.map(asset => ({
+      x: Number(asset.incidents) || 0,
+      y: Number(asset.avg_incident_dur) || 0,
+      wtg: asset.wtg
+    }));
+    const averageFrequency = points.length
+      ? points.reduce((total, point) => total + point.x, 0) / points.length
+      : 0;
+    const totalEvents = points.reduce((total, point) => total + point.x, 0);
+    const averageDuration = totalEvents
+      ? points.reduce((total, point) => total + point.y * point.x, 0) / totalEvents
+      : 0;
 
-  function getChartTotalPages() {
-    if (chartPageSize === "all") return 1;
-    return Math.max(1, Math.ceil(chartSourceData.length / chartPageSize));
-  }
-
-  function updateChartPaginationNav() {
-    const nav = document.getElementById("chartPaginationNav");
-    const info = document.getElementById("chartPaginationInfo");
-    if (!nav) return;
-    const totalPages = getChartTotalPages();
-
-    if (chartPageSize === "all" || totalPages <= 1) {
-      nav.innerHTML = "";
-      if (info) info.textContent = `Showing All ${chartSourceData.length} Turbines`;
-      return;
-    }
-
-    const startIdx = (chartCurrentPage - 1) * chartPageSize + 1;
-    const endIdx = Math.min(chartCurrentPage * chartPageSize, chartSourceData.length);
-    if (info) info.textContent = `Showing WTGs ${startIdx}-${endIdx} of ${chartSourceData.length} (Page ${chartCurrentPage}/${totalPages})`;
-
-    let html = `<li class="page-item ${chartCurrentPage === 1 ? 'disabled' : ''}">
-      <button type="button" class="page-link" onclick="goToChartPage(${chartCurrentPage - 1})">&laquo; Prev</button>
-    </li>`;
-
-    for (let p = 1; p <= totalPages; p++) {
-      if (totalPages > 6 && Math.abs(p - chartCurrentPage) > 2 && p !== 1 && p !== totalPages) {
-        if (p === 2 || p === totalPages - 1) html += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
-        continue;
-      }
-      html += `<li class="page-item ${p === chartCurrentPage ? 'active' : ''}">
-        <button type="button" class="page-link" onclick="goToChartPage(${p})">${p}</button>
-      </li>`;
-    }
-
-    html += `<li class="page-item ${chartCurrentPage === totalPages ? 'disabled' : ''}">
-      <button type="button" class="page-link" onclick="goToChartPage(${chartCurrentPage + 1})">Next &raquo;</button>
-    </li>`;
-    nav.innerHTML = html;
-  }
-
-  function renderPaginatedChart() {
-    let subset;
-    if (chartPageSize === "all") {
-      subset = [...chartSourceData];
-    } else {
-      const start = (chartCurrentPage - 1) * chartPageSize;
-      subset = chartSourceData.slice(start, start + chartPageSize);
-    }
-
-    const categories = subset.map(d => d.wtg);
-    const seriesData = subset.map(d => Number(d.total_hrs !== undefined ? d.total_hrs : (d.hours !== undefined ? d.hours : 0)));
-
-    const options = {
-      series: [{ name: "Downtime Hours", data: seriesData }],
-      chart: {
-        type: "bar",
-        height: Math.max(450, subset.length * 34),
-        toolbar: { show: true, tools: { download: true } }
-      },
-      plotOptions: {
-        bar: {
-          horizontal: true,
-          barHeight: "68%",
-          borderRadius: 6,
-          distributed: false,
-          dataLabels: { position: "top" }
-        }
-      },
-      colors: [isBottomMode ? '#fda4af' : '#818cf8'],
-      fill: {
-        type: 'gradient',
-        gradient: {
-          shade: 'light',
-          type: 'horizontal',
-          shadeIntensity: 0.25,
-          gradientToColors: [isBottomMode ? '#fcd34d' : '#34d399'],
-          inverseColors: false,
-          opacityFrom: 0.95,
-          opacityTo: 0.85,
-          stops: [0, 100]
-        }
-      },
-      dataLabels: {
-        enabled: true,
-        formatter: (val) => val > 0 ? Number(val).toLocaleString() + " hrs" : "",
-        offsetX: 24,
-        style: { fontSize: "11px", colors: ["#334155"], fontWeight: 700 }
-      },
+    new ApexCharts(document.querySelector("#assetRiskChart"), {
+      series: [{ name: "Assets", data: points }],
+      chart: { type: "scatter", height: 390, toolbar: { show: true } },
+      colors: ["#ef4444"],
+      markers: { size: 7, strokeWidth: 1, strokeColors: "#ffffff", hover: { size: 9 } },
       xaxis: {
-        categories: categories,
-        title: { text: "Downtime Hours" },
-        labels: {
-          formatter: (val) => val != null ? Number(val).toLocaleString() : ""
-        }
+        min: 0,
+        title: { text: "Breakdown events" },
+        labels: { formatter: value => Math.round(value) }
       },
       yaxis: {
-        labels: { style: { fontWeight: 600, fontSize: "11px" } }
+        min: 0,
+        title: { text: "Average event duration (hours)" },
+        labels: { formatter: value => Number(value).toFixed(1) }
       },
-      legend: { show: false },
+      annotations: {
+        xaxis: [{ x: averageFrequency, borderColor: "#94a3b8", label: { text: "Fleet average frequency" } }],
+        yaxis: [{ y: averageDuration, borderColor: "#64748b", label: { text: "Fleet average duration" } }]
+      },
       tooltip: {
-        y: { formatter: (v) => v != null ? Number(v).toLocaleString() + " hrs" : "" }
+        x: {
+          formatter: (value, options) => {
+            const asset = fullWtgData[options.dataPointIndex];
+            return `${asset ? asset.wtg + " — " : ""}${value} events`;
+          }
+        },
+        y: { formatter: value => `${Number(value).toFixed(2)} hours per event` }
       },
-      grid: { borderColor: "#f1f5f9" }
-    };
-
-    if (rankingChartInstance) {
-      rankingChartInstance.destroy();
-    }
-    rankingChartInstance = new ApexCharts(document.querySelector("#breakdownRankingChart"), options);
-    rankingChartInstance.render();
-    updateChartPaginationNav();
-  }
-
-  window.goToChartPage = function(p) {
-    const total = getChartTotalPages();
-    if (p < 1 || p > total) return;
-    chartCurrentPage = p;
-    renderPaginatedChart();
-  };
-
-  // Monthly Trend
-  function renderMonthlyTrend() {
-    const el = document.querySelector("#monthlyBdTrendChart");
-    if (!el) return;
-    if (monthlyTrendInstance) {
-      monthlyTrendInstance.destroy();
-    }
-    const hasData = Array.isArray(monthlyBd) && monthlyBd.length > 0 && monthlyBd.some(v => v > 0);
-    const options = {
-      series: [{ name: "Downtime Hours", data: monthlyBd || [] }],
-      chart: {
-        type: "area",
-        height: 400,
-        toolbar: { show: false }
-      },
-      colors: ["#fda4af"],
-      fill: {
-        type: "gradient",
-        gradient: { shadeIntensity: 1, opacityFrom: 0.38, opacityTo: 0.04, stops: [0, 90, 100] }
-      },
-      dataLabels: { enabled: false },
-      stroke: { curve: "smooth", width: 2.5 },
-      xaxis: { categories: monthlyCats || [] },
-      yaxis: { labels: { formatter: v => v != null ? Math.round(v).toLocaleString() + "h" : "" } },
-      tooltip: { y: { formatter: v => v != null ? Number(v).toLocaleString() + " hrs" : "" } },
       grid: { borderColor: "#f1f5f9" },
-      noData: {
-        text: "No monthly breakdown data available",
-        style: { color: "#64748b", fontSize: "14px" }
-      }
-    };
-    monthlyTrendInstance = new ApexCharts(el, options);
-    monthlyTrendInstance.render();
+      noData: { text: "No asset event data available" }
+    }).render();
   }
 
-  // Helper to extract cause labels & values
-  function getTopCausesData() {
-    let labels = [];
-    let series = [];
-    if (Array.isArray(topCauses)) {
-      labels = topCauses.map(d => (d && (d.cause || d.label)) ? String(d.cause || d.label) : "");
-      series = topCauses.map(d => Number((d && (d.hours !== undefined ? d.hours : d.value)) || 0));
-    } else if (topCauses && typeof topCauses === "object") {
-      if (Array.isArray(topCauses.list) && topCauses.list.length > 0) {
-        labels = topCauses.list.map(d => d.cause);
-        series = topCauses.list.map(d => Number(d.hours) || 0);
-      } else {
-        labels = Array.isArray(topCauses.labels) ? topCauses.labels : [];
-        series = Array.isArray(topCauses.values) ? topCauses.values.map(v => Number(v) || 0) : [];
-      }
-    }
-    return { labels, series };
+  function renderCausePareto() {
+    const rankedCauses = [...allCauses].slice(0, 8);
+    const otherHours = allCauses.slice(8).reduce((total, cause) => total + Number(cause.hours || 0), 0);
+    if (otherHours > 0) rankedCauses.push({ cause: "Other causes", hours: otherHours });
+
+    const totalHours = rankedCauses.reduce((total, cause) => total + Number(cause.hours || 0), 0);
+    let cumulativeHours = 0;
+    const cumulativeShare = rankedCauses.map(cause => {
+      cumulativeHours += Number(cause.hours || 0);
+      return totalHours ? Math.round(cumulativeHours / totalHours * 1000) / 10 : 0;
+    });
+
+    new ApexCharts(document.querySelector("#causeParetoChart"), {
+      series: [
+        { name: "Downtime (hours)", type: "column", data: rankedCauses.map(cause => cause.hours) },
+        { name: "Cumulative share", type: "line", data: cumulativeShare }
+      ],
+      chart: { type: "line", height: 320, toolbar: { show: true } },
+      colors: ["#ef4444", "#2563eb"],
+      stroke: { width: [0, 3], curve: "straight" },
+      plotOptions: { bar: { columnWidth: "55%", borderRadius: 3 } },
+      markers: { size: [0, 4] },
+      xaxis: { categories: rankedCauses.map(cause => cause.cause), labels: { rotate: -35 } },
+      yaxis: [
+        {
+          title: { text: "Downtime (hours)" },
+          labels: { formatter: value => Math.round(value).toLocaleString() }
+        },
+        {
+          opposite: true,
+          min: 0,
+          max: 100,
+          title: { text: "Cumulative downtime (%)" },
+          labels: { formatter: value => `${Math.round(value)}%` }
+        }
+      ],
+      dataLabels: { enabled: false },
+      legend: { position: "top" },
+      tooltip: {
+        y: { formatter: (value, options) => options.seriesIndex === 1 ? `${value}%` : `${Number(value).toLocaleString()} hours` }
+      },
+      grid: { borderColor: "#f1f5f9" },
+      noData: { text: "No cause data available" }
+    }).render();
   }
 
-  // Causes Donut Chart
-  function renderCauseDonut() {
-    const el = document.querySelector("#causeDonutChart");
-    if (!el) return;
-    if (causeChartInstance) {
-      causeChartInstance.destroy();
-    }
-    const { labels, series } = getTopCausesData();
-    const hasData = series.length > 0 && series.some(v => v > 0);
-
-    const options = {
-      series: hasData ? series : [1],
-      labels: hasData ? labels : ["No Outages"],
-      chart: { type: "donut", height: 400 },
-      colors: ["#fda4af", "#fcd34d", "#818cf8", "#a78bfa", "#34d399", "#38bdf8", "#f472b6", "#a3e635"],
-      legend: { position: "bottom", fontSize: "11px" },
-      dataLabels: { enabled: hasData, formatter: (val) => Math.round(val) + "%" },
-      tooltip: { y: { formatter: (v) => hasData ? Number(v).toLocaleString() + " hrs" : "0 hrs" } }
-    };
-    causeChartInstance = new ApexCharts(el, options);
-    causeChartInstance.render();
+  function renderCategoryImpact() {
+    const labels = categoryData.map(category => category.label);
+    new ApexCharts(document.querySelector("#categoryImpactChart"), {
+      series: [
+        { name: "Events", type: "column", data: categoryData.map(category => category.count) },
+        { name: "Downtime (hours)", type: "line", data: categoryData.map(category => category.hours) }
+      ],
+      chart: { type: "line", height: 320, toolbar: { show: true } },
+      colors: ["#f59e0b", "#7c3aed"],
+      stroke: { width: [0, 3], curve: "smooth" },
+      plotOptions: { bar: { columnWidth: "45%", borderRadius: 3 } },
+      markers: { size: [0, 4] },
+      xaxis: { categories: labels },
+      yaxis: [
+        {
+          title: { text: "Events" },
+          labels: { formatter: value => Math.round(value).toLocaleString() }
+        },
+        {
+          opposite: true,
+          title: { text: "Downtime (hours)" },
+          labels: { formatter: value => Math.round(value).toLocaleString() }
+        }
+      ],
+      dataLabels: { enabled: false },
+      legend: { position: "top" },
+      tooltip: {
+        y: { formatter: (value, options) => options.seriesIndex === 0 ? `${value} events` : `${Number(value).toLocaleString()} hours` }
+      },
+      grid: { borderColor: "#f1f5f9" },
+      noData: { text: "No category data available" }
+    }).render();
   }
 
   document.addEventListener("DOMContentLoaded", function() {
-    renderPaginatedChart();
-    renderMonthlyTrend();
-    renderCauseDonut();
-
-    const pageSizeSelect = document.getElementById("chartPageSize");
-    if (pageSizeSelect) {
-      pageSizeSelect.addEventListener("change", function () {
-        chartPageSize = this.value === "all" ? "all" : parseInt(this.value);
-        chartCurrentPage = 1;
-        renderPaginatedChart();
-      });
-    }
-
-    $("#rankingSwitcher button").on("click", function() {
-      $("#rankingSwitcher button").removeClass("active");
-      $(this).addClass("active");
-      const view = $(this).data("view");
-      isBottomMode = (view === "bottom10");
-      if (view === "top10") {
-        chartSourceData = [...fullWtgData];
-        chartPageSize = 10;
-        chartCurrentPage = 1;
-        if (pageSizeSelect) pageSizeSelect.value = "10";
-      } else if (view === "bottom10") {
-        chartSourceData = [...fullWtgData].reverse();
-        chartPageSize = 10;
-        chartCurrentPage = 1;
-        if (pageSizeSelect) pageSizeSelect.value = "10";
-      } else if (view === "top25") {
-        chartSourceData = [...fullWtgData];
-        chartPageSize = 25;
-        chartCurrentPage = 1;
-        if (pageSizeSelect) pageSizeSelect.value = "25";
-      } else if (view === "all") {
-        chartSourceData = [...fullWtgData];
-        chartPageSize = "all";
-        chartCurrentPage = 1;
-        if (pageSizeSelect) pageSizeSelect.value = "all";
-      }
-      renderPaginatedChart();
-    });
+    renderAssetRiskChart();
+    renderCausePareto();
+    renderCategoryImpact();
 
     try {
       $("#bdTable").DataTable({

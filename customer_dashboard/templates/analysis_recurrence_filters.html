@@ -1,0 +1,27 @@
+{% load custom_filters %}
+{% for field in recurrence_filter_fields %}
+<div class="analysis-filter-pill">
+    {% if field == "provider" %}
+    <i class="fa-solid fa-industry text-info" aria-hidden="true"></i>
+    {% elif field == "site" %}
+    <i class="fa-solid fa-location-dot text-primary" aria-hidden="true"></i>
+    {% elif field == "state" %}
+    <i class="fa-solid fa-map text-secondary" aria-hidden="true"></i>
+    {% elif field == "equipment_unit" %}
+    <i class="fa-solid fa-solar-panel text-warning" aria-hidden="true"></i>
+    {% else %}
+    <i class="fa-solid fa-fan text-success" aria-hidden="true"></i>
+    {% endif %}
+    <label for="riskFilter{{ field }}">{{ recurrence_filter_labels|get_item:field }}</label>
+    <select class="analysis-filter-control auto-submit" id="riskFilter{{ field }}" name="{{ field }}">
+        <option value="">All</option>
+        {% for value in recurrence_filter_options|get_item:field %}
+            {% if value == "__missing__" %}
+            <option value="__missing__" {% if selected_recurrence_filters|get_item:field == value %}selected{% endif %}>Unknown / Not provided</option>
+            {% else %}
+            <option value="{{ value }}" {% if selected_recurrence_filters|get_item:field == value %}selected{% endif %}>{{ value }}</option>
+            {% endif %}
+        {% endfor %}
+    </select>
+</div>
+{% endfor %}

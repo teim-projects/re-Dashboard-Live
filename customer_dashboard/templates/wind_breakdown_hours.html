@@ -139,16 +139,12 @@
     <div>
       <div class="d-flex align-items-center gap-2">
         <h3 class="fw-bold text-dark m-0">Turbine Breakdown Hours</h3>
-        <span class="badge bg-danger-subtle text-danger fw-semibold px-2 py-1 rounded-pill" style="font-size: 0.75rem;">
-          Priority Visual #8 &amp; #9
-        </span>
       </div>
-      <p class="text-muted small m-0 mt-1">WTG downtime hours ranking, incident trip frequencies &amp; root cause distribution</p>
     </div>
 
     <div>
       <a href="{% url 'breakdown_analysis' %}" class="btn btn-sm btn-outline-primary px-3 py-1 rounded-pill">
-        <i class="fas fa-chart-pie me-1"></i> Full Pareto Analysis
+        <i class="fas fa-chart-pie me-1"></i> Breakdown analysis
       </a>
     </div>
   </div>
@@ -220,20 +216,20 @@
     </div>
   </div>
 
-  <!-- VISUAL #9: HORIZONTAL BREAKDOWN HOURS RANKING -->
+  <!-- HORIZONTAL BREAKDOWN HOURS RANKING -->
   <div class="chart-card">
     <div class="chart-header">
       <div>
         <h5 class="chart-title">
           <i class="fas fa-chart-bar text-danger"></i>
-          Visual #9: Turbine Downtime Hours Ranking
+          Downtime by turbine
         </h5>
-        <div class="chart-subtitle">Clean horizontal ranking isolating high-outage turbines vs top reliable units</div>
+        <div class="chart-subtitle">Compare total downtime across turbines</div>
       </div>
       <div class="d-flex align-items-center gap-2 flex-wrap">
         <div class="d-flex gap-1" id="rankingSwitcher">
-          <button type="button" class="btn-filter-toggle active" data-view="top10">Top 10</button>
-          <button type="button" class="btn-filter-toggle" data-view="bottom10">Bottom 10</button>
+          <button type="button" class="btn-filter-toggle active" data-view="top10">Most downtime (10)</button>
+          <button type="button" class="btn-filter-toggle" data-view="bottom10">Least downtime (10)</button>
           <button type="button" class="btn-filter-toggle" data-view="top25">Top 25</button>
           <button type="button" class="btn-filter-toggle" data-view="all">All WTGs</button>
         </div>
@@ -265,10 +261,53 @@
       <div class="chart-card h-100 mb-0">
         <div class="chart-header">
           <div>
-            <h5 class="chart-title"><i class="fas fa-chart-area text-danger"></i> Monthly Downtime Hours Trajectory</h5>
-            <div class="chart-subtitle">12-Month fleet outage hours progression</div>
+            <h5 class="chart-title"><i class="fas fa-chart-area text-danger"></i> Downtime by month</h5>
+            <div class="chart-subtitle">All recorded months by default. Filter to a year, month, or custom range.</div>
           </div>
-          <div class="badge bg-light text-muted border">Monthly Hours</div>
+          <div class="badge bg-light text-muted border">Hours</div>
+        </div>
+        <div class="px-3 pt-3">
+          <div class="d-flex flex-wrap gap-2 align-items-end">
+            <div>
+              <label for="trendView" class="form-label small fw-semibold mb-1">View</label>
+              <select id="trendView" class="form-select form-select-sm">
+                <option value="all">Overall trend</option>
+                <option value="year">Year</option>
+                <option value="month">Month</option>
+                <option value="range">Month range</option>
+              </select>
+            </div>
+            <div id="trendYearFilter" class="d-none">
+              <label for="trendYear" class="form-label small fw-semibold mb-1">Year</label>
+              <select id="trendYear" class="form-select form-select-sm"></select>
+            </div>
+            <div id="trendMonthFilter" class="d-none">
+              <label for="trendMonth" class="form-label small fw-semibold mb-1">Month</label>
+              <select id="trendMonth" class="form-select form-select-sm">
+                <option value="01">January</option>
+                <option value="02">February</option>
+                <option value="03">March</option>
+                <option value="04">April</option>
+                <option value="05">May</option>
+                <option value="06">June</option>
+                <option value="07">July</option>
+                <option value="08">August</option>
+                <option value="09">September</option>
+                <option value="10">October</option>
+                <option value="11">November</option>
+                <option value="12">December</option>
+              </select>
+            </div>
+            <div id="trendRangeStartFilter" class="d-none">
+              <label for="trendRangeStart" class="form-label small fw-semibold mb-1">From month</label>
+              <input id="trendRangeStart" type="month" class="form-control form-control-sm">
+            </div>
+            <div id="trendRangeEndFilter" class="d-none">
+              <label for="trendRangeEnd" class="form-label small fw-semibold mb-1">To month</label>
+              <input id="trendRangeEnd" type="month" class="form-control form-control-sm">
+            </div>
+          </div>
+          <div id="trendFilterMessage" class="small text-danger mt-2" role="alert"></div>
         </div>
         <div class="p-3">
           <div id="monthlyBdTrendChart" style="min-height: 400px;"></div>
@@ -280,8 +319,8 @@
       <div class="chart-card h-100 mb-0">
         <div class="chart-header">
           <div>
-            <h5 class="chart-title"><i class="fas fa-pie-chart text-warning"></i> Top Breakdown Causes</h5>
-            <div class="chart-subtitle">Hours lost by failure mode / root cause</div>
+            <h5 class="chart-title"><i class="fas fa-pie-chart text-warning"></i> Downtime by cause</h5>
+            <div class="chart-subtitle">Share of downtime for each recorded cause</div>
           </div>
         </div>
         <div class="p-3">
@@ -294,7 +333,7 @@
   <!-- TURBINE BREAKDOWN TABLE -->
   <div class="table-card">
     <div class="d-flex justify-content-between align-items-center mb-3">
-      <h5 class="fw-bold text-dark m-0"><i class="fas fa-table me-2 text-danger"></i>Turbine Downtime &amp; Incident Ledger</h5>
+      <h5 class="fw-bold text-dark m-0"><i class="fas fa-table me-2 text-danger"></i>Turbine downtime and breakdown details</h5>
       <span class="badge bg-light text-muted border px-3 py-2">Total Turbines: {{ table_data|length }}</span>
     </div>
     <div class="table-responsive">
@@ -304,9 +343,9 @@
             <th style="width: 60px;">Rank</th>
             <th>Turbine ID</th>
             <th>OEM Provider</th>
-            <th>Total Downtime Hours</th>
-            <th>Trip Incidents</th>
-            <th>Avg Duration / Trip</th>
+            <th>Downtime (hours)</th>
+            <th>Breakdown count</th>
+            <th>Avg breakdown duration (hours)</th>
             <th>Severity Status</th>
           </tr>
         </thead>
@@ -348,8 +387,7 @@
 
 <script>
   const fullWtgData = {{ all_wtgs_json|safe|default:"[]" }};
-  const monthlyCats = {{ monthly_cats_json|safe|default:"[]" }};
-  const monthlyBd = {{ monthly_bd_json|safe|default:"[]" }};
+  const monthlyTrendData = {{ monthly_trend_json|safe|default:"[]" }};
   const topCauses = {{ top_causes_json|safe|default:"{}" }};
 
   let rankingChartInstance = null;
@@ -370,7 +408,7 @@
     const seriesData = subset.map(d => Number(d.total_hrs !== undefined ? d.total_hrs : (d.hours !== undefined ? d.hours : 0)));
 
     const options = {
-      series: [{ name: "Downtime Hours", data: seriesData }],
+      series: [{ name: "Downtime (hours)", data: seriesData }],
       chart: {
         type: "bar",
         height: Math.max(380, subset.length * 28),
@@ -407,7 +445,7 @@
       },
       xaxis: {
         categories: categories,
-        title: { text: "Breakdown Hours" }
+        title: { text: "Downtime (hours)" }
       },
       yaxis: {
         labels: { style: { fontWeight: 600, fontSize: "11px" } }
@@ -426,20 +464,80 @@
     rankingChartInstance.render();
   }
 
-  // Monthly Spline Chart
-  function renderMonthlyTrend() {
-    const el = document.querySelector("#monthlyBdTrendChart");
-    if (!el) return;
-    if (monthlyTrendInstance) {
-      monthlyTrendInstance.destroy();
+  let monthlyTrendChartInstance = null;
+
+  function populateTrendYears() {
+    const yearSelect = document.getElementById("trendYear");
+    const years = [...new Set(monthlyTrendData.map(item => item.month.slice(0, 4)))];
+    yearSelect.replaceChildren(...years.map(year => new Option(year, year)));
+    if (monthlyTrendData.length) {
+      const firstMonth = monthlyTrendData[0].month;
+      const latestMonth = monthlyTrendData[monthlyTrendData.length - 1].month;
+      yearSelect.value = latestMonth.slice(0, 4);
+      document.getElementById("trendMonth").value = latestMonth.slice(5, 7);
+      for (const id of ["trendRangeStart", "trendRangeEnd"]) {
+        document.getElementById(id).min = firstMonth;
+        document.getElementById(id).max = latestMonth;
+      }
     }
-    const hasData = Array.isArray(monthlyBd) && monthlyBd.length > 0 && monthlyBd.some(v => v > 0);
+  }
+
+  function updateTrendFilterVisibility() {
+    const mode = document.getElementById("trendView").value;
+    document.getElementById("trendYearFilter").classList.toggle(
+      "d-none", mode !== "year" && mode !== "month"
+    );
+    document.getElementById("trendMonthFilter").classList.toggle(
+      "d-none", mode !== "month"
+    );
+    document.getElementById("trendRangeStartFilter").classList.toggle(
+      "d-none", mode !== "range"
+    );
+    document.getElementById("trendRangeEndFilter").classList.toggle(
+      "d-none", mode !== "range"
+    );
+  }
+
+  function renderMonthlyTrend() {
+    const mode = document.getElementById("trendView").value;
+    const year = document.getElementById("trendYear").value;
+    const month = document.getElementById("trendMonth").value;
+    const rangeStart = document.getElementById("trendRangeStart").value;
+    const rangeEnd = document.getElementById("trendRangeEnd").value;
+    const message = document.getElementById("trendFilterMessage");
+    let filteredData = monthlyTrendData;
+
+    if (mode === "year") {
+      filteredData = monthlyTrendData.filter(item => item.month.startsWith(`${year}-`));
+    } else if (mode === "month") {
+      filteredData = monthlyTrendData.filter(item => item.month === `${year}-${month}`);
+    } else if (mode === "range") {
+      if (!rangeStart || !rangeEnd || rangeStart > rangeEnd) {
+        message.textContent = "Choose a valid start and end month.";
+        filteredData = [];
+      } else {
+        filteredData = monthlyTrendData.filter(
+          item => item.month >= rangeStart && item.month <= rangeEnd
+        );
+        message.textContent = "";
+      }
+    } else {
+      message.textContent = "";
+    }
+
+    const categories = filteredData.map(item => {
+      const [itemYear, itemMonth] = item.month.split("-").map(Number);
+      return new Date(itemYear, itemMonth - 1, 1).toLocaleDateString(
+        undefined, { month: "short", year: "numeric" }
+      );
+    });
     const options = {
-      series: [{ name: "Fleet Downtime Hours", data: monthlyBd || [] }],
+      series: [{ name: "Downtime (hours)", data: filteredData.map(item => item.hours) }],
       chart: {
         type: "area",
         height: 400,
-        toolbar: { show: false }
+        toolbar: { show: true },
+        zoom: { enabled: true, type: "x" }
       },
       colors: ["#fda4af"],
       fill: {
@@ -448,17 +546,23 @@
       },
       dataLabels: { enabled: false },
       stroke: { curve: "smooth", width: 2.5 },
-      xaxis: { categories: monthlyCats || [] },
-      yaxis: { labels: { formatter: v => v != null ? Math.round(v).toLocaleString() + "h" : "" } },
-      tooltip: { y: { formatter: v => v != null ? Number(v).toLocaleString() + " hrs" : "" } },
+      xaxis: {
+        categories,
+        tickAmount: Math.min(12, categories.length),
+        labels: { rotate: -35, hideOverlappingLabels: true },
+        title: { text: "Month" }
+      },
+      yaxis: { title: { text: "Downtime (hours)" }, labels: { formatter: v => Math.round(v).toLocaleString() } },
+      tooltip: { y: { formatter: v => v.toLocaleString() + " hrs" } },
       grid: { borderColor: "#f1f5f9" },
-      noData: {
-        text: "No monthly breakdown data available",
-        style: { color: "#64748b", fontSize: "14px" }
-      }
+      noData: { text: "No monthly downtime data for this selection" }
     };
-    monthlyTrendInstance = new ApexCharts(el, options);
-    monthlyTrendInstance.render();
+    if (monthlyTrendChartInstance) monthlyTrendChartInstance.destroy();
+    monthlyTrendChartInstance = new ApexCharts(
+      document.querySelector("#monthlyBdTrendChart"),
+      options
+    );
+    monthlyTrendChartInstance.render();
   }
 
   // Helper to extract cause labels & values
@@ -521,13 +625,13 @@
 
     if (chartPageSize === "all" || totalPages <= 1) {
       nav.innerHTML = "";
-      if (info) info.textContent = `Showing All ${chartSourceData.length} Turbines`;
+      if (info) info.textContent = `Showing all ${chartSourceData.length} turbines`;
       return;
     }
 
     const startIdx = (chartCurrentPage - 1) * chartPageSize + 1;
     const endIdx = Math.min(chartCurrentPage * chartPageSize, chartSourceData.length);
-    if (info) info.textContent = `Showing WTGs ${startIdx}-${endIdx} of ${chartSourceData.length} (Page ${chartCurrentPage}/${totalPages})`;
+    if (info) info.textContent = `Showing turbines ${startIdx}-${endIdx} of ${chartSourceData.length} (page ${chartCurrentPage}/${totalPages})`;
 
     let html = `<li class="page-item ${chartCurrentPage === 1 ? 'disabled' : ''}">
       <button type="button" class="page-link" onclick="goToChartPage(${chartCurrentPage - 1})">&laquo; Prev</button>
@@ -562,7 +666,7 @@
     const seriesData = subset.map(d => Number(d.total_hrs !== undefined ? d.total_hrs : (d.hours !== undefined ? d.hours : 0)));
 
     const options = {
-      series: [{ name: "Downtime Hours", data: seriesData }],
+      series: [{ name: "Downtime (hours)", data: seriesData }],
       chart: {
         type: "bar",
         height: Math.max(450, subset.length * 34),
@@ -599,7 +703,7 @@
       },
       xaxis: {
         categories: categories,
-        title: { text: "Downtime Hours" },
+        title: { text: "Downtime (hours)" },
         labels: {
           formatter: (val) => val != null ? Number(val).toLocaleString() : ""
         }
@@ -631,8 +735,18 @@
 
   document.addEventListener("DOMContentLoaded", function() {
     renderPaginatedChart();
+    populateTrendYears();
+    updateTrendFilterVisibility();
     renderMonthlyTrend();
     renderCauseDonut();
+
+    document.getElementById("trendView").addEventListener("change", function() {
+      updateTrendFilterVisibility();
+      renderMonthlyTrend();
+    });
+    ["trendYear", "trendMonth", "trendRangeStart", "trendRangeEnd"].forEach(id => {
+      document.getElementById(id).addEventListener("change", renderMonthlyTrend);
+    });
 
     const pageSizeSelect = document.getElementById("chartPageSize");
     if (pageSizeSelect) {

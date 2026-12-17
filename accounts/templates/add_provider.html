@@ -194,13 +194,18 @@
         {% endif %}
 
         {% if breakdown_wizard %}
-        <form method="POST" id="mappingWizard">
+        <form method="POST" id="mappingWizard"
+              {% if solar_category_mapping %}data-solar-category-mapping="true"{% endif %}>
           {% csrf_token %}
           <h4>Review breakdown column mapping</h4>
           <p class="mapping-help">
+            {% if solar_category_mapping %}
+            Map Event date, the available GF/FM/U/S duration columns, and Breakdown remarks. Each positive duration creates a separate breakdown record; U durations of 12 hours or more are classified as forced major. The sub-asset ID is derived from the DGR Location No banner, filename or site name, and a matching sub-asset in the remarks when present.
+            {% else %}
             Drag each source column to its canonical field. Leave unused columns in the discarded area.
             Event date, Machine / asset ID, and Breakdown remarks are required. You can combine multiple
             source columns for Machine / asset ID or Breakdown remarks; multiple values are joined with an underscore.
+            {% endif %}
           </p>
           {% for sheet in breakdown_sheets %}
           <section class="mapping-sheet" data-sheet-index="{{ sheet.index }}">
@@ -229,15 +234,19 @@
                 {% endfor %}
               </div>
               <div>
-                <div class="mapping-column-title">Discarded file columns</div>
+                <div class="mapping-column-title">Discarded file columns and cell labels</div>
                 <div class="discard-zone" data-discard-zone>
                   {% for header in sheet.headers %}
                   <div class="column-tile"
                        draggable="true"
-                       data-source-header="{{ header.name }}"
+                       data-source-header="{{ header.source_header }}"
                        data-source-index="{{ header.index }}"
-                       data-initial-mapping="{{ header.mapped_to }}">
+                       data-initial-mapping="{{ header.mapped_to }}"
+                       title="Saved source header: {{ header.source_header }}">
                     {{ header.name }}
+                    {% if header.name != header.source_header %}
+                    <small class="mapping-help d-block">Saved header: {{ header.source_header }}</small>
+                    {% endif %}
                     <input type="hidden"
                            name="map_{{ sheet.index }}_{{ header.index }}"
                            value="{{ header.mapped_to }}">
@@ -421,7 +430,11 @@
     wizard.addEventListener("submit", event => {
       const submitter = event.submitter;
       if (submitter && submitter.value === "cancel_structure") return;
-      const requiredFields = ["gen_date", "loc_no", "breakdown_remarks"];
+      const solarCategoryMapping =
+        wizard.dataset.solarCategoryMapping === "true";
+      const requiredFields = solarCategoryMapping
+        ? ["gen_date", "breakdown_remarks"]
+        : ["gen_date", "loc_no", "breakdown_remarks"];
       for (const sheet of wizard.querySelectorAll(".mapping-sheet")) {
         for (const field of requiredFields) {
           const target = sheet.querySelector(`[data-canonical-target="${field}"]`);
@@ -430,6 +443,15 @@
             alert(`Map a file column to ${field} before confirming.`);
             return;
           }
+        }
+        if (
+          solarCategoryMapping
+          && ![...sheet.querySelectorAll("[data-canonical-target^='event_category_']")]
+            .some(target => target.querySelector(".column-tile"))
+        ) {
+          event.preventDefault();
+          alert("Map at least one FM, GF, U, or S duration column.");
+          return;
         }
       }
     });

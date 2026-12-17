@@ -1,8 +1,9 @@
 from types import SimpleNamespace
+from unittest.mock import patch
 
-from django.test import SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase
 
-from core.views import build_expected_upload_tables
+from core.views import build_expected_upload_tables, dashboard
 
 
 class ExpectedUploadTablesTests(SimpleTestCase):
@@ -42,3 +43,18 @@ class ExpectedUploadTablesTests(SimpleTestCase):
         )
 
         self.assertEqual(tables, [])
+
+
+class DashboardEnergySelectionTests(SimpleTestCase):
+    def test_wind_dashboard_sets_the_selected_energy_type(self):
+        request = RequestFactory().get("/core/wind-dashboard/")
+        request.user = SimpleNamespace(
+            is_authenticated=True,
+            is_superuser=False,
+        )
+        request.session = {}
+
+        with patch("customer_dashboard.views.wind_dashboard"):
+            dashboard(request)
+
+        self.assertEqual(request.session["selected_energy_type"], "wind")

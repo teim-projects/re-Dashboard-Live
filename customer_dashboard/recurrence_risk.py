@@ -156,10 +156,26 @@ def summarize_recurrence_details(events, reference_date):
         numeric = pd.to_numeric(value, errors="coerce")
         return int(numeric) if pd.notna(numeric) else 0
 
+    def reference_date_for(row):
+        if not isinstance(reference_date, dict):
+            return reference_date
+        site = row.get("site")
+        site_key = re.sub(
+            r"[^a-z0-9]+",
+            "",
+            str(site or "").casefold(),
+        )
+        return _to_datetime(
+            reference_date.get(site_key)
+            or reference_date.get("__default__")
+        )
+
     for _, row in events.iterrows():
         asset = row.get("loc_no")
         risk_tier = row.get("risk_tier")
         event_start = row.get("event_start")
+        if isinstance(reference_date, dict):
+            event_start = _to_datetime(event_start)
         if asset is None or pd.isna(asset) or risk_tier not in _RISK_TIER_PRIORITY:
             continue
         machine = str(asset).strip()
@@ -167,6 +183,7 @@ def summarize_recurrence_details(events, reference_date):
             continue
 
         site = text_value(row.get("site"), "Unknown")
+        row_reference_date = reference_date_for(row)
         key = (site.casefold(), machine.casefold())
         turbine = turbine_data.setdefault(key, {
             "wtg": machine,
@@ -182,10 +199,15 @@ def summarize_recurrence_details(events, reference_date):
             turbine["risk_tier"] = risk_tier
 
         if (
-            reference_date is not None
-            and not pd.isna(reference_date)
-            and not pd.isna(event_start)
-            and event_start >= reference_date - timedelta(days=90)
+            row_reference_date is not None
+            and (
+                event_start is not None
+                if isinstance(reference_date, dict)
+                else not pd.isna(event_start)
+            )
+            and row_reference_date - timedelta(days=89)
+            <= event_start
+            <= row_reference_date
         ):
             turbine["breakdowns_90d"] += 1
 
@@ -315,7 +337,7 @@ def _component_code(value):
     return str(value).strip()
 
 
-def analyze_recurrence_risk(events):
+def analyze_recurrence_risk(events, dataset_end_dates=None):
     """Enrich breakdown events with chronological recurrence metrics and risk tiers."""
     result = events.copy()
     metric_names = (
@@ -332,38 +354,61 @@ def analyze_recurrence_risk(events):
         "mtbf_days",
         "risk_tier",
     )
-    for metric in metric_names:
-        result[metric] = None
+    row_count = len(result)
 
+    def column_values(column_name, default=None):
+        if column_name in result:
+            return result[column_name].tolist()
+        return [default] * row_count
+
+    start_values = column_values("start_time")
+    gen_dates = column_values("gen_date")
+    end_values = column_values("end_time")
+    duration_column = (
+        "duration_hours"
+        if "duration_hours" in result
+        else "duration_hrs"
+    )
+    duration_values = column_values(duration_column)
     start_times = []
     end_times = []
-    for _, row in result.iterrows():
-        start = _to_datetime(row.get("start_time"))
+    for start_value, gen_date, end_value, duration_value in zip(
+        start_values,
+        gen_dates,
+        end_values,
+        duration_values,
+    ):
+        start = _to_datetime(start_value)
         if start is None:
-            start = _to_datetime(row.get("gen_date"))
-        end = _to_datetime(row.get("end_time"))
+            start = _to_datetime(gen_date)
+        end = _to_datetime(end_value)
         if end is None and start is not None:
-            duration = _to_hours(row.get("duration_hours", row.get("duration_hrs")))
+            duration = _to_hours(duration_value)
             if duration is not None:
                 end = start + timedelta(hours=duration)
         start_times.append(start)
         end_times.append(end)
 
+    metric_values = {
+        metric: [None] * row_count
+        for metric in metric_names
+    }
+    metric_values["risk_tier"] = ["NORMAL"] * row_count
+    sites = column_values("site")
+    assets = column_values("loc_no")
+    codes = column_values("rds_code")
+    remarks = column_values("breakdown_remarks")
     component_groups = {}
-    for position, (_, row) in enumerate(result.iterrows()):
-        start = start_times[position]
+    for position, (start, site, asset, code) in enumerate(
+        zip(start_times, sites, assets, codes)
+    ):
         if start is None:
-            result.iloc[position, result.columns.get_loc("risk_tier")] = "NORMAL"
             continue
 
-        site = row.get("site")
-        asset = row.get("loc_no")
-        code = _component_code(row.get("rds_code"))
         site_key = "" if site is None or pd.isna(site) else str(site).strip().casefold()
         asset_key = "" if asset is None or pd.isna(asset) else str(asset).strip().casefold()
         code_key = code.casefold()
         if not asset_key or not code_key:
-            result.iloc[position, result.columns.get_loc("risk_tier")] = "NORMAL"
             continue
 
         component_groups.setdefault((site_key, asset_key, code_key), []).append(position)
@@ -372,10 +417,23 @@ def analyze_recurrence_risk(events):
         positions.sort(key=lambda position: (start_times[position], position))
         ordered_starts = [start_times[position] for position in positions]
         mean_tbf_values = []
+        dataset_end = None
+        if isinstance(dataset_end_dates, dict):
+            site = sites[positions[0]]
+            site_key = re.sub(
+                r"[^a-z0-9]+",
+                "",
+                str(site or "").casefold(),
+            )
+            dataset_end = _to_datetime(
+                dataset_end_dates.get(site_key)
+                or dataset_end_dates.get("__default__")
+            )
+        elif dataset_end_dates is not None:
+            dataset_end = _to_datetime(dataset_end_dates)
 
         for offset, position in enumerate(positions):
-            row = result.iloc[position]
-            code_key = _component_code(row.get("rds_code")).casefold()
+            code_key = _component_code(codes[position]).casefold()
             start = start_times[position]
             end = end_times[position]
             previous_position = positions[offset - 1] if offset else None
@@ -384,7 +442,7 @@ def analyze_recurrence_risk(events):
                 start_times[previous_position] if previous_position is not None else None
             )
             previous_remark = (
-                result.iloc[previous_position].get("breakdown_remarks")
+                remarks[previous_position]
                 if previous_position is not None
                 else None
             )
@@ -398,13 +456,23 @@ def analyze_recurrence_risk(events):
 
             failure_counts = {}
             for window_days in (30, 90, 365):
-                first_in_window = bisect_left(
-                    ordered_starts,
-                    start - timedelta(days=window_days),
-                    0,
-                    offset + 1,
-                )
-                failure_counts[window_days] = offset + 1 - first_in_window
+                if dataset_end is not None:
+                    window_start = dataset_end - timedelta(
+                        days=window_days - 1
+                    )
+                    failure_counts[window_days] = sum(
+                        1
+                        for event_start in ordered_starts
+                        if window_start <= event_start <= dataset_end
+                    )
+                else:
+                    first_in_window = bisect_left(
+                        ordered_starts,
+                        start - timedelta(days=window_days),
+                        0,
+                        offset + 1,
+                    )
+                    failure_counts[window_days] = offset + 1 - first_in_window
 
             if (
                 code_key in {"uncategorized", "uncategorised", "unknown", "unmapped"}
@@ -438,6 +506,9 @@ def analyze_recurrence_risk(events):
                 "risk_tier": risk_tier,
             }
             for metric, value in metrics.items():
-                result.iloc[position, result.columns.get_loc(metric)] = value
+                metric_values[metric][position] = value
+
+    for metric, values in metric_values.items():
+        result[metric] = pd.Series(values, index=result.index, dtype=object)
 
     return result

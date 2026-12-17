@@ -1,0 +1,20 @@
+{% for scope_filter in scope_filters %}
+<div class="analysis-filter-pill">
+    {% if scope_filter.name == "provider" %}
+    <i class="fa-solid fa-industry text-info" aria-hidden="true"></i>
+    {% elif scope_filter.name == "site" %}
+    <i class="fa-solid fa-location-dot text-primary" aria-hidden="true"></i>
+    {% elif scope_filter.name == "equipment_unit" %}
+    <i class="fa-solid fa-solar-panel text-warning" aria-hidden="true"></i>
+    {% else %}
+    <i class="fa-solid fa-map text-secondary" aria-hidden="true"></i>
+    {% endif %}
+    <label for="scopeFilter{{ scope_filter.name }}">{{ scope_filter.label }}</label>
+    <select class="analysis-filter-control" id="scopeFilter{{ scope_filter.name }}" name="{{ scope_filter.name }}">
+        <option value="">All</option>
+        {% for option in scope_filter.options %}
+        <option value="{{ option.value }}" {% if scope_filter.selected == option.value %}selected{% endif %}>{{ option.label }}</option>
+        {% endfor %}
+    </select>
+</div>
+{% endfor %}

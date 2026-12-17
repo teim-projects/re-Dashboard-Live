@@ -588,10 +588,10 @@ body.dark-mode .nav-link.active {
            name="energy_type" 
            id="energy_btn{{ energy.id }}" 
            class="energy-input d-none"
-           {% if energy.name|lower in request.resolver_match.url_name %}checked{% endif %}>
+           {% if energy.name|lower == request.session.selected_energy_type %}checked{% endif %}>
     
     <label for="energy_btn{{ energy.id }}"
-           class="energy-label {% if energy.name|lower in request.resolver_match.url_name %}active{% endif %}"
+           class="energy-label {% if energy.name|lower == request.session.selected_energy_type %}active{% endif %}"
            onclick="window.location.href='{% url energy.name|lower|add:'_dashboard' %}'">
       <i class="fas fa-bolt"></i> {{ energy.name }}
     </label>
@@ -658,9 +658,9 @@ body.dark-mode .nav-link.active {
       <!-- Solar -->
       <div class="energy-toggle">
         <input type="radio" name="energy_type" id="energy_btn1" class="energy-input d-none"
-          {% if request.path == '/solar/' %}checked{% endif %}>
+          {% if request.session.selected_energy_type == 'solar' %}checked{% endif %}>
         <label for="energy_btn1"
-               class="energy-label {% if request.path == '/solar/' %}active{% endif %}"
+               class="energy-label {% if request.session.selected_energy_type == 'solar' %}active{% endif %}"
                onclick="window.location.href='{% url 'solar_dashboard' %}'">
           <i class="fas fa-sun"></i> Solar
           <span class="check-icon"><i class="fas fa-check"></i></span>
@@ -670,9 +670,9 @@ body.dark-mode .nav-link.active {
       <!-- Wind -->
       <div class="energy-toggle">
         <input type="radio" name="energy_type" id="energy_btn2" class="energy-input d-none"
-          {% if request.path == '/' %}checked{% endif %}>
+          {% if request.session.selected_energy_type == 'wind' %}checked{% endif %}>
         <label for="energy_btn2"
-               class="energy-label {% if request.path == '/' %}active{% endif %}"
+               class="energy-label {% if request.session.selected_energy_type == 'wind' %}active{% endif %}"
                onclick="window.location.href='{% url 'wind_dashboard' %}'">
           <i class="fas fa-wind"></i> Wind
           <span class="check-icon"><i class="fas fa-check"></i></span>
@@ -814,7 +814,7 @@ body.dark-mode .nav-link.active {
       </div>
 
       <div class="modal-body">
-        <a href="{% url 'breakdown_analysis' %}" class="ai-option">
+        <a href="{% url 'breakdown_analysis' %}{% if energy_type == 'solar' or request.GET.energy_type == 'solar' or '/solar/' in request.path %}?energy_type=solar{% endif %}" class="ai-option">
           <i class="fa-solid fa-triangle-exclamation"></i>
           Breakdown Analysis
         </a>

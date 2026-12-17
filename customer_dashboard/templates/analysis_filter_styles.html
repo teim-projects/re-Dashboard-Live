@@ -1,0 +1,164 @@
+<style>
+    .analysis-filter-shell {
+        padding: 10px 12px;
+        background: #f8fafc;
+        border: 1px solid #e8edf3;
+        border-radius: 16px;
+    }
+
+    .analysis-filter-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .recurrence-risk-filter-toolbar {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+    }
+
+    .recurrence-risk-filter-toolbar .analysis-filter-pill {
+        gap: 6px;
+        padding-right: 9px;
+        padding-left: 9px;
+    }
+
+    .recurrence-risk-filter-toolbar .analysis-filter-control {
+        max-width: 125px;
+    }
+
+    .analysis-filter-actions {
+        flex: 1 0 100%;
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+    }
+
+    .analysis-filter-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 40px;
+        padding: 0 13px;
+        color: #334155;
+        background: #fff;
+        border: 1px solid #dfe4ea;
+        border-radius: 999px;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+        white-space: nowrap;
+    }
+
+    .analysis-filter-pill label {
+        margin: 0;
+        color: #334155;
+        font-size: 0.9rem;
+        font-weight: 500;
+    }
+
+    .analysis-filter-pill > i:first-child {
+        flex: 0 0 auto;
+    }
+
+    .analysis-filter-control {
+        min-width: 46px;
+        max-width: 175px;
+        padding: 0 2px 0 0;
+        color: #334155;
+        background: transparent;
+        border: 0;
+        outline: 0;
+        font-size: 0.9rem;
+        text-overflow: ellipsis;
+    }
+
+    .analysis-filter-control:focus {
+        box-shadow: none;
+    }
+
+    .analysis-filter-date {
+        width: 132px;
+        min-width: 0;
+        font-size: 0.82rem;
+    }
+
+    .analysis-filter-date-values {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+    }
+
+    .analysis-filter-date-separator {
+        color: #94a3b8;
+        font-size: 0.8rem;
+    }
+
+    .analysis-filter-action {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        min-height: 40px;
+        padding: 0 15px;
+        border: 1px solid;
+        border-radius: 999px;
+        background: #fff;
+        font-size: 0.9rem;
+        font-weight: 500;
+        text-decoration: none;
+        transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .analysis-filter-apply {
+        color: #0d6efd;
+        border-color: #0d6efd;
+    }
+
+    .analysis-filter-apply:hover {
+        color: #fff;
+        background: #0d6efd;
+    }
+
+    .analysis-filter-reset {
+        color: #dc3545;
+        border-color: #dc3545;
+    }
+
+    .analysis-filter-reset:hover {
+        color: #fff;
+        background: #dc3545;
+    }
+
+    @media (max-width: 575.98px) {
+        .analysis-filter-shell {
+            padding: 10px;
+        }
+
+        .recurrence-risk-filter-toolbar {
+            flex-wrap: wrap;
+        }
+
+        .analysis-filter-pill {
+            flex: 1 1 100%;
+            justify-content: space-between;
+        }
+
+        .analysis-filter-control {
+            max-width: 55%;
+        }
+
+        .analysis-filter-date {
+            width: 46%;
+            max-width: 46%;
+        }
+
+        .analysis-filter-date-values {
+            flex: 1 1 100%;
+            justify-content: center;
+        }
+
+        .analysis-filter-action {
+            flex: 1 1 auto;
+        }
+    }
+</style>

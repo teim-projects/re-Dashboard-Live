@@ -1875,6 +1875,9 @@ def get_breakdown_hours_data(user, date_from=None, date_to=None, providers=None,
         "all_wtgs_json": json.dumps(all_wtgs),
         "monthly_cats_json": json.dumps(monthly_cats),
         "monthly_bd_json": json.dumps(monthly_bd_vals),
+        "monthly_trend_json": json.dumps([
+            {"month": m, "hours": round(monthly_bd[m], 1)} for m in sorted_months
+        ]),
         "top_causes_json": json.dumps(top_causes),
         "table_data": table_data,
         "kpi_total_hrs": int(round(total_hrs)),

@@ -66,6 +66,20 @@ RULE_BASED_MATCHES = (
     (r"\b(tower shell|nacelle frame|bedplate|foundation|anchor bolt)\b", "UMD10"),
 )
 
+SOLAR_RULE_BASED_MATCHES = (
+    (
+        r"\b(igbt|insulated gate bipolar transistor|gate drive|gate driver|driver board|smps)\b",
+        "MSA11",
+    ),
+    (r"\bdc (under voltage|over current|unbalance|output)\b", "MSA12"),
+    (r"\b(ac ct|dc ct|current transformer)\b", "MSA13"),
+    (r"\b(inverter|central inverter)\b.*\b(ac over current|power swing|trip|tripped)\b|\b(ac over current|power swing)\b", "MSA10"),
+    (r"\b(ptr|transformer|pad clamp|isolator)\b", "MSB10"),
+    (r"\b(vcb|interrupter|breaker)\b", "MSB20"),
+    (r"\b(heavy wind|heavy winds|thunder|rain|safety precaution)\b", "MXA20"),
+    (r"\b(feeder|132 kv|earth fault|e f|o c|over current|grid fluctuation|grid flactuation|bird hit|monkey)\b", "MXA10"),
+)
+
 
 def _catalog_text(entry):
     return " ".join(
@@ -112,10 +126,13 @@ def _entry_keyword_match_score(entry, text):
     return min(0.82, 0.67 + specificity * 0.03)
 
 
-def build_catalog_matcher(catalog_entries):
+def build_catalog_matcher(catalog_entries, energy_type="wind"):
     catalog_entries = list(
         catalog_entries if catalog_entries is not None else
-        RDSCatalog.objects.filter(is_active=True)
+        RDSCatalog.objects.filter(
+            is_active=True,
+            energy_type=energy_type,
+        )
     )
     if not catalog_entries:
         raise ValueError("The active RDS catalog is empty.")
@@ -146,7 +163,12 @@ def build_catalog_matcher(catalog_entries):
         if not text:
             return catalog_entries[0], 0.0
 
-        for pattern, rds_code in RULE_BASED_MATCHES:
+        rule_matches = (
+            SOLAR_RULE_BASED_MATCHES
+            if energy_type == "solar"
+            else RULE_BASED_MATCHES
+        )
+        for pattern, rds_code in rule_matches:
             entry = catalog_by_code.get(rds_code)
             if entry is not None and re.search(pattern, text):
                 return entry, 0.95
@@ -296,19 +318,41 @@ def process_classification_batch(batch_size=100):
     if not jobs:
         return {"claimed": 0, "classified": 0, "low_confidence": 0, "failed": 0}
 
-    catalog_entries = list(RDSCatalog.objects.filter(is_active=True).order_by("rds_code"))
-    matcher_error = None
-    try:
-        match_catalog = build_catalog_matcher(catalog_entries) if jobs else None
-    except Exception as error:
-        match_catalog = None
-        matcher_error = error
+    job_energy_types = {
+        job.id: (
+            "solar"
+            if re.search(r"_solar_breakdowndata$", job.table_name, re.IGNORECASE)
+            else "wind"
+        )
+        for job in jobs
+    }
+    catalog_entries_by_energy = {
+        energy_type: list(
+            RDSCatalog.objects.filter(
+                is_active=True,
+                energy_type=energy_type,
+            ).order_by("rds_code")
+        )
+        for energy_type in set(job_energy_types.values())
+    }
+    matchers = {}
+    matcher_errors = {}
+    for energy_type, catalog_entries in catalog_entries_by_energy.items():
+        try:
+            matchers[energy_type] = build_catalog_matcher(
+                catalog_entries,
+                energy_type=energy_type,
+            )
+        except Exception as error:
+            matcher_errors[energy_type] = error
+
     counts = {"claimed": len(jobs), "classified": 0, "low_confidence": 0, "failed": 0}
     for job in jobs:
         try:
-            if matcher_error:
-                raise matcher_error
-            result = _classify_job(job, match_catalog)
+            energy_type = job_energy_types[job.id]
+            if energy_type in matcher_errors:
+                raise matcher_errors[energy_type]
+            result = _classify_job(job, matchers[energy_type])
             job.status = BreakdownClassificationJob.Status.COMPLETED
             job.last_error = ""
             job.save(update_fields=["status", "last_error", "updated_at"])

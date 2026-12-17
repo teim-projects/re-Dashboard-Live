@@ -56,7 +56,8 @@ class ProviderColumnMapping(models.Model):
 
 
 class RDSCatalog(models.Model):
-    rds_code = models.CharField(max_length=50, primary_key=True, db_index=True)
+    rds_code = models.CharField(max_length=50, db_index=True)
+    energy_type = models.CharField(max_length=16, default="wind", db_index=True)
     system_code = models.CharField(max_length=10, db_index=True)
     system_name = models.CharField(max_length=150, db_index=True)
     standard_component = models.CharField(max_length=150)
@@ -69,6 +70,12 @@ class RDSCatalog(models.Model):
         db_table = "rds_catalog"
         verbose_name = "RDS-PP Master Taxonomy"
         ordering = ["system_code", "rds_code"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["energy_type", "rds_code"],
+                name="uniq_rds_energy_code",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.rds_code} - {self.standard_component}"

@@ -1,0 +1,241 @@
+{% if energy_type != "solar" %}<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>{% endif %}
+{{ prescriptive_visualizations|json_script:"prescriptive-visualizations-data" }}
+
+<style>
+    .prescriptive-chart-frame {
+        position: relative;
+        width: 100%;
+        height: 320px;
+    }
+</style>
+
+<section class="mb-4" aria-labelledby="prescriptiveVisualizationsTitle">
+    <h2 id="prescriptiveVisualizationsTitle" class="h5 fw-bold mb-3">
+        Prescriptive analysis visualisations
+    </h2>
+    <div class="row g-4 mb-4">
+        <div class="col-xl-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h3 class="h6 fw-bold">Maintenance urgency matrix</h3>
+                    <p class="small text-muted">
+                        Earlier expected failures appear to the left; higher predicted repair downtime appears higher.
+                        Red points indicate at least 70% estimated 30-day failure risk.
+                    </p>
+                    {% if prescriptive_visualizations.urgency_matrix.points %}
+                    <div class="prescriptive-chart-frame">
+                        <canvas id="prescriptiveUrgencyMatrix" aria-label="Maintenance urgency matrix by expected days to failure and repair downtime"></canvas>
+                    </div>
+                    {% else %}
+                    <p class="text-muted mb-0">The urgency matrix needs both a days-to-failure estimate and a repair-downtime estimate.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h3 class="h6 fw-bold">Actionable workload by OEM provider</h3>
+                    <p class="small text-muted">Current component recommendations grouped by predicted urgency tier.</p>
+                    {% if prescriptive_visualizations.provider_workload.labels %}
+                    <div class="prescriptive-chart-frame">
+                        <canvas id="prescriptiveProviderWorkload" aria-label="Recommended maintenance workload by provider and urgency"></canvas>
+                    </div>
+                    {% else %}
+                    <p class="text-muted mb-0">No eligible component recommendations are available.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-xl-7">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h3 class="h6 fw-bold">Downtime exposure vs intervention effort</h3>
+                    <p class="small text-muted">
+                        Risk-weighted expected repair downtime by provider (30-day failure probability × predicted repair downtime).
+                        This is an exposure estimate, not guaranteed downtime savings.
+                    </p>
+                    {% if prescriptive_visualizations.downtime_exposure.labels %}
+                    <div class="prescriptive-chart-frame">
+                        <canvas id="prescriptiveDowntimeExposure" aria-label="Risk-weighted expected repair downtime by provider"></canvas>
+                    </div>
+                    {% else %}
+                    <p class="text-muted mb-0">Downtime exposure is unavailable until both risk and repair-downtime estimates are available.</p>
+                    {% endif %}
+                    {% if not prescriptive_visualizations.downtime_exposure.effort_data_available %}
+                    <p class="small text-muted mt-2 mb-0">
+                        Preventive labor-hour and intervention-cost inputs are not present in the breakdown data, so a cost/effort comparison cannot be calculated.
+                    </p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        <div class="col-xl-5">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h3 class="h6 fw-bold">Recommended action breakdown</h3>
+                    <p class="small text-muted">Interventions grouped into immediate inspection, preventive inspection, routine monitoring, and manual review.</p>
+                    {% if prescriptive_visualizations.action_breakdown %}
+                    <div class="prescriptive-chart-frame">
+                        <canvas id="prescriptiveActionBreakdown" aria-label="Breakdown of recommended maintenance actions"></canvas>
+                    </div>
+                    {% else %}
+                    <p class="text-muted mb-0">No recommended actions are available.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const dataElement = document.getElementById("prescriptive-visualizations-data");
+    if (!dataElement || typeof Chart === "undefined") return;
+    const data = JSON.parse(dataElement.textContent || "{}");
+    const commonOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        plugins: { legend: { position: "bottom" } }
+    };
+    const makeChart = (id, config) => {
+        const element = document.getElementById(id);
+        if (element) new Chart(element, config);
+    };
+    const tierColors = {
+        High: "#dc3545",
+        Medium: "#f0ad00",
+        Low: "#198754",
+        Unscored: "#6c757d"
+    };
+
+    const urgencyMatrix = data.urgency_matrix || {};
+    const urgencyPoints = urgencyMatrix.points || [];
+    if (urgencyPoints.length) {
+        const tiers = ["High", "Medium", "Low", "Unscored"];
+        makeChart("prescriptiveUrgencyMatrix", {
+            type: "scatter",
+            data: {
+                datasets: tiers.map((tier) => ({
+                    label: tier,
+                    data: urgencyPoints
+                        .filter((point) => point.tier === tier)
+                        .map((point) => ({
+                            x: point.x,
+                            y: point.y,
+                            asset: point.asset,
+                            component: point.component,
+                            probability: point.probability
+                        })),
+                    backgroundColor: tierColors[tier],
+                    pointRadius: 6,
+                    pointHoverRadius: 8
+                }))
+            },
+            options: {
+                ...commonOptions,
+                scales: {
+                    x: {
+                        beginAtZero: true,
+                        title: { display: true, text: "Expected days until next failure" }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        title: { display: true, text: "Estimated repair downtime (hours)" }
+                    }
+                },
+                plugins: {
+                    ...commonOptions.plugins,
+                    tooltip: {
+                        callbacks: {
+                            label: (context) => {
+                                const point = context.raw;
+                                const risk = point.probability == null
+                                    ? "unscored"
+                                    : `${Math.round(point.probability * 100)}%`;
+                                return `${point.asset} · ${point.component}: ${point.x} days, ${point.y} h downtime, ${risk} risk`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    const workload = data.provider_workload || {};
+    if ((workload.labels || []).length) {
+        makeChart("prescriptiveProviderWorkload", {
+            type: "bar",
+            data: {
+                labels: workload.labels,
+                datasets: (workload.datasets || []).map((dataset) => ({
+                    label: dataset.label,
+                    data: dataset.data,
+                    backgroundColor: dataset.color,
+                    borderRadius: 3
+                }))
+            },
+            options: {
+                ...commonOptions,
+                scales: {
+                    x: { stacked: true },
+                    y: {
+                        stacked: true,
+                        beginAtZero: true,
+                        title: { display: true, text: "Recommended interventions" }
+                    }
+                }
+            }
+        });
+    }
+
+    const exposure = data.downtime_exposure || {};
+    if ((exposure.labels || []).length) {
+        makeChart("prescriptiveDowntimeExposure", {
+            type: "bar",
+            data: {
+                labels: exposure.labels,
+                datasets: [{
+                    label: "Risk-weighted expected downtime (hours)",
+                    data: exposure.values,
+                    backgroundColor: "#3178c6",
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                ...commonOptions,
+                indexAxis: "y",
+                scales: {
+                    x: {
+                        beginAtZero: true,
+                        title: { display: true, text: "Expected downtime exposure (hours)" }
+                    }
+                }
+            }
+        });
+    }
+
+    const actions = data.action_breakdown || [];
+    if (actions.length) {
+        makeChart("prescriptiveActionBreakdown", {
+            type: "doughnut",
+            data: {
+                labels: actions.map((action) => `${action.label} (${action.count})`),
+                datasets: [{
+                    data: actions.map((action) => action.count),
+                    backgroundColor: actions.map((action) => action.color),
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                ...commonOptions,
+                cutout: "62%"
+            }
+        });
+    }
+});
+</script>

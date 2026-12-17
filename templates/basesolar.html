@@ -347,7 +347,7 @@
              data-bs-toggle="collapse"
              href="#breakdownMenu"
              role="button"
-             aria-expanded="{% if request.resolver_match.url_name == 'solar_weather_breakdown_dashboard' or request.resolver_match.url_name == 'solar_brekdown_genration_whether_dashboard' or request.resolver_match.url_name == 'solar_overall_breakdown_analysis' or request.resolver_match.url_name == 'breakdown_analysis' or request.resolver_match.url_name == 'recurrence_risk' %}true{% else %}false{% endif %}">
+             aria-expanded="{% if request.resolver_match.url_name == 'solar_weather_breakdown_dashboard' or request.resolver_match.url_name == 'solar_brekdown_genration_whether_dashboard' or request.resolver_match.url_name == 'solar_overall_breakdown_analysis' or request.resolver_match.url_name == 'solar_breakdown_analysis' or request.resolver_match.url_name == 'solar_recurrence_risk' or request.resolver_match.url_name == 'solar_predictive_analysis' or request.resolver_match.url_name == 'solar_prescriptive_analysis' or request.resolver_match.url_name == 'breakdown_analysis' or request.resolver_match.url_name == 'recurrence_risk' %}true{% else %}false{% endif %}">
             <span class="modern-menu-left">
               <i class="fa-solid fa-screwdriver-wrench"></i>
               Breakdown
@@ -356,7 +356,7 @@
           </a>
 
           <div id="breakdownMenu"
-               class="collapse {% if request.resolver_match.url_name == 'solar_weather_breakdown_dashboard' or request.resolver_match.url_name == 'solar_brekdown_genration_whether_dashboard' or request.resolver_match.url_name == 'solar_overall_breakdown_analysis' or request.resolver_match.url_name == 'breakdown_analysis' or request.resolver_match.url_name == 'recurrence_risk' %}show{% endif %}">
+               class="collapse {% if request.resolver_match.url_name == 'solar_weather_breakdown_dashboard' or request.resolver_match.url_name == 'solar_brekdown_genration_whether_dashboard' or request.resolver_match.url_name == 'solar_overall_breakdown_analysis' or request.resolver_match.url_name == 'solar_breakdown_analysis' or request.resolver_match.url_name == 'solar_recurrence_risk' or request.resolver_match.url_name == 'solar_predictive_analysis' or request.resolver_match.url_name == 'solar_prescriptive_analysis' or request.resolver_match.url_name == 'breakdown_analysis' or request.resolver_match.url_name == 'recurrence_risk' %}show{% endif %}">
             <div class="modern-submenu">
               <a class="{% if request.resolver_match.url_name == 'solar_weather_breakdown_dashboard' %}active{% endif %}"
                  href="{% url 'solar_weather_breakdown_dashboard' %}">
@@ -373,15 +373,25 @@
                 <i class="fa-solid fa-chart-area"></i>
                 Overall Breakdown
               </a>
-              <a class="{% if request.resolver_match.url_name == 'breakdown_analysis' %}active{% endif %}"
-                 href="{% url 'breakdown_analysis' %}?energy=solar">
-                <i class="fa-solid fa-chart-area"></i>
+              <a class="{% if request.resolver_match.url_name == 'solar_breakdown_analysis' %}active{% endif %}"
+                 href="{% url 'solar_breakdown_analysis' %}">
+                <i class="fa-solid fa-chart-pie"></i>
                 Breakdown Analysis
               </a>
-              <a class="{% if request.resolver_match.url_name == 'recurrence_risk' %}active{% endif %}"
-                 href="{% url 'recurrence_risk' %}?energy=solar">
+              <a class="{% if request.resolver_match.url_name == 'solar_recurrence_risk' %}active{% endif %}"
+                 href="{% url 'solar_recurrence_risk' %}">
                 <i class="fa-solid fa-triangle-exclamation"></i>
                 Recurrence Risk
+              </a>
+              <a class="{% if request.resolver_match.url_name == 'solar_predictive_analysis' %}active{% endif %}"
+                 href="{% url 'solar_predictive_analysis' %}">
+                <i class="fa-solid fa-chart-line"></i>
+                Predictive Analysis
+              </a>
+              <a class="{% if request.resolver_match.url_name == 'solar_prescriptive_analysis' %}active{% endif %}"
+                 href="{% url 'solar_prescriptive_analysis' %}">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                Prescriptive Analysis
               </a>
             </div>
           </div>

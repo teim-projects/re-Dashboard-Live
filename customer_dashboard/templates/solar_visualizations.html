@@ -1,0 +1,500 @@
+{% if btype == "predictive" or btype == "prescriptive" %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endif %}
+{{ solar_visualizations|json_script:"solar-visualizations-data" }}
+
+<style>
+    .solar-chart-frame {
+        position: relative;
+        width: 100%;
+        height: 320px;
+    }
+
+    .solar-chart-frame--tall {
+        height: 380px;
+    }
+</style>
+
+{% if btype == "recurrence" %}
+<section class="card shadow-sm mb-4">
+    <div class="card-header bg-white">
+        <h2 class="h5 mb-0">Solar repeat breakdowns and weather</h2>
+    </div>
+    <div class="card-body">
+        <div class="row g-4">
+            <div class="col-xl-6">
+                <h3 class="h6 fw-bold">Repeat breakdowns by component</h3>
+                <p class="small text-muted">Shows average days between breakdowns, repeat count, lost energy and recorded weather. Weather is not necessarily the cause.</p>
+                <div class="solar-chart-frame">
+                    <canvas id="solarRecurrenceBubble" aria-label="Solar recurrence bubble chart"></canvas>
+                </div>
+            </div>
+            <div class="col-xl-6">
+                <h3 class="h6 fw-bold">Breakdowns by time of day</h3>
+                <p class="small text-muted">Breakdown start times are grouped into 30-minute periods between 06:00 and 19:00.</p>
+                <div class="solar-chart-frame">
+                    <canvas id="solarDaylightTrips" aria-label="Solar daylight trip histogram"></canvas>
+                </div>
+            </div>
+        </div>
+        <p class="small text-muted mt-3 mb-4">
+            Bubble color shows dominant recorded weather; this is descriptive and does not imply weather causation.
+        </p>
+        <h3 class="h6 fw-bold">Repeat breakdown details</h3>
+        <div class="table-responsive">
+            <table class="table table-sm table-striped align-middle">
+                <thead>
+                    <tr>
+                        <th>Equipment item</th>
+                        <th>Component</th>
+                        <th>Downtime source</th>
+                        <th>Repeat episodes</th>
+                        <th>Past 30 / 90 / 365 days</th>
+                        <th>Avg repair time (hours)</th>
+                        <th>Most common weather</th>
+                        <th>Pattern</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in solar_visualizations.recurrence.recurrence_table %}
+                    <tr>
+                        <td>{{ row.asset }}</td>
+                        <td>{{ row.rds_code }} — {{ row.component }}</td>
+                        <td>{{ row.downtime_source }}</td>
+                        <td>{{ row.episode_count }}</td>
+                        <td>{{ row.failures_last_30d }} / {{ row.failures_last_90d }} / {{ row.failures_last_365d }}</td>
+                        <td>{{ row.avg_mttr_hrs|default_if_none:"Unavailable" }}</td>
+                        <td>{{ row.dominant_weather }}</td>
+                        <td>{{ row.failure_pattern }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="8" class="text-center text-muted">No recurrence episodes are available.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+{% elif btype == "predictive" %}
+<section class="card shadow-sm mb-4">
+    <div class="card-header bg-white">
+        <h2 class="h5 mb-0">Solar component health and breakdown risk</h2>
+    </div>
+    <div class="card-body">
+        <div class="row g-3 mb-4">
+            {% for card in solar_visualizations.predictive.health_cards %}
+            <div class="col-sm-6 col-xl-4">
+                <div class="border rounded p-3 h-100">
+                    <div class="d-flex justify-content-between gap-2">
+                        <strong>{{ card.asset }}</strong>
+                    </div>
+                    <div class="small text-muted mb-2">{{ card.component }}</div>
+                    <div class="d-flex justify-content-between">
+                        <span>Health</span><strong>{{ card.health_score }}%</strong>
+                    </div>
+                    <div class="progress my-2" role="progressbar" aria-label="Asset health">
+                        <div class="progress-bar {% if card.health_score < 40 %}bg-danger{% elif card.health_score < 70 %}bg-warning{% else %}bg-success{% endif %}"
+                             style="width: {{ card.health_score }}%"></div>
+                    </div>
+                    <div class="small">Chance of breakdown in 30 days: <strong>{{ card.failure_prob_30d }}%</strong></div>
+                    <div class="small text-muted">{{ card.probability_source }}</div>
+                </div>
+            </div>
+            {% empty %}
+            <div class="col-12"><p class="text-muted mb-0">No classified solar component histories are available for scoring.</p></div>
+            {% endfor %}
+        </div>
+        <div class="row g-4">
+            <div class="col-xl-7">
+                <h3 class="h6 fw-bold">30-day breakdown chance by weather</h3>
+                <div class="solar-chart-frame">
+                    <canvas id="solarWeatherHazard" aria-label="Solar weather-conditioned risk comparison"></canvas>
+                </div>
+                <p class="small text-muted mt-2">{{ solar_visualizations.predictive.weather_hazard_comparison.basis }}</p>
+            </div>
+            <div class="col-xl-5">
+                <h3 class="h6 fw-bold">Factors linked to breakdown risk</h3>
+                <div class="solar-chart-frame">
+                    <canvas id="solarRiskDrivers" aria-label="Solar predictive risk drivers"></canvas>
+                </div>
+                <p class="small text-muted mt-2">{{ solar_visualizations.predictive.risk_driver_basis }}</p>
+            </div>
+        </div>
+    </div>
+</section>
+{% elif btype == "prescriptive" %}
+<section class="card shadow-sm mb-4">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center gap-2">
+        <h2 class="h5 mb-0">Prioritized solar maintenance tasks</h2>
+        <a class="btn btn-outline-primary btn-sm"
+           href="{% url 'solar_prescriptive_analysis' %}?{{ request.GET.urlencode }}{% if request.GET %}&{% endif %}download=csv">
+            <i class="fa-solid fa-download me-1" aria-hidden="true"></i> Download CSV
+        </a>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive mb-4">
+            <table class="table table-hover align-middle">
+                <thead>
+                    <tr>
+                        <th>Equipment item</th>
+                        <th>Component</th>
+                        <th>Weather Trigger</th>
+                        <th>Action Type</th>
+                        <th>Recommended O&amp;M Action</th>
+                        <th>Expected Downtime (h)</th>
+                        <th>MWh at Risk</th>
+                        <th>Potential savings (₹)</th>
+                        <th>Target completion</th>
+                        <th>Risk score</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in solar_visualizations.prescriptive.action_queue %}
+                    <tr>
+                        <td>{{ item.asset }}</td>
+                        <td>{{ item.component }}</td>
+                        <td>{{ item.weather_trigger }}</td>
+                        <td>{{ item.action_type }}</td>
+                        <td>{{ item.recommendation }}</td>
+                        <td>{{ item.estimated_downtime_hours|default_if_none:"Unavailable"|floatformat:2 }}</td>
+                        <td>{{ item.mwh_at_risk|default_if_none:"Unavailable"|floatformat:3 }}</td>
+                        <td>{% if item.avoidable_loss_inr != None %}₹{{ item.avoidable_loss_inr|floatformat:0 }}{% else %}Unavailable{% endif %}</td>
+                        <td>{{ item.target_sla }}</td>
+                        <td><span class="badge {% if item.risk_index >= 70 %}text-bg-danger{% elif item.risk_index >= 40 %}text-bg-warning{% else %}text-bg-success{% endif %}">{{ item.risk_index }}/100</span></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="10" class="text-center text-muted">No eligible solar work orders are available.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="row g-4 mb-4">
+            <div class="col-xl-6">
+                <h3 class="h6 fw-bold">Spare parts that may delay repairs</h3>
+                {% for item in solar_visualizations.prescriptive.spare_bottlenecks %}
+                <div class="alert alert-warning py-2">
+                    <strong>{{ item.component }}</strong>
+                    <div>{{ item.outage_count }} extended forced-major outage(s); longest {{ item.maximum_outage_days }} days.</div>
+                    <div class="small">{{ item.safety_stock_recommendation }}</div>
+                </div>
+                {% empty %}
+                <p class="small text-muted">No multi-day forced-major spare bottlenecks are present in the selected history.</p>
+                {% endfor %}
+            </div>
+            <div class="col-xl-6">
+                <h3 class="h6 fw-bold">Preventive actions by season and weather</h3>
+                <div class="row g-3">
+                    {% for playbook in solar_visualizations.prescriptive.seasonal_playbooks %}
+                    <div class="col-md-6">
+                        <div class="border rounded p-3 h-100">
+                            <strong>{{ playbook.title }}</strong>
+                            <ul class="small mb-0 mt-2">
+                                {% for action in playbook.actions %}<li>{{ action }}</li>{% endfor %}
+                            </ul>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+        <div class="row g-4">
+            <div class="col-xl-6">
+                <h3 class="h6 fw-bold">Potential 30-day savings by maintenance task</h3>
+                <div class="solar-chart-frame">
+                    <canvas id="solarPreventiveExposure" aria-label="Solar avoidable exposure chart"></canvas>
+                </div>
+            </div>
+            <div class="col-xl-6">
+                <h3 class="h6 fw-bold">Maintenance workload by site and action type</h3>
+                <div class="solar-chart-frame">
+                    <canvas id="solarPrescriptiveWorkload" aria-label="Solar maintenance workload by site and action type"></canvas>
+                </div>
+            </div>
+        </div>
+        <p class="small text-muted mt-2 mb-0">Downtime and MWh at risk are probability-weighted 30-day estimates based on the model score and available solar episode history.</p>
+    </div>
+</section>
+{% else %}
+<section class="card shadow-sm mb-4">
+    <div class="card-header bg-white">
+        <h2 class="h5 mb-0">Solar breakdown details</h2>
+    </div>
+    <div class="card-body">
+        <div class="row g-4 mb-4">
+            <div class="col-xl-6">
+                <h3 class="h6 fw-bold">Breakdowns by weather and component</h3>
+                <div class="solar-chart-frame">
+                    <canvas id="solarWeatherFaultCount" aria-label="Solar breakdown count by weather and component"></canvas>
+                </div>
+            </div>
+            <div class="col-xl-6">
+                <h3 class="h6 fw-bold">Lost energy by weather and component</h3>
+                <div class="solar-chart-frame">
+                    <canvas id="solarWeatherLostMwh" aria-label="Solar lost energy by weather and component"></canvas>
+                </div>
+            </div>
+        </div>
+        <h3 class="h6 fw-bold">Lost energy and downtime by equipment</h3>
+        <div class="solar-chart-frame solar-chart-frame--tall">
+            <canvas id="solarComponentPareto" aria-label="Solar lost energy and downtime by equipment"></canvas>
+        </div>
+        <h3 class="h6 fw-bold mt-4">Outage timeline</h3>
+        <div class="solar-chart-frame solar-chart-frame--tall">
+            <canvas id="solarOutageTimeline" aria-label="Solar outage timeline"></canvas>
+        </div>
+    </div>
+</section>
+{% endif %}
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const dataElement = document.getElementById("solar-visualizations-data");
+    if (!dataElement || typeof Chart === "undefined") return;
+    const solar = JSON.parse(dataElement.textContent || "{}");
+    const palette = ["#3178c6", "#ef9b36", "#39a875", "#8a70c4"];
+    const commonOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        plugins: { legend: { position: "bottom" } }
+    };
+    const makeChart = (id, config) => {
+        const element = document.getElementById(id);
+        if (element) {
+            new Chart(element, config);
+        }
+    };
+
+    if (solar.breakdown) {
+        const matrix = solar.breakdown.weather_fault_matrix || {};
+        const systems = matrix.systems || [];
+        const stackedDatasets = (field) => systems.map((system, index) => ({
+            label: system.label,
+            data: system[field],
+            backgroundColor: palette[index % palette.length]
+        }));
+        makeChart("solarWeatherFaultCount", {
+            type: "bar",
+            data: { labels: matrix.labels || [], datasets: stackedDatasets("fault_counts") },
+            options: {
+                ...commonOptions,
+                scales: {
+                    x: { stacked: true, title: { display: true, text: "Weather condition" } },
+                    y: { stacked: true, beginAtZero: true, title: { display: true, text: "Breakdowns" } }
+                }
+            }
+        });
+        makeChart("solarWeatherLostMwh", {
+            type: "bar",
+            data: { labels: matrix.labels || [], datasets: stackedDatasets("lost_mwh") },
+            options: {
+                ...commonOptions,
+                scales: {
+                    x: { stacked: true, title: { display: true, text: "Weather condition" } },
+                    y: { stacked: true, beginAtZero: true, title: { display: true, text: "Lost energy (MWh)" } }
+                }
+            }
+        });
+        const pareto = solar.breakdown.component_pareto || [];
+        makeChart("solarComponentPareto", {
+            type: "bar",
+            data: {
+                labels: pareto.map((item) => item.label),
+                datasets: [
+                    { label: "Lost energy (MWh)", data: pareto.map((item) => item.lost_mwh), backgroundColor: "#3178c6", xAxisID: "x" },
+                    { type: "line", label: "Downtime (hours)", data: pareto.map((item) => item.equipment_downtime_hrs), borderColor: "#ef9b36", backgroundColor: "#ef9b36", xAxisID: "xDowntime" }
+                ]
+            },
+            options: {
+                ...commonOptions,
+                indexAxis: "y",
+                scales: {
+                    x: { beginAtZero: true, title: { display: true, text: "Lost energy (MWh)" } },
+                    xDowntime: { type: "linear", position: "top", beginAtZero: true, title: { display: true, text: "Downtime (hours)" }, grid: { drawOnChartArea: false } }
+                }
+            }
+        });
+        const timeline = solar.breakdown.outage_timeline || [];
+        const categories = ["FORCED_MAJOR", "UNSCHEDULED", "EXTERNAL_FORCE_MAJEURE", "SCHEDULED"];
+        const categoryColors = {
+            FORCED_MAJOR: "#dc3545",
+            UNSCHEDULED: "#ef9b36",
+            EXTERNAL_FORCE_MAJEURE: "#6c8ebf",
+            SCHEDULED: "#39a875"
+        };
+        const timelineData = categories.map((category) => ({
+            label: {
+                FORCED_MAJOR: "Major forced outage",
+                UNSCHEDULED: "Unscheduled outage",
+                EXTERNAL_FORCE_MAJEURE: "External event",
+                SCHEDULED: "Scheduled outage"
+            }[category],
+            backgroundColor: categoryColors[category],
+            data: timeline.filter((item) => item.event_category === category).map((item) => ({
+                x: [
+                    new Date(item.start_date + "T00:00:00").getTime(),
+                    new Date(item.end_date + "T00:00:00").getTime() + 86400000
+                ],
+                y: item.label
+            }))
+        }));
+        makeChart("solarOutageTimeline", {
+            type: "bar",
+            data: { datasets: timelineData },
+            options: {
+                ...commonOptions,
+                indexAxis: "y",
+                parsing: { xAxisKey: "x", yAxisKey: "y" },
+                scales: {
+                    x: { type: "linear", ticks: { callback: (value) => new Date(value).toLocaleDateString() } },
+                    y: { type: "category" }
+                },
+                plugins: { ...commonOptions.plugins, tooltip: { callbacks: { label: (context) => `${context.dataset.label}: ${context.raw.y}` } } }
+            }
+        });
+    }
+
+    if (solar.recurrence) {
+        const bubbles = solar.recurrence.bubble_matrix || [];
+        makeChart("solarRecurrenceBubble", {
+            type: "bubble",
+            data: {
+                datasets: [{
+                    label: "Equipment items",
+                    data: bubbles.map((item) => ({
+                        x: item.mtbf_days || 0,
+                        y: item.failures_90d,
+                        r: Math.max(5, Math.sqrt(item.lost_mwh || 0) * 5),
+                        asset: item.asset,
+                        component: item.component,
+                        weather: item.weather,
+                        lostMwh: item.lost_mwh
+                    })),
+                    backgroundColor: bubbles.map((item) => item.weather_class === "rainy"
+                        ? "rgba(70, 116, 190, .65)"
+                        : item.weather_class === "dry"
+                            ? "rgba(230, 160, 55, .65)"
+                            : "rgba(130, 140, 150, .65)")
+                }]
+            },
+            options: {
+                ...commonOptions,
+                scales: {
+                    x: { beginAtZero: true, title: { display: true, text: "Average days between breakdowns" } },
+                    y: { beginAtZero: true, title: { display: true, text: "Breakdowns in last 90 days" } }
+                },
+                plugins: { ...commonOptions.plugins, tooltip: { callbacks: { label: (context) => {
+                    const point = context.raw;
+                    return `${point.asset} — ${point.component}; ${point.weather}; ${point.lostMwh} MWh lost`;
+                } } } }
+            }
+        });
+        const histogram = solar.recurrence.daylight_trip_histogram || {};
+        makeChart("solarDaylightTrips", {
+            type: "bar",
+            data: {
+                labels: histogram.labels || [],
+                datasets: [{ label: "Breakdowns", data: histogram.counts || [], backgroundColor: histogram.colors || [] }]
+            },
+            options: {
+                ...commonOptions,
+                scales: {
+                    x: { title: { display: true, text: "Time of day" } },
+                    y: { beginAtZero: true, title: { display: true, text: "Breakdowns" } }
+                }
+            }
+        });
+    }
+
+    if (solar.predictive) {
+        const hazard = solar.predictive.weather_hazard_comparison || {};
+        makeChart("solarWeatherHazard", {
+            type: "bar",
+            data: {
+                labels: hazard.labels || [],
+                datasets: (hazard.datasets || []).map((dataset, index) => ({
+                    label: dataset.label,
+                    data: dataset.probabilities,
+                    backgroundColor: palette[index]
+                }))
+            },
+            options: {
+                ...commonOptions,
+                scales: {
+                    x: { title: { display: true, text: "Equipment item" } },
+                    y: { beginAtZero: true, max: 100, title: { display: true, text: "Breakdown chance in 30 days (%)" } }
+                }
+            }
+        });
+        const drivers = solar.predictive.risk_drivers || [];
+        makeChart("solarRiskDrivers", {
+            type: "bar",
+            data: {
+                labels: drivers.map((item) => ({
+                    "Rolling 90D Repeat Trips": "Repeat breakdowns (90 days)",
+                    "Rainy-Day Fault Ratio": "Breakdowns on rainy days",
+                    "Previous Episode MTTR": "Previous repair time"
+                })[item.label] || item.label),
+                datasets: [{
+                    label: "Risk indicator",
+                    data: drivers.map((item) => item.score),
+                    backgroundColor: "#3178c6",
+                    displayValues: drivers.map((item) => item.display_value)
+                }]
+            },
+            options: {
+                ...commonOptions,
+                indexAxis: "y",
+                scales: { x: { beginAtZero: true, max: 100, title: { display: true, text: "Indicator score (0-100)" } } },
+                plugins: { ...commonOptions.plugins, tooltip: { callbacks: { label: (context) => `${context.dataset.displayValues[context.dataIndex]} (score ${context.raw}/100)` } } }
+            }
+        });
+    }
+
+    if (solar.prescriptive) {
+        const exposure = solar.prescriptive.preventive_exposure || [];
+        makeChart("solarPreventiveExposure", {
+            type: "bar",
+            data: {
+                labels: exposure.map((item) => item.label),
+                datasets: [{
+                    label: "Potential savings in 30 days (₹)",
+                    data: exposure.map((item) => item.avoidable_loss_inr),
+                    backgroundColor: "#39a875"
+                }]
+            },
+            options: {
+                ...commonOptions,
+                indexAxis: "y",
+                scales: { x: { beginAtZero: true } }
+            }
+        });
+        const workload = solar.prescriptive.workload_by_site || {};
+        if ((workload.labels || []).length) {
+            const actionColors = ["#dc3545", "#f0ad00", "#198754", "#3178c6"];
+            makeChart("solarPrescriptiveWorkload", {
+                type: "bar",
+                data: {
+                    labels: workload.labels,
+                    datasets: (workload.datasets || []).map((dataset, index) => ({
+                        label: dataset.label,
+                        data: dataset.data,
+                        backgroundColor: actionColors[index % actionColors.length]
+                    }))
+                },
+                options: {
+                    ...commonOptions,
+                    scales: {
+                        x: { stacked: true },
+                        y: {
+                            stacked: true,
+                            beginAtZero: true,
+                            title: { display: true, text: "Recommended work orders" }
+                        }
+                    }
+                }
+            });
+        }
+    }
+});
+</script>

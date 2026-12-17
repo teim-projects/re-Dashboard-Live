@@ -1,0 +1,145 @@
+{% extends "basewind.html" %}
+{% block title %}Prescriptive Analysis{% endblock %}
+
+{% block content %}
+{% include "analysis_filter_styles.html" %}
+<div class="container-fluid py-4" style="margin-top: 60px;">
+    <div class="mb-4">
+        <div>
+            <h1 class="h3 fw-bold mb-1">Prescriptive Analysis</h1>
+            <p class="text-muted mb-0">
+                Recommended maintenance actions based on predicted failure and downtime risk.
+            </p>
+        </div>
+        <form method="get" action="{% url 'prescriptive_analysis' %}" class="analysis-filter-shell analysis-filter-toolbar mt-3">
+            <input type="hidden" name="energy_type" value="{{ energy_type }}">
+            <div class="analysis-filter-pill">
+                <i class="fa-solid fa-bullseye text-primary" aria-hidden="true"></i>
+                <label for="predictionTarget">Decision target</label>
+                <select id="predictionTarget" name="target" class="analysis-filter-control">
+                    <option value="next_tbf_days" {% if regression_target == "next_tbf_days" %}selected{% endif %}>
+                        Time to next failure
+                    </option>
+                    <option value="predicted_mttr_hrs" {% if regression_target == "predicted_mttr_hrs" %}selected{% endif %}>
+                        Repair downtime
+                    </option>
+                </select>
+            </div>
+            {% include "analysis_scope_filters.html" %}
+            <div class="analysis-filter-actions">
+                <button type="submit" class="analysis-filter-action analysis-filter-apply">
+                    <i class="fa-solid fa-filter" aria-hidden="true"></i> Update
+                </button>
+                <a href="{% url 'prescriptive_analysis' %}" class="analysis-filter-action analysis-filter-reset">
+                    <i class="fa-solid fa-rotate" aria-hidden="true"></i> Reset
+                </a>
+            </div>
+        </form>
+    </div>
+
+    {% if error_msg %}
+    <div class="alert alert-warning" role="alert">{{ error_msg }}</div>
+    {% endif %}
+
+    {% if management_kpis %}
+    <div class="row g-3 mb-4">
+        {% for kpi in management_kpis %}
+        <div class="col-sm-6 col-xl-3">
+            <div class="card h-100 shadow-sm border-0 border-start border-4 border-{{ kpi.border_style }}">
+                <div class="card-body">
+                    <div class="small text-muted mb-2">{{ kpi.label }}</div>
+                    <div class="fs-3 fw-bold text-{{ kpi.value_style }}">
+                        {{ kpi.value }}
+                        {% if kpi.unit %}<span class="fs-6 fw-normal">{{ kpi.unit }}</span>{% endif %}
+                    </div>
+                    <div class="small text-muted mt-2">{{ kpi.caption }}</div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% include "solar_analysis_summary.html" %}
+    {% include "prescriptive_visualizations.html" %}
+
+    {% if classifier_status or regression_status %}
+    {% if classifier_status != "Trained" or regression_status != "Trained" %}
+    <div class="alert alert-info" role="status">
+        {% if classifier_status != "Trained" %}<div>{{ classifier_status }}</div>{% endif %}
+        {% if regression_status != "Trained" %}<div>{{ regression_status }}</div>{% endif %}
+    </div>
+    {% endif %}
+    {% endif %}
+
+    {% if energy_type != "solar" %}
+    <section class="card shadow-sm">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center gap-2">
+            <h2 class="h5 mb-0">Recommended actions</h2>
+            <a class="btn btn-outline-primary btn-sm"
+               href="{% url 'prescriptive_analysis' %}?{{ request.GET.urlencode }}{% if request.GET %}&{% endif %}download=csv">
+                <i class="fa-solid fa-download me-1" aria-hidden="true"></i> Download CSV
+            </a>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>{% if energy_type == "solar" %}Solar asset{% else %}Asset / WTG{% endif %}</th>
+                        <th>Provider</th>
+                        <th>Component</th>
+                        <th>Latest failure</th>
+                        {% if energy_type == "solar" %}<th>Prescriptive Risk Index</th>{% endif %}
+                        <th>30-day failure probability</th>
+                        <th>{{ regression_label|default:"Expected next-failure value" }}</th>
+                        <th>Prescriptive recommendation</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for prediction in predictions %}
+                    <tr>
+                        <td class="fw-semibold">{{ prediction.asset }}</td>
+                        <td>{{ prediction.provider }}</td>
+                        <td>{{ prediction.component|default:"Unclassified component" }}</td>
+                        <td>{{ prediction.date }}</td>
+                        {% if energy_type == "solar" %}
+                        <td><span class="badge {% if prediction.risk_index >= 70 %}text-bg-danger{% elif prediction.risk_index >= 40 %}text-bg-warning{% else %}text-bg-success{% endif %}">{{ prediction.risk_index|default:"0" }}/100</span></td>
+                        {% endif %}
+                        <td>
+                            {% if prediction.probability != None %}
+                                <span class="badge {% if prediction.probability >= high_risk_threshold %}text-bg-danger{% elif prediction.probability >= 0.4 %}text-bg-warning{% else %}text-bg-success{% endif %}">
+                                    {{ prediction.probability_percent|floatformat:0 }}%
+                                </span>
+                            {% else %}Not available{% endif %}
+                        </td>
+                        <td>
+                            {% if prediction.predicted_value != None %}
+                                {{ prediction.predicted_value }} {{ regression_unit }}
+                            {% else %}Not available{% endif %}
+                        </td>
+                        <td>
+                            {% if energy_type == "solar" %}
+                                <span class="fw-semibold">{{ prediction.recommendation }}</span>
+                            {% elif prediction.probability != None and prediction.probability >= high_risk_threshold %}
+                                <span class="fw-semibold text-danger">Prioritize inspection and prepare corrective maintenance.</span>
+                            {% elif prediction.probability != None and prediction.probability >= 0.4 %}
+                                <span class="fw-semibold text-warning">Schedule condition monitoring and a preventive inspection.</span>
+                            {% else %}
+                                <span class="fw-semibold text-success">Continue routine monitoring and standard maintenance.</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="{% if energy_type == 'solar' %}8{% else %}7{% endif %}" class="text-center text-muted py-4">
+                            No eligible, classified component histories are available.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}

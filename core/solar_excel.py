@@ -100,7 +100,7 @@ def find_data_start(df: pd.DataFrame, is_solar: bool = False) -> int:
     return 0
 
 
-def _resolve_solar_columns(raw_df: pd.DataFrame, start_row: int):
+def _resolve_solar_columns(raw_df: pd.DataFrame, start_row: int, preserve_display_headers: bool = False):
     """
     Build clean column names for a Solar sheet, combining sub-headers at
     `start_row` with merged group headers in rows `0 .. start_row - 1`.
@@ -162,9 +162,9 @@ def _resolve_solar_columns(raw_df: pd.DataFrame, start_row: int):
                 else:
                     resolved = f"{sub_clean}_{above_carried_clean}"
             else:
-                resolved = sub_clean
+                resolved = sub_txt if preserve_display_headers else sub_clean
         elif above_direct_clean:
-            resolved = above_direct_clean
+            resolved = direct_above[c] if preserve_display_headers else above_direct_clean
         else:
             # Blank separator / trailing unnamed column
             continue
@@ -183,7 +183,17 @@ def _resolve_solar_columns(raw_df: pd.DataFrame, start_row: int):
     return keep_indices, col_names
 
 
-def extract_solar_dataframe(raw_df: pd.DataFrame) -> pd.DataFrame:
+def _attach_solar_banner_location(data_df: pd.DataFrame, raw_df: pd.DataFrame, start_row: int):
+    try:
+        from accounts.breakdown_mapping import extract_solar_banner_location
+        data_df.attrs["solar_banner_location"] = extract_solar_banner_location(
+            raw_df.iloc[:start_row].itertuples(index=False, name=None)
+        )
+    except Exception:
+        pass
+
+
+def extract_solar_dataframe(raw_df: pd.DataFrame, preserve_display_headers: bool = False) -> pd.DataFrame:
     """
     Convert a headerless raw DataFrame (header=None) from a Solar Excel/CSV
     sheet into a cleanly column-named DataFrame ready for DB schema or insert.
@@ -192,7 +202,9 @@ def extract_solar_dataframe(raw_df: pd.DataFrame) -> pd.DataFrame:
         return pd.DataFrame()
 
     start_row = find_data_start(raw_df, is_solar=True)
-    keep_indices, col_names = _resolve_solar_columns(raw_df, start_row)
+    keep_indices, col_names = _resolve_solar_columns(
+        raw_df, start_row, preserve_display_headers=preserve_display_headers
+    )
 
     if not keep_indices:
         return pd.DataFrame()
@@ -200,10 +212,11 @@ def extract_solar_dataframe(raw_df: pd.DataFrame) -> pd.DataFrame:
     data_df = raw_df.iloc[start_row + 1:, keep_indices].copy()
     data_df.columns = col_names
     data_df = data_df.dropna(how="all").reset_index(drop=True)
+    _attach_solar_banner_location(data_df, raw_df, start_row)
     return data_df
 
 
-def read_excel_sheets(file_path: str, ext: str, is_solar: bool = False) -> dict:
+def read_excel_sheets(file_path: str, ext: str, is_solar: bool = False, preserve_display_headers: bool = False) -> dict:
     """
     Read multi-sheet Excel, CSV, or HTML-disguised XLS files cleanly.
     When `is_solar=True`, handles multi-row merged headers and drops blank
@@ -214,7 +227,7 @@ def read_excel_sheets(file_path: str, ext: str, is_solar: bool = False) -> dict:
     if ext == ".csv":
         raw_df = pd.read_csv(file_path, header=None)
         if is_solar:
-            return {"main": extract_solar_dataframe(raw_df)}
+            return {"main": extract_solar_dataframe(raw_df, preserve_display_headers=preserve_display_headers)}
         start_row = find_data_start(raw_df, is_solar=False)
         return {"main": pd.read_csv(file_path, header=start_row)}
 
@@ -224,7 +237,7 @@ def read_excel_sheets(file_path: str, ext: str, is_solar: bool = False) -> dict:
     if b"<html" in start_bytes or b"<table" in start_bytes:
         raw_df = pd.read_html(file_path, header=None)[0]
         if is_solar:
-            return {"main": extract_solar_dataframe(raw_df)}
+            return {"main": extract_solar_dataframe(raw_df, preserve_display_headers=preserve_display_headers)}
         start_row = find_data_start(raw_df, is_solar=False)
         df = raw_df.iloc[start_row:].reset_index(drop=True)
         df.columns = [clean_col_name(c) or f"col_{idx}" for idx, c in enumerate(df.iloc[0])]
@@ -248,12 +261,14 @@ def read_excel_sheets(file_path: str, ext: str, is_solar: bool = False) -> dict:
         if raw_df is None or raw_df.empty:
             continue
         if is_solar and "breakdown" not in str(sheet_name).lower():
-            cleaned = extract_solar_dataframe(raw_df)
+            cleaned = extract_solar_dataframe(raw_df, preserve_display_headers=preserve_display_headers)
             if not cleaned.empty or len(cleaned.columns) > 0:
                 cleaned_sheets[sheet_name] = cleaned
         else:
             start_row = find_data_start(raw_df, is_solar=is_solar)
             df = pd.read_excel(file_path, sheet_name=sheet_name, engine=engine, header=start_row)
+            if is_solar:
+                _attach_solar_banner_location(df, raw_df, start_row)
             cleaned_sheets[sheet_name] = df
 
     return cleaned_sheets

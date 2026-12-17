@@ -1,0 +1,99 @@
+{% if btype == "recurrence" %}
+<div class="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3 mb-4 recurrence-risk-cards">
+    {% for card in risk_cards %}
+    <div class="col">
+        <section class="risk-tier-card risk-{{ card.style }}">
+            <div class="risk-tier-icon" aria-hidden="true">
+                {% if card.style == "critical" %}
+                <i class="fa-solid fa-triangle-exclamation"></i>
+                {% elif card.style == "high" %}
+                <i class="fa-solid fa-arrow-trend-up"></i>
+                {% elif card.style == "moderate" %}
+                <i class="fa-solid fa-gauge-high"></i>
+                {% else %}
+                <i class="fa-solid fa-circle-check"></i>
+                {% endif %}
+            </div>
+            <div class="risk-tier-label">{% if card.style == "critical" %}Critical{% elif card.style == "high" %}High{% elif card.style == "moderate" %}Moderate{% else %}Low{% endif %}</div>
+            <div class="risk-tier-count">{{ card.count }}</div>
+            <div class="risk-tier-caption">{% if energy_type == "solar" %}Solar Assets{% else %}WTGs{% endif %}</div>
+        </section>
+    </div>
+    {% endfor %}
+</div>
+<p class="small text-muted mb-4">
+    Each {% if energy_type == "solar" %}solar asset{% else %}WTG{% endif %} is counted once under its highest recurrence risk tier for the selected filters.
+</p>
+{% else %}
+<!-- KPI CARDS -->
+<div class="row g-4 mb-3">
+    <div class="col-md-3">
+        <div class="kpi-card">
+            <div class="icon-wrapper blue">
+                <i class="fa-solid fa-bell"></i>
+            </div>
+            <h3>{{ total_alerts }}</h3>
+            <p>{% if btype == "extended" %}Long breakdowns{% elif btype == "recurrence" %}Breakdowns reviewed{% else %}Repeat breakdowns{% endif %}</p>
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="kpi-card">
+            <div class="icon-wrapper red">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            {% if btype == "extended" %}
+                <h3>{{ threshold_display }}</h3>
+                <p>Duration limit for this component</p>
+            {% elif btype == "recurrence" %}
+                <h3>{{ risk_counts.CRITICAL_RECURRENCE|default:0 }}</h3>
+                <p>Critical-risk assets</p>
+            {% else %}
+                <h3>{{ severity_filter|default:"All" }}</h3>
+                <p>Selected breakdown severity</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="col-md-3">
+        <div class="kpi-card">
+            <div class="icon-wrapper green">
+                <i class="fa-solid fa-wind"></i>
+            </div>
+            <h3>{{ affected_wtgs }}</h3>
+            <p>Assets affected</p>
+        </div>
+    </div>
+
+    {% if chart_data %}
+        {% with chart_data|dictsort:"1" as sorted_wtgs %}
+            {% with top=sorted_wtgs|last %}
+                <div class="col-md-3">
+                    <div class="kpi-card">
+                        <div class="icon-wrapper purple">
+                            <i class="fa-solid fa-tower-broadcast"></i>
+                        </div>
+                        {% if most_repetitive_wtg %}
+                            <h3>{% if energy_type == "solar" %}Solar Asset{% else %}WTG{% endif %} {{ most_repetitive_wtg }}</h3>
+                            <p>{% if btype == "extended" %}Extended events{% elif btype == "recurrence" %}Events{% else %}Repetitions{% endif %}: {{ most_repetitions }}</p>
+                        {% else %}
+                            <h3>–</h3>
+                            <p>{% if btype == "extended" %}No long breakdowns{% else %}No repeat breakdowns{% endif %}</p>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endwith %}
+        {% endwith %}
+    {% else %}
+        <div class="col-md-3">
+            <div class="kpi-card">
+                <div class="icon-wrapper purple">
+                    <i class="fa-solid fa-tower-broadcast"></i>
+                </div>
+                <h3>0</h3>
+                <p>{% if btype == "extended" %}No long breakdowns{% else %}No repeat breakdowns{% endif %}</p>
+            </div>
+        </div>
+    {% endif %}
+</div>
+{% endif %}
