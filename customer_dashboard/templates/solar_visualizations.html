@@ -16,33 +16,56 @@
 </style>
 
 {% if btype == "recurrence" %}
-<section class="card shadow-sm mb-4">
-    <div class="card-header bg-white">
-        <h2 class="h5 mb-0">Solar repeat breakdowns and weather</h2>
-    </div>
-    <div class="card-body">
-        <div class="row g-4">
-            <div class="col-xl-6">
-                <h3 class="h6 fw-bold">Repeat breakdowns by component</h3>
-                <p class="small text-muted">Shows average days between breakdowns, repeat count, lost energy and recorded weather. Weather is not necessarily the cause.</p>
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+    <h5 class="fw-bold text-dark mb-0">Solar repeat breakdowns and weather</h5>
+    <small class="text-muted">Repeat breakdown patterns, time-of-day distribution &amp; equipment history</small>
+</div>
+<div class="row g-4 mb-4">
+    <div class="col-xl-6">
+        <section class="visual-card h-100 mb-0">
+            <div class="visual-card-header d-flex justify-content-between align-items-center gap-2">
+                <div>
+                    <h5 class="fw-bold text-dark mb-0">Repeat breakdowns by component</h5>
+                    <small class="text-muted">Average days between breakdowns, repeat count, lost energy &amp; weather</small>
+                </div>
+                <span class="badge bg-primary-subtle text-primary px-3 py-1 fw-bold">Pattern</span>
+            </div>
+            <div class="card-body p-3">
                 <div class="solar-chart-frame">
                     <canvas id="solarRecurrenceBubble" aria-label="Solar recurrence bubble chart"></canvas>
                 </div>
+                <small class="text-muted d-block mt-2">Bubble color shows dominant recorded weather; this is descriptive and does not imply weather causation.</small>
             </div>
-            <div class="col-xl-6">
-                <h3 class="h6 fw-bold">Breakdowns by time of day</h3>
-                <p class="small text-muted">Breakdown start times are grouped into 30-minute periods between 06:00 and 19:00.</p>
+        </section>
+    </div>
+    <div class="col-xl-6">
+        <section class="visual-card h-100 mb-0">
+            <div class="visual-card-header d-flex justify-content-between align-items-center gap-2">
+                <div>
+                    <h5 class="fw-bold text-dark mb-0">Breakdowns by time of day</h5>
+                    <small class="text-muted">Breakdown start times grouped into 30-minute windows (06:00–19:00)</small>
+                </div>
+                <span class="badge bg-success-subtle text-success px-3 py-1 fw-bold">Daylight</span>
+            </div>
+            <div class="card-body p-3">
                 <div class="solar-chart-frame">
                     <canvas id="solarDaylightTrips" aria-label="Solar daylight trip histogram"></canvas>
                 </div>
             </div>
+        </section>
+    </div>
+</div>
+<section class="visual-card mb-4">
+    <div class="visual-card-header d-flex justify-content-between align-items-center gap-2">
+        <div>
+            <h5 class="fw-bold text-dark mb-0">Repeat breakdown details</h5>
+            <small class="text-muted">Equipment-level repeat counts, repair durations, and dominant weather conditions</small>
         </div>
-        <p class="small text-muted mt-3 mb-4">
-            Bubble color shows dominant recorded weather; this is descriptive and does not imply weather causation.
-        </p>
-        <h3 class="h6 fw-bold">Repeat breakdown details</h3>
+        <span class="badge bg-warning-subtle text-warning px-3 py-1 fw-bold">History</span>
+    </div>
+    <div class="card-body p-3">
         <div class="table-responsive">
-            <table class="table table-sm table-striped align-middle">
+            <table class="table table-hover align-middle mb-0">
                 <thead>
                     <tr>
                         <th>Equipment item</th>
@@ -58,17 +81,17 @@
                 <tbody>
                     {% for row in solar_visualizations.recurrence.recurrence_table %}
                     <tr>
-                        <td>{{ row.asset }}</td>
-                        <td>{{ row.rds_code }} — {{ row.component }}</td>
+                        <td class="fw-semibold text-dark">{{ row.asset }}</td>
+                        <td><span class="badge bg-light text-secondary border font-monospace me-1">{{ row.rds_code }}</span>{{ row.component }}</td>
                         <td>{{ row.downtime_source }}</td>
-                        <td>{{ row.episode_count }}</td>
-                        <td>{{ row.failures_last_30d }} / {{ row.failures_last_90d }} / {{ row.failures_last_365d }}</td>
-                        <td>{{ row.avg_mttr_hrs|default_if_none:"Unavailable" }}</td>
+                        <td><span class="badge bg-primary-subtle text-primary rounded-pill px-2 py-1">{{ row.episode_count }}</span></td>
+                        <td class="font-monospace">{{ row.failures_last_30d }} / {{ row.failures_last_90d }} / {{ row.failures_last_365d }}</td>
+                        <td class="font-monospace">{{ row.avg_mttr_hrs|default_if_none:"Unavailable" }}</td>
                         <td>{{ row.dominant_weather }}</td>
                         <td>{{ row.failure_pattern }}</td>
                     </tr>
                     {% empty %}
-                    <tr><td colspan="8" class="text-center text-muted">No recurrence episodes are available.</td></tr>
+                    <tr><td colspan="8" class="text-center text-muted py-4">No recurrence episodes are available.</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
@@ -473,24 +496,26 @@ document.addEventListener("DOMContentLoaded", function () {
                     data: bubbles.map((item) => ({
                         x: item.mtbf_days || 0,
                         y: item.failures_90d,
-                        r: Math.max(5, Math.sqrt(item.lost_mwh || 0) * 5),
+                        r: Math.max(7, Math.sqrt(item.lost_mwh || 0) * 5.5),
                         asset: item.asset,
                         component: item.component,
                         weather: item.weather,
                         lostMwh: item.lost_mwh
                     })),
                     backgroundColor: bubbles.map((item) => item.weather_class === "rainy"
-                        ? "rgba(70, 116, 190, .65)"
+                        ? "rgba(69, 202, 255, 0.85)"
                         : item.weather_class === "dry"
-                            ? "rgba(230, 160, 55, .65)"
-                            : "rgba(130, 140, 150, .65)")
+                            ? "rgba(255, 204, 77, 0.88)"
+                            : "rgba(148, 163, 255, 0.85)"),
+                    borderColor: "#ffffff",
+                    borderWidth: 2
                 }]
             },
             options: {
                 ...commonOptions,
                 scales: {
-                    x: { beginAtZero: true, title: { display: true, text: "Average days between breakdowns" } },
-                    y: { beginAtZero: true, title: { display: true, text: "Breakdowns in last 90 days" } }
+                    x: { beginAtZero: true, grid: gridStyle, ticks: tickStyle, title: { display: true, text: "Average days between breakdowns", color: "#64748b" } },
+                    y: { beginAtZero: true, grid: gridStyle, ticks: { ...tickStyle, precision: 0 }, title: { display: true, text: "Breakdowns in last 90 days", color: "#64748b" } }
                 },
                 plugins: { ...commonOptions.plugins, tooltip: { callbacks: { label: (context) => {
                     const point = context.raw;
@@ -499,17 +524,25 @@ document.addEventListener("DOMContentLoaded", function () {
             }
         });
         const histogram = solar.recurrence.daylight_trip_histogram || {};
+        const tripCounts = histogram.counts || [];
         makeChart("solarDaylightTrips", {
             type: "bar",
             data: {
                 labels: histogram.labels || [],
-                datasets: [{ label: "Breakdowns", data: histogram.counts || [], backgroundColor: histogram.colors || [] }]
+                datasets: [{
+                    label: "Breakdowns",
+                    data: tripCounts,
+                    backgroundColor: tripCounts.map((_, index) => palette[index % palette.length]),
+                    borderWidth: 0,
+                    borderRadius: 10,
+                    borderSkipped: false
+                }]
             },
             options: {
                 ...commonOptions,
                 scales: {
-                    x: { title: { display: true, text: "Time of day" } },
-                    y: { beginAtZero: true, title: { display: true, text: "Breakdowns" } }
+                    x: { grid: { display: false }, ticks: tickStyle, title: { display: true, text: "Time of day", color: "#64748b" } },
+                    y: { beginAtZero: true, grid: gridStyle, ticks: { ...tickStyle, precision: 0 }, title: { display: true, text: "Breakdowns", color: "#64748b" } }
                 }
             }
         });

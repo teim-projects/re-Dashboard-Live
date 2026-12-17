@@ -2,6 +2,25 @@
 {% load custom_filters %}
 {% block title %}{% if request.resolver_match.url_name == "solar_recurrence_risk" %}Recurrence Risk{% else %}Smart Breakdown Intelligence{% endif %}{% endblock %}
 
+{% block style_css %}
+{% include "includes/solar_theme_css.html" %}
+<style>
+  .srr-hero-card {
+    background: linear-gradient(135deg, #ffffff 0%, #fff7ed 48%, #f0f9ff 100%);
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    padding: 1.35rem 1.65rem;
+    margin-bottom: 1.25rem;
+    box-shadow: 0 8px 24px -6px rgba(99, 102, 241, 0.08);
+  }
+  .srr-pill-active {
+    background: #eff6ff !important;
+    border-color: #93c5fd !important;
+    color: #1d4ed8 !important;
+  }
+</style>
+{% endblock %}
+
 {% block content %}
 
 <!-- Load FontAwesome for icons -->
@@ -10,32 +29,124 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 {% include "analysis_filter_styles.html" %}
 
-<div class="container-fluid py-4" style="font-family: 'Inter', sans-serif; margin-top: 60px;" >
+<div class="container-fluid solar-page-wrap">
+
+    <!-- HERO HEADER -->
+    <div class="srr-hero-card">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <div class="d-flex align-items-center gap-2 mb-1">
+            <span class="badge bg-warning-subtle text-warning fw-bold px-2 py-1" style="font-size: 11px;">
+              <i class="fa-solid fa-triangle-exclamation me-1"></i> SOLAR RECURRENCE INTELLIGENCE
+            </span>
+            <span class="text-muted small">Repeat Failure Risk &amp; Exposure</span>
+          </div>
+          <h3 class="fw-bold text-dark mt-1 mb-1">Recurrence Risk</h3>
+          <p class="text-muted small mb-0">Asset recurrence tiers, OEM distribution, daylight breakdown frequency &amp; repeat component patterns</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{% url 'solar_breakdown_analysis' %}" class="btn btn-sm btn-outline-dark rounded-pill px-3 fw-semibold">
+            <i class="fa-solid fa-chart-pie me-1"></i> Breakdown Analysis
+          </a>
+          <a href="{% url 'solar_predictive_analysis' %}" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+            <i class="fa-solid fa-chart-line me-1"></i> Predictive
+          </a>
+          <a href="{% url 'solar_prescriptive_analysis' %}" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-semibold">
+            <i class="fa-solid fa-wand-magic-sparkles me-1"></i> Prescriptive
+          </a>
+        </div>
+      </div>
+    </div>
 
     {% if error_msg %}
-    <div class="alert alert-warning" role="alert">{{ error_msg }}</div>
+    <div class="alert alert-warning rounded-4 border shadow-sm" role="alert">{{ error_msg }}</div>
     {% endif %}
 
-    <!-- PAGE TITLE -->
-    <!-- <h1 class="fw-bold text-center mb-2 page-title" style="color:#2c3e50;">Smart Breakdown Intelligence</h1>
-    <p class="text-center text-muted mb-5 page-subtitle">
-        ML-powered repetitive breakdown detection & severity classification
-    </p> -->
-
 <!-- ============================
-     MODERN FILTER SECTION
+     UNIFIED SOLAR FILTER BAR (Matches other Solar pages)
 ============================= -->
-<div class="analysis-filter-shell mb-4">
-    <form method="GET" id="filtersForm" class="analysis-filter-toolbar recurrence-risk-filter-toolbar">
-        <input type="hidden" name="energy_type" value="{{ energy_type }}">
+<div class="solar-filter-container mb-3">
+  <form method="GET" id="filtersForm">
+    <input type="hidden" name="energy_type" value="{{ energy_type }}">
+    {% for field in recurrence_filter_fields %}
+    <input type="hidden" id="srrInput_{{ field }}" name="{{ field }}" value="{{ selected_recurrence_filters|get_item:field }}">
+    {% endfor %}
 
-        {% include "analysis_recurrence_filters.html" %}
-        <a href="{% url 'solar_recurrence_risk' %}" class="analysis-filter-action analysis-filter-reset">
-            <i class="fa-solid fa-rotate" aria-hidden="true"></i> Reset
-        </a>
-    </form>
-    <small class="d-block text-muted mt-2">Filters combine together; values missing from uploaded data can be selected as Unknown / Not provided.</small>
+    <div class="d-flex flex-wrap align-items-center justify-content-end gap-2 p-2 bg-white rounded-4 border shadow-sm">
+      {% for field in recurrence_filter_fields %}
+      {% with selected_val=selected_recurrence_filters|get_item:field %}
+      <button type="button"
+        class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1 shadow-sm bg-white{% if selected_val %} srr-pill-active{% endif %}"
+        data-bs-toggle="modal" data-bs-target="#srrScopeModal_{{ field }}" data-toggle="modal" data-target="#srrScopeModal_{{ field }}">
+        {% if field == "provider" %}<i class="fa-solid fa-industry text-info me-1" aria-hidden="true"></i> OEM Provider
+        {% elif field == "state" %}<i class="fa-solid fa-map-location-dot text-warning me-1" aria-hidden="true"></i> State
+        {% elif field == "site" %}<i class="fa-solid fa-map-pin text-danger me-1" aria-hidden="true"></i> Site
+        {% elif field == "equipment_unit" %}<i class="fa-solid fa-solar-panel text-secondary me-1" aria-hidden="true"></i> {% if energy_type == "solar" %}Solar Location{% else %}Equipment Unit{% endif %}
+        {% else %}<i class="fa-solid fa-fan text-success me-1" aria-hidden="true"></i> WTG
+        {% endif %}
+      </button>
+      {% endwith %}
+      {% endfor %}
+
+      <a href="{% url 'solar_recurrence_risk' %}" class="btn btn-outline-danger btn-sm rounded-pill px-3 py-1 shadow-sm bg-white" title="Reset All Filters">
+        <i class="fa-solid fa-rotate-left me-1" aria-hidden="true"></i> Reset Filters
+      </a>
+    </div>
+  </form>
+
+  <div id="srrActiveChips" class="d-flex flex-wrap align-items-center justify-content-end gap-2 pt-2 px-2 mt-1" style="display: none !important;">
+    {% for field in recurrence_filter_fields %}
+      {% with selected_val=selected_recurrence_filters|get_item:field %}
+      {% if selected_val %}
+      <span class="badge rounded-pill bg-light text-secondary border px-3 py-1 srr-active-chip">
+        {{ recurrence_filter_labels|get_item:field }}: {% if selected_val == "__missing__" %}Unknown{% else %}{{ selected_val }}{% endif %}
+      </span>
+      {% endif %}
+      {% endwith %}
+    {% endfor %}
+  </div>
 </div>
+
+<!-- Recurrence Scope Filter Modals -->
+{% for field in recurrence_filter_fields %}
+{% with selected_val=selected_recurrence_filters|get_item:field %}
+<div class="modal fade" id="srrScopeModal_{{ field }}" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content shadow-lg border-0" style="border-radius: 16px;">
+      <div class="modal-header bg-light">
+        <h5 class="modal-title fw-bold">
+          {% if field == "provider" %}<i class="fa-solid fa-industry text-info me-2"></i>Select OEM Provider
+          {% elif field == "state" %}<i class="fa-solid fa-map-location-dot text-warning me-2"></i>Select State
+          {% elif field == "site" %}<i class="fa-solid fa-map-pin text-danger me-2"></i>Select Site
+          {% elif field == "equipment_unit" %}<i class="fa-solid fa-solar-panel text-secondary me-2"></i>Select {% if energy_type == "solar" %}Solar Location{% else %}Equipment Unit{% endif %}
+          {% else %}<i class="fa-solid fa-fan text-success me-2"></i>Select WTG
+          {% endif %}
+        </h5>
+        <button type="button" class="btn-close close" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4" style="max-height: 380px; overflow-y: auto;">
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="radio" name="srr_radio_{{ field }}" value="" id="srr_opt_{{ field }}_all" {% if not selected_val %}checked{% endif %}>
+          <label class="form-check-label fw-semibold" for="srr_opt_{{ field }}_all">All</label>
+        </div>
+        {% for value in recurrence_filter_options|get_item:field %}
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="radio" name="srr_radio_{{ field }}" value="{{ value }}" id="srr_opt_{{ field }}_{{ forloop.counter }}" {% if selected_val == value %}checked{% endif %}>
+          <label class="form-check-label fw-semibold" for="srr_opt_{{ field }}_{{ forloop.counter }}">
+            {% if value == "__missing__" %}Unknown / Not provided{% else %}{{ value }}{% endif %}
+          </label>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="modal-footer bg-light">
+        <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal" data-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm px-4 srr-scope-apply" data-scope-field="{{ field }}">Apply Filter</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endwith %}
+{% endfor %}
 
 {% if energy_type == "solar" %}
 {% include "recurrence_analysis_kpi_cards.html" %}
@@ -45,9 +156,29 @@
 
 <script>
 document.addEventListener("DOMContentLoaded", function () {
+    const filtersForm = document.getElementById("filtersForm");
+    if (!filtersForm) return;
+
+    const chipsWrap = document.getElementById("srrActiveChips");
+    if (chipsWrap && chipsWrap.querySelector(".srr-active-chip")) {
+        chipsWrap.style.removeProperty("display");
+    }
+
     document.querySelectorAll(".auto-submit").forEach(el => {
         el.addEventListener("change", function () {
-            document.getElementById("filtersForm").submit();
+            filtersForm.submit();
+        });
+    });
+
+    document.querySelectorAll(".srr-scope-apply").forEach(btn => {
+        btn.addEventListener("click", function () {
+            const field = this.dataset.scopeField;
+            const checked = document.querySelector('input[name="srr_radio_' + field + '"]:checked');
+            const target = document.getElementById("srrInput_" + field);
+            if (target && checked) {
+                target.value = checked.value;
+            }
+            filtersForm.submit();
         });
     });
 });
@@ -67,94 +198,120 @@ document.addEventListener("DOMContentLoaded", function () {
 
     <!-- CHART -->
     {% if btype == "recurrence" %}
-    <div class="row g-4 mb-5">
+    <div class="row g-4 mb-4">
         <div class="col-lg-5">
-            <section class="card shadow-lg rounded-4 chart-card h-100">
-                <div class="card-header bg-primary text-white rounded-top-4">
-                    <h5 class="mb-0">{% if energy_type == "solar" %}Solar Asset{% else %}WTG{% endif %} Distribution by Recurrence Risk</h5>
+            <section class="visual-card h-100 mb-0">
+                <div class="visual-card-header d-flex justify-content-between align-items-center gap-2">
+                    <div>
+                        <h5 class="fw-bold text-dark mb-0">{% if energy_type == "solar" %}Solar Asset{% else %}WTG{% endif %} Distribution by Recurrence Risk</h5>
+                        <small class="text-muted">Share of assets across risk tiers</small>
+                    </div>
+                    <span class="badge bg-danger-subtle text-danger px-3 py-1 fw-bold">Risk Split</span>
                 </div>
-                <div class="card-body" style="height:360px;">
+                <div class="card-body p-3" style="height:350px;">
                     <canvas id="riskTierChart"></canvas>
                 </div>
             </section>
         </div>
         <div class="col-lg-7">
-            <section class="card shadow-lg rounded-4 chart-card h-100">
-                <div class="card-header bg-primary text-white rounded-top-4">
-                    <h5 class="mb-0">{% if energy_type == "solar" %}Solar Asset{% else %}WTG{% endif %} Risk Distribution by OEM / Provider</h5>
+            <section class="visual-card h-100 mb-0">
+                <div class="visual-card-header d-flex justify-content-between align-items-center gap-2">
+                    <div>
+                        <h5 class="fw-bold text-dark mb-0">{% if energy_type == "solar" %}Solar Asset{% else %}WTG{% endif %} Risk Distribution by OEM / Provider</h5>
+                        <small class="text-muted">Stacked risk counts per service provider</small>
+                    </div>
+                    <span class="badge bg-primary-subtle text-primary px-3 py-1 fw-bold">OEM View</span>
                 </div>
-                <div class="card-body" style="height:360px;">
+                <div class="card-body p-3" style="height:350px;">
                     <canvas id="riskGroupChart"></canvas>
                 </div>
             </section>
         </div>
     </div>
-    <div class="row g-4 mb-5">
+    <div class="row g-4 mb-4">
         <div class="col-lg-7">
-            <section class="card shadow-lg rounded-4 chart-card h-100">
-                <div class="card-header bg-primary text-white rounded-top-4">
-                    <h5 class="mb-0">Top 15 {% if energy_type == "solar" %}Solar Assets{% else %}WTGs{% endif %} at Risk</h5>
-                    <small>
-                        90-day breakdown counts through {{ recurrence_reference_date|default:"the latest available event" }}.
-                    </small>
+            <section class="visual-card h-100 mb-0">
+                <div class="visual-card-header d-flex justify-content-between align-items-center gap-2">
+                    <div>
+                        <h5 class="fw-bold text-dark mb-0">Top 15 {% if energy_type == "solar" %}Solar Assets{% else %}WTGs{% endif %} at Risk</h5>
+                        <small class="text-muted">90-day breakdown counts through {{ recurrence_reference_date|default:"the latest available event" }}</small>
+                    </div>
+                    <span class="badge bg-warning-subtle text-warning px-3 py-1 fw-bold">Top Risk</span>
                 </div>
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
-                        <thead>
-                            <tr>
-                                <th>{% if energy_type == "solar" %}Solar Asset{% else %}WTG / Name{% endif %}</th>
-                                <th>Site</th>
-                                <th>Breakdowns<br>in past 90 days</th>
-                                <th>Component at risk</th>
-                                <th>Risk level</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for turbine in top_wtgs %}
-                            <tr>
-                                <td class="fw-semibold">{{ turbine.wtg }}</td>
-                                <td>{{ turbine.site }}</td>
-                                <td>{{ turbine.breakdowns_90d }}</td>
-                                <td>{{ turbine.component }}</td>
-                                <td>{{ turbine.risk_tier|cut:"_RECURRENCE"|cut:"_RISK" }}</td>
-                            </tr>
-                            {% empty %}
-                            <tr><td colspan="5" class="text-center text-muted py-4">No at-risk assets match these filters.</td></tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
+                <div class="card-body p-3">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>{% if energy_type == "solar" %}Solar Asset{% else %}WTG / Name{% endif %}</th>
+                                    <th>Site</th>
+                                    <th class="text-end">Breakdowns (90d)</th>
+                                    <th>Component at risk</th>
+                                    <th>Risk level</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for turbine in top_wtgs %}
+                                <tr>
+                                    <td class="fw-semibold text-dark">{{ turbine.wtg }}</td>
+                                    <td>{{ turbine.site }}</td>
+                                    <td class="text-end"><span class="badge bg-primary-subtle text-primary rounded-pill px-2 py-1">{{ turbine.breakdowns_90d }}</span></td>
+                                    <td>{{ turbine.component }}</td>
+                                    <td>
+                                        {% with lvl=turbine.risk_tier|cut:"_RECURRENCE"|cut:"_RISK" %}
+                                        <span class="badge rounded-pill px-2 py-1 {% if 'CRITICAL' in turbine.risk_tier %}bg-danger-subtle text-danger{% elif 'HIGH' in turbine.risk_tier %}bg-warning-subtle text-warning{% elif 'MODERATE' in turbine.risk_tier %}bg-info-subtle text-info{% else %}bg-success-subtle text-success{% endif %}">{{ lvl }}</span>
+                                        {% endwith %}
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr><td colspan="5" class="text-center text-muted py-4">No at-risk assets match these filters.</td></tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </section>
         </div>
         <div class="col-lg-5">
-            <section class="card shadow-lg rounded-4 chart-card h-100">
-                <div class="card-header bg-primary text-white rounded-top-4">
-                    <h5 class="mb-0">Most breakdowns in the last 90 days</h5>
+            <section class="visual-card h-100 mb-0">
+                <div class="visual-card-header d-flex justify-content-between align-items-center gap-2">
+                    <div>
+                        <h5 class="fw-bold text-dark mb-0">Most Breakdowns in the Last 90 Days</h5>
+                        <small class="text-muted">Highest frequency assets by location</small>
+                    </div>
+                    <span class="badge bg-info-subtle text-info px-3 py-1 fw-bold">90-Day Peak</span>
                 </div>
-                <div class="card-body" style="height:520px;">
+                <div class="card-body p-3" style="height:500px;">
                     <canvas id="topWtgChart"></canvas>
                 </div>
             </section>
         </div>
     </div>
-    <div class="row g-4 mb-5">
+    <div class="row g-4 mb-4">
         <div class="col-lg-7">
-            <section class="card shadow-lg rounded-4 chart-card h-100">
-                <div class="card-header bg-primary text-white rounded-top-4">
-                    <h5 class="mb-0">Breakdowns by component and risk</h5>
-                    <small>Shows the number of affected assets for each component.</small>
+            <section class="visual-card h-100 mb-0">
+                <div class="visual-card-header d-flex justify-content-between align-items-center gap-2">
+                    <div>
+                        <h5 class="fw-bold text-dark mb-0">Breakdowns by Component and Risk</h5>
+                        <small class="text-muted">Affected assets grouped by RDS subsystem</small>
+                    </div>
+                    <span class="badge bg-success-subtle text-success px-3 py-1 fw-bold">Components</span>
                 </div>
-                <div class="card-body" style="height:400px;">
+                <div class="card-body p-3" style="height:380px;">
                     <canvas id="subsystemRiskChart"></canvas>
                 </div>
             </section>
         </div>
         <div class="col-lg-5">
-            <section class="card shadow-lg rounded-4 chart-card h-100">
-                <div class="card-header bg-primary text-white rounded-top-4">
-                    <h5 class="mb-0">Breakdowns across time periods</h5>
+            <section class="visual-card h-100 mb-0">
+                <div class="visual-card-header d-flex justify-content-between align-items-center gap-2">
+                    <div>
+                        <h5 class="fw-bold text-dark mb-0">Breakdowns Across Time Periods</h5>
+                        <small class="text-muted">Recurrence count distribution across windows</small>
+                    </div>
+                    <span class="badge bg-primary-subtle text-primary px-3 py-1 fw-bold">Windows</span>
                 </div>
-                <div class="card-body" style="height:400px;">
+                <div class="card-body p-3" style="height:380px;">
                     <canvas id="recurrenceProfileChart"></canvas>
                 </div>
             </section>
@@ -166,11 +323,11 @@ document.addEventListener("DOMContentLoaded", function () {
     {{ subsystem_risk_data|json_script:"subsystem-risk-data" }}
     {{ recurrence_profile_data|json_script:"recurrence-profile-data" }}
     {% else %}
-    <div class="card shadow-lg rounded-4 mb-5 chart-card">
-        <div class="card-header bg-primary text-white rounded-top-4 d-flex justify-content-between align-items-center">
-            <h5 class="mb-0">{% if btype == "extended" %}Long breakdowns by {% if energy_type == "solar" %}asset{% else %}WTG{% endif %}{% elif btype == "recurrence" %}Breakdown risk by {% if energy_type == "solar" %}asset{% else %}WTG{% endif %}{% else %}Repeat breakdowns by {% if energy_type == "solar" %}asset{% else %}WTG{% endif %}{% endif %}</h5>
+    <div class="visual-card mb-4">
+        <div class="visual-card-header d-flex justify-content-between align-items-center">
+            <h5 class="fw-bold text-dark mb-0">{% if btype == "extended" %}Long breakdowns by {% if energy_type == "solar" %}asset{% else %}WTG{% endif %}{% elif btype == "recurrence" %}Breakdown risk by {% if energy_type == "solar" %}asset{% else %}WTG{% endif %}{% else %}Repeat breakdowns by {% if energy_type == "solar" %}asset{% else %}WTG{% endif %}{% endif %}</h5>
         </div>
-        <div class="card-body" style="height:360px;">
+        <div class="card-body p-3" style="height:360px;">
             <canvas id="breakChart"></canvas>
         </div>
     </div>
@@ -598,23 +755,61 @@ document.addEventListener("DOMContentLoaded", function () {
     .alert-card .alert-footer { margin-top: 16px; }
 
     .risk-tier-card {
+        position: relative;
         height: 100%;
-        min-height: 170px;
-        padding: 22px 18px;
-        border: 1px solid transparent;
+        min-height: 122px;
+        padding: 18px 20px;
+        border: 1px solid #e2e8f0;
         border-radius: 16px;
         background: #fff;
-        box-shadow: 0 4px 16px rgba(0,0,0,.06);
-        text-align: center;
+        box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
+        text-align: left;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        transition: transform 0.18s ease, box-shadow 0.18s ease;
     }
-    .risk-tier-icon { font-size: 1.35rem; margin-bottom: 8px; }
-    .risk-tier-label { font-size: .9rem; font-weight: 700; }
-    .risk-tier-count { font-size: 2rem; line-height: 1.2; font-weight: 800; margin-top: 6px; }
-    .risk-tier-caption { font-size: .8rem; color: #6c757d; }
-    .risk-critical { color: #b42318; background: #fff5f4; border-color: #fecdca; }
-    .risk-high { color: #c4320a; background: #fff6ed; border-color: #fedf89; }
-    .risk-moderate { color: #9a6700; background: #fffaeb; border-color: #fedf89; }
-    .risk-normal { color: #067647; background: #ecfdf3; border-color: #abefc6; }
+    .risk-tier-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 22px -6px rgba(15, 23, 42, 0.08);
+    }
+    .risk-tier-card::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 4px;
+        border-radius: 16px 16px 0 0;
+    }
+    .risk-critical::before { background: linear-gradient(90deg, #fda4af, #fb7185); }
+    .risk-high::before { background: linear-gradient(90deg, #fdba74, #fb923c); }
+    .risk-moderate::before { background: linear-gradient(90deg, #fde68a, #fbbf24); }
+    .risk-normal::before { background: linear-gradient(90deg, #6ee7b7, #34d399); }
+    .risk-tier-icon {
+        position: absolute;
+        top: 16px;
+        right: 18px;
+        width: 38px;
+        height: 38px;
+        border-radius: 11px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1rem;
+        margin: 0;
+    }
+    .risk-critical .risk-tier-icon { background: #ffe4e6; color: #e11d48; }
+    .risk-high .risk-tier-icon { background: #ffedd5; color: #ea580c; }
+    .risk-moderate .risk-tier-icon { background: #fef3c7; color: #d97706; }
+    .risk-normal .risk-tier-icon { background: #d1fae5; color: #059669; }
+    .risk-tier-label { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b; }
+    .risk-tier-count { font-size: 1.85rem; line-height: 1.15; font-weight: 800; margin-top: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .risk-tier-caption { font-size: .78rem; color: #64748b; margin-top: 2px; font-weight: 600; }
+    .risk-critical { color: #e11d48; background: linear-gradient(180deg, #fff5f6 0%, #ffffff 65%); border-color: #ffe4e6; }
+    .risk-high { color: #ea580c; background: linear-gradient(180deg, #fff7ed 0%, #ffffff 65%); border-color: #ffedd5; }
+    .risk-moderate { color: #d97706; background: linear-gradient(180deg, #fffbeb 0%, #ffffff 65%); border-color: #fef3c7; }
+    .risk-normal { color: #059669; background: linear-gradient(180deg, #ecfdf5 0%, #ffffff 65%); border-color: #d1fae5; }
 
     /* Responsive */
     @media (max-width: 768px) {
@@ -636,11 +831,14 @@ document.addEventListener("DOMContentLoaded", function () {
     const subsystemRiskData = JSON.parse(document.getElementById("subsystem-risk-data").textContent) || [];
     const recurrenceProfileData = JSON.parse(document.getElementById("recurrence-profile-data").textContent) || [];
     const riskColors = {
-        CRITICAL_RECURRENCE: "#d92d20",
-        HIGH_RECURRENCE_RISK: "#f79009",
-        MODERATE_RECURRENCE: "#fdb022",
-        NORMAL: "#12b76a"
+        CRITICAL_RECURRENCE: "#ffb3ba",
+        HIGH_RECURRENCE_RISK: "#ffcc4d",
+        MODERATE_RECURRENCE: "#94a3ff",
+        NORMAL: "#4ce3b6"
     };
+    const pastelPalette = ["#94a3ff", "#4ce3b6", "#ffcc4d", "#45caff", "#ffb3ba", "#b894f6"];
+    const srrGrid = { color: "#f1f5f9" };
+    const srrTicks = { color: "#64748b", font: { size: 11, weight: "600" } };
     const riskNames = {
         CRITICAL_RECURRENCE: "Critical",
         HIGH_RECURRENCE_RISK: "High",
@@ -655,15 +853,16 @@ document.addEventListener("DOMContentLoaded", function () {
             datasets: [{
                 data: riskTierData.map(item => item.count),
                 backgroundColor: riskTierData.map(item => riskColors[item.key]),
-                borderWidth: 2,
-                borderColor: "#fff"
+                borderWidth: 3,
+                borderColor: "#ffffff"
             }]
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
+            cutout: "62%",
             plugins: {
-                legend: { position: "bottom" },
+                legend: { position: "bottom", labels: { usePointStyle: true, padding: 14, color: "#475569" } },
                 tooltip: {
                     callbacks: {
                         label: context => `${context.label}: ${context.parsed} {% if energy_type == "solar" %}assets{% else %}WTGs{% endif %}`
@@ -681,14 +880,16 @@ document.addEventListener("DOMContentLoaded", function () {
                 label: riskNames[tier.key] || tier.label,
                 data: riskGroupData.map(item => item[tier.key]),
                 backgroundColor: riskColors[tier.key],
-                borderRadius: 4
+                borderWidth: 0,
+                borderRadius: 8,
+                maxBarThickness: 42
             }))
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
             plugins: {
-                legend: { position: "bottom" },
+                legend: { position: "bottom", labels: { usePointStyle: true, padding: 14, color: "#475569" } },
                 tooltip: {
                     callbacks: {
                         label: context => `${context.dataset.label}: ${context.parsed.y} {% if energy_type == "solar" %}assets{% else %}WTGs{% endif %}`
@@ -696,8 +897,8 @@ document.addEventListener("DOMContentLoaded", function () {
                 }
             },
             scales: {
-                x: { stacked: true, grid: { display: false }, title: { display: true, text: "Provider" } },
-                y: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: "Assets" } }
+                x: { stacked: true, grid: { display: false }, ticks: srrTicks, title: { display: true, text: "Provider", color: "#64748b" } },
+                y: { stacked: true, beginAtZero: true, grid: srrGrid, ticks: { ...srrTicks, precision: 0 }, title: { display: true, text: "Assets", color: "#64748b" } }
             }
         }
     });
@@ -709,8 +910,11 @@ document.addEventListener("DOMContentLoaded", function () {
             datasets: [{
                 label: "Breakdowns",
                 data: topWtgLast90Data.map(item => item.breakdowns_90d),
-                backgroundColor: topWtgLast90Data.map(item => riskColors[item.risk_tier]),
-                borderRadius: 4
+                backgroundColor: topWtgLast90Data.map((_, idx) => pastelPalette[idx % pastelPalette.length]),
+                borderWidth: 0,
+                borderRadius: 999,
+                borderSkipped: false,
+                maxBarThickness: 24
             }]
         },
         options: {
@@ -719,8 +923,8 @@ document.addEventListener("DOMContentLoaded", function () {
             maintainAspectRatio: false,
             plugins: { legend: { display: false } },
             scales: {
-                x: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: "Breakdowns" } },
-                y: { grid: { display: false }, title: { display: true, text: "Asset" } }
+                x: { beginAtZero: true, grid: srrGrid, ticks: { ...srrTicks, precision: 0 }, title: { display: true, text: "Breakdowns", color: "#64748b" } },
+                y: { grid: { display: false }, ticks: srrTicks, title: { display: true, text: "Asset", color: "#64748b" } }
             }
         }
     });
@@ -737,16 +941,18 @@ document.addEventListener("DOMContentLoaded", function () {
                 label,
                 data: subsystemRiskData.map(item => item[key]),
                 backgroundColor: riskColors[key],
-                borderRadius: 3
+                borderWidth: 0,
+                borderRadius: 8,
+                maxBarThickness: 42
             }))
         },
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            plugins: { legend: { position: "bottom" } },
+            plugins: { legend: { position: "bottom", labels: { usePointStyle: true, padding: 14, color: "#475569" } } },
             scales: {
-                x: { stacked: true, grid: { display: false }, title: { display: true, text: "Component" } },
-                y: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: "Assets" } }
+                x: { stacked: true, grid: { display: false }, ticks: srrTicks, title: { display: true, text: "Component", color: "#64748b" } },
+                y: { stacked: true, beginAtZero: true, grid: srrGrid, ticks: { ...srrTicks, precision: 0 }, title: { display: true, text: "Assets", color: "#64748b" } }
             }
         }
     });
@@ -758,8 +964,11 @@ document.addEventListener("DOMContentLoaded", function () {
             datasets: [{
                 label: "Assets",
                 data: recurrenceProfileData.map(item => item.count),
-                backgroundColor: ["#f79009", "#d92d20", "#fdb022", "#6941c6"],
-                borderRadius: 4
+                backgroundColor: recurrenceProfileData.map((_, idx) => pastelPalette[idx % pastelPalette.length]),
+                borderWidth: 0,
+                borderRadius: 999,
+                borderSkipped: false,
+                maxBarThickness: 24
             }]
         },
         options: {
@@ -768,8 +977,8 @@ document.addEventListener("DOMContentLoaded", function () {
             indexAxis: "y",
             plugins: { legend: { display: false } },
             scales: {
-                x: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: "Assets" } },
-                y: { grid: { display: false }, title: { display: true, text: "Time period" } }
+                x: { beginAtZero: true, grid: srrGrid, ticks: { ...srrTicks, precision: 0 }, title: { display: true, text: "Assets", color: "#64748b" } },
+                y: { grid: { display: false }, ticks: srrTicks, title: { display: true, text: "Time period", color: "#64748b" } }
             }
         }
     });
