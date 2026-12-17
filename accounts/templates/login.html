@@ -107,8 +107,8 @@
     justify-content: flex-start;
     padding: 46px 52px;
     background:
-      linear-gradient(135deg, #f3f9ff 0%, #eefaf4 55%, #fefce8 100%);
-    border-right: 1px solid var(--re-line);
+      linear-gradient(135deg, #e0f2fe 0%, #d1fae5 55%, #fef3c7 100%);
+    border-right: 1px solid #cbd5e1;
     overflow: hidden;
   }
 
@@ -119,6 +119,7 @@
     height: 100%;
     object-fit: cover;
     object-position: center bottom;
+    filter: saturate(1.22) contrast(1.06) brightness(0.95);
     z-index: 0;
   }
 
@@ -127,10 +128,10 @@
     inset: 0;
     background: linear-gradient(
       180deg,
-      rgba(248, 252, 255, 0.88) 0%,
-      rgba(248, 252, 255, 0.42) 34%,
-      rgba(248, 252, 255, 0.05) 68%,
-      rgba(248, 252, 255, 0.10) 100%
+      rgba(224, 242, 254, 0.72) 0%,
+      rgba(240, 249, 255, 0.24) 36%,
+      rgba(240, 249, 255, 0.02) 68%,
+      rgba(240, 249, 255, 0.05) 100%
     );
     z-index: 1;
   }
@@ -175,24 +176,24 @@
     justify-content: center;
     padding: 40px 48px;
     background:
-      radial-gradient(circle at 88% 12%, rgba(224, 242, 254, 0.65) 0%, transparent 45%),
-      radial-gradient(circle at 12% 88%, rgba(220, 252, 231, 0.60) 0%, transparent 45%),
-      radial-gradient(circle at 85% 85%, rgba(237, 233, 254, 0.45) 0%, transparent 40%),
-      linear-gradient(165deg, #ffffff 0%, #f9fcff 55%, #f5fdf9 100%);
+      radial-gradient(circle at 88% 12%, rgba(147, 197, 253, 0.46) 0%, transparent 45%),
+      radial-gradient(circle at 12% 88%, rgba(110, 231, 183, 0.42) 0%, transparent 45%),
+      radial-gradient(circle at 85% 85%, rgba(167, 139, 250, 0.34) 0%, transparent 40%),
+      linear-gradient(165deg, #eff6ff 0%, #e6f4fe 55%, #e3faef 100%);
   }
 
   .re-form-box {
     width: 100%;
     max-width: 400px;
-    background: rgba(255, 255, 255, 0.92);
+    background: rgba(255, 255, 255, 0.94);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
-    border: 1px solid #e6eef7;
+    border: 1px solid #cbd5e1;
     border-radius: 24px;
     padding: 40px 34px;
     box-shadow:
-      0 22px 50px -16px rgba(30, 64, 175, 0.08),
-      0 6px 20px -6px rgba(16, 185, 129, 0.05);
+      0 24px 54px -16px rgba(15, 23, 42, 0.16),
+      0 6px 20px -6px rgba(2, 132, 199, 0.10);
     animation: reFadeUp 0.5s ease-out;
   }
 
@@ -263,8 +264,8 @@
     height: 48px;
     padding: 0 42px 0 42px;
     border-radius: 14px;
-    border: 1.5px solid #dce6f2;
-    background: #f8fbff;
+    border: 1.5px solid #cbd5e1;
+    background: #f1f5f9;
     color: #0f172a;
     font-size: 0.94rem;
     font-weight: 500;
@@ -272,15 +273,15 @@
   }
 
   .re-input::placeholder {
-    color: #94a3b8;
+    color: #64748b;
     font-weight: 400;
   }
 
   .re-input:focus {
     outline: none;
     background: #ffffff;
-    border-color: #7dd3fc;
-    box-shadow: 0 0 0 4px rgba(125, 211, 252, 0.25);
+    border-color: #0ea5e9;
+    box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.18);
   }
 
   .re-input-wrap:focus-within .re-input-icon {
@@ -316,9 +317,9 @@
     margin-top: 8px;
     border: 0;
     border-radius: 14px;
-    background: linear-gradient(135deg, #bae6fd 0%, #99f6e4 52%, #a7f3d0 100%);
-    color: #0f172a;
-    font-weight: 800;
+    background: linear-gradient(135deg, #0284c7 0%, #0d9488 55%, #059669 100%);
+    color: #ffffff;
+    font-weight: 700;
     font-size: 0.96rem;
     letter-spacing: 0.01em;
     cursor: pointer;
@@ -326,14 +327,14 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    box-shadow: 0 10px 24px -8px rgba(56, 189, 248, 0.45);
+    box-shadow: 0 12px 26px -6px rgba(2, 132, 199, 0.45);
     transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
   }
 
   .re-submit-btn:hover {
     transform: translateY(-2px);
-    filter: brightness(0.98);
-    box-shadow: 0 14px 28px -8px rgba(45, 212, 191, 0.55);
+    filter: brightness(1.04);
+    box-shadow: 0 16px 30px -6px rgba(13, 148, 136, 0.50);
   }
 
   .re-submit-btn:disabled {
