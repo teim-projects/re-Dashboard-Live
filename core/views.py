@@ -1,5 +1,8 @@
-from django.shortcuts import render,redirect
+from django.shortcuts import render, redirect
 from django.contrib.auth.decorators import login_required
+from django.db.models import Count
+
+from core.cache_utils import invalidate_solar_metadata_cache
 
 
 
@@ -285,7 +288,7 @@ def upload_files(request):
 
     expected_tables = build_expected_upload_tables(
         db_tables,
-        User.objects.all(),
+        User.objects.only("id", "username"),
         providers,
         energy_types,
     )
@@ -655,6 +658,7 @@ def upload_files(request):
                     )
 
             if uploaded_sheets:
+                invalidate_solar_metadata_cache()
                 messages.success(request, f"✅ Uploaded Successfully: {', '.join(uploaded_sheets)}")
             else:
                 messages.error(request, "❌ No valid sheets uploaded. Check structure.")
@@ -676,12 +680,15 @@ def upload_files(request):
 
 def build_expected_upload_tables(db_tables, users, providers, energy_types):
     existing_tables = {table.lower() for table in db_tables}
+    users_list = list(users)
+    providers_list = list(providers)
+    energy_types_list = list(energy_types)
     expected_tables = []
     seen_table_names = set()
 
-    for user in users:
-        for provider in providers:
-            for energy_type in energy_types:
+    for user in users_list:
+        for provider in providers_list:
+            for energy_type in energy_types_list:
                 provider_slug = re.sub(
                     r"[^a-z0-9_]+",
                     "_",
@@ -1288,13 +1295,17 @@ def dashboard(request):
 
         # --- Provider stats ---
         total_providers = Provider.objects.count()
-        provider_data = list(Provider.objects.values_list("name", flat=True))
-        provider_counts = [UserProvider.objects.filter(provider__name=p).count() for p in provider_data]
+        provider_stats = list(
+            Provider.objects.annotate(user_count=Count("userprovider"))
+            .values_list("name", "user_count")
+        )
+        provider_data = [p[0] for p in provider_stats]
+        provider_counts = [p[1] for p in provider_stats]
 
         # --- User Registrations (last 6 months, grouped by username) ---
         today = now().date()
         six_months_ago = today - timedelta(days=180)
-        users = User.objects.filter(date_joined__gte=six_months_ago)
+        users = list(User.objects.filter(date_joined__gte=six_months_ago).only("id", "username", "date_joined"))
 
         months = [
             (today - timedelta(days=i * 30)).strftime("%b %Y")
@@ -1408,7 +1419,9 @@ def modify_data(request):
         cursor.execute("SHOW TABLES;")
         db_tables = [row[0] for row in cursor.fetchall()]
 
-    # Match pattern: username_provider_energytype
+    # Match pattern: username_provider_energytype (preloaded lookups to avoid N+1)
+    known_providers = {n.strip().lower() for n in Provider.objects.values_list("name", flat=True)}
+    known_energies = {n.strip().lower() for n in EnergyType.objects.values_list("name", flat=True)}
     expected_tables = []
     for table in db_tables:
         parts = table.split('_')
@@ -1417,8 +1430,10 @@ def modify_data(request):
             provider_slug = '_'.join(parts[1:-1])
             energy_type_slug = parts[-1]
 
-            if Provider.objects.filter(name__iexact=provider_slug.replace('_', ' ')).exists() and \
-               EnergyType.objects.filter(name__iexact=energy_type_slug.replace('_', ' ')).exists():
+            if (
+                provider_slug.replace('_', ' ').lower() in known_providers
+                and energy_type_slug.replace('_', ' ').lower() in known_energies
+            ):
                 expected_tables.append({
                     'name': table,
                     'label': f"{username} - {provider_slug.replace('_', ' ').title()} - {energy_type_slug.title()}"
@@ -1471,6 +1486,7 @@ def modify_data(request):
                 if cursor.rowcount == 0:
                     messages.warning(request, "⚠️ No records matched the criteria.")
                 else:
+                    invalidate_solar_metadata_cache()
                     messages.success(request, f"✅ {cursor.rowcount} record(s) deleted successfully.")
 
         except Exception as e:
@@ -2134,15 +2150,13 @@ def tracking_dashboard(request):
     inactive_customers = total_customers - active_customers if total_customers > 0 else 0
 
     # --- Energy distribution (Donut chart) ---
-    energy_labels = []
-    energy_values = []
-
-    for et in EnergyType.objects.all():
-        # Count how many UserProfiles are linked to this energy type
-        count = UserProfile.objects.filter(energy_types=et).count()
-        if count > 0:
-            energy_labels.append(et.name)
-            energy_values.append(count)
+    energy_stats = (
+        EnergyType.objects.annotate(profile_count=Count("userprofile"))
+        .filter(profile_count__gt=0)
+        .values_list("name", "profile_count")
+    )
+    energy_labels = [name for name, _ in energy_stats]
+    energy_values = [count for _, count in energy_stats]
 
     # Handle no data case
     if not energy_labels:

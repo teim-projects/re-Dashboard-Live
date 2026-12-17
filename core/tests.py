@@ -1,8 +1,10 @@
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from django.conf import settings
 from django.test import RequestFactory, SimpleTestCase
 
+from core import cache_utils
 from core.views import build_expected_upload_tables, dashboard
 
 
@@ -58,3 +60,35 @@ class DashboardEnergySelectionTests(SimpleTestCase):
             dashboard(request)
 
         self.assertEqual(request.session["selected_energy_type"], "wind")
+
+
+class PerformanceAndCacheConfigTests(SimpleTestCase):
+    def test_gzip_middleware_db_pooling_and_cache_isolation(self):
+        self.assertIn("django.middleware.gzip.GZipMiddleware", settings.MIDDLEWARE)
+        self.assertLess(
+            settings.MIDDLEWARE.index("django.middleware.security.SecurityMiddleware"),
+            settings.MIDDLEWARE.index("django.middleware.gzip.GZipMiddleware"),
+        )
+        default_db = settings.DATABASES["default"]
+        self.assertGreaterEqual(default_db.get("CONN_MAX_AGE", 0), 60)
+        self.assertTrue(default_db.get("CONN_HEALTH_CHECKS"))
+        default_cache = settings.CACHES["default"]
+        self.assertTrue(default_cache.get("KEY_PREFIX"))
+        self.assertGreaterEqual(default_cache.get("OPTIONS", {}).get("MAX_ENTRIES", 0), 500)
+
+    def test_safe_cache_helpers_swallow_backend_errors(self):
+        with patch.object(cache_utils.cache, "get", side_effect=RuntimeError("redis down")):
+            self.assertEqual(cache_utils.safe_cache_get("k", default="fallback"), "fallback")
+
+        with patch.object(cache_utils.cache, "set", side_effect=RuntimeError("redis down")):
+            self.assertFalse(cache_utils.safe_cache_set("k", "v", timeout=60))
+
+        with patch.object(cache_utils.cache, "delete", side_effect=RuntimeError("redis down")):
+            cache_utils.safe_cache_delete("k")
+
+    def test_invalidate_solar_metadata_cache_bumps_version(self):
+        cache_utils.safe_cache_delete(cache_utils.SOLAR_SCHEMA_VERSION_KEY)
+        v1 = cache_utils.get_solar_meta_version()
+        cache_utils.invalidate_solar_metadata_cache()
+        v2 = cache_utils.get_solar_meta_version()
+        self.assertGreater(v2, v1)

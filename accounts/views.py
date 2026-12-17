@@ -71,7 +71,13 @@ def user_list(request):
     energy_type = request.GET.get('energy_type', '')
     status = request.GET.get('status', '')
 
-    users = User.objects.all().select_related('userprofile').distinct()
+    users = (
+        User.objects.all()
+        .select_related('userprofile')
+        .prefetch_related('userprofile__energy_types')
+        .distinct()
+        .order_by('id')
+    )
 
     if username:
         users = users.filter(Q(username__icontains=username) | Q(email__icontains=username))
@@ -1316,6 +1322,8 @@ def view_existing_providers(request):
             try:
                 with connection.cursor() as cursor:
                     cursor.execute(f"DROP TABLE IF EXISTS `{table_to_delete}`")
+                from core.cache_utils import invalidate_solar_metadata_cache
+                invalidate_solar_metadata_cache()
                 messages.success(request, f"Table {table_to_delete} deleted successfully.")
             except Exception as e:
                 messages.error(request, f"❌ Error deleting table: {str(e)}")
@@ -1332,6 +1340,8 @@ def view_existing_providers(request):
                     for table in provider_tables:
                         cursor.execute(f"DROP TABLE IF EXISTS `{table}`")
                 provider.delete()
+                from core.cache_utils import invalidate_solar_metadata_cache
+                invalidate_solar_metadata_cache()
                 messages.success(request, f"✅ Provider '{provider.name}' and all related tables deleted.")
             except Provider.DoesNotExist:
                 messages.error(request, "❌ Provider not found.")

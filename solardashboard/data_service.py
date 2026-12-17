@@ -15,8 +15,19 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import connection
 from django.db.utils import ProgrammingError
+
+from core.cache_utils import (
+    get_solar_meta_version,
+    safe_cache_get,
+    safe_cache_set,
+)
+
+
+def _solar_meta_ttl() -> int:
+    return int(getattr(settings, "SOLAR_METADATA_CACHE_TTL", 0) or 0)
 
 
 QUARTER_MONTHS = {
@@ -156,6 +167,22 @@ def get_user_solar_tables(user) -> list:
     - Admin / superuser / staff fall back to all Solar tables if none are prefixed.
     """
     username = user.username.lower().strip() if user and user.is_authenticated else ""
+    is_priv = bool(
+        not user
+        or not user.is_authenticated
+        or user.is_superuser
+        or user.is_staff
+        or username == "admin"
+    )
+    ttl = _solar_meta_ttl()
+    cache_key = None
+    if ttl > 0:
+        ver = get_solar_meta_version()
+        cache_key = f"solar:tables:v{ver}:{username}:{int(is_priv)}"
+        cached = safe_cache_get(cache_key)
+        if cached is not None:
+            return cached
+
     with connection.cursor() as cursor:
         cursor.execute("SHOW TABLES;")
         all_tables = [r[0] for r in cursor.fetchall()]
@@ -165,15 +192,12 @@ def get_user_solar_tables(user) -> list:
         if t.lower().startswith(f"{username}_") and _is_solar_generation_table(t)
     ]
 
-    if (
-        not user
-        or not user.is_authenticated
-        or user.is_superuser
-        or user.is_staff
-        or username == "admin"
-    ):
+    if is_priv:
         if not solar_tables:
             solar_tables = [t for t in all_tables if _is_solar_generation_table(t)]
+
+    if cache_key:
+        safe_cache_set(cache_key, solar_tables, timeout=ttl)
 
     return solar_tables
 
@@ -207,6 +231,17 @@ def _load_solar_state_lookup(user) -> tuple:
     Read state mappings from `installation_summary_solar` when available,
     returning `(by_loc, by_customer, all_states)`.
     """
+    ttl = _solar_meta_ttl()
+    is_restricted = bool(user and user.is_authenticated and not (user.is_superuser or user.is_staff))
+    uname = user.username.lower().strip() if (user and user.is_authenticated) else ""
+    cache_key = None
+    if ttl > 0:
+        ver = get_solar_meta_version()
+        cache_key = f"solar:state_lookup:v{ver}:{uname if is_restricted else '_all_'}"
+        cached = safe_cache_get(cache_key)
+        if cached is not None:
+            return cached
+
     by_loc = {}
     by_customer = {}
     all_states = set()
@@ -220,9 +255,9 @@ def _load_solar_state_lookup(user) -> tuple:
             cust_col = "customer" if "customer" in cols else None
             where_sql = ""
             params = []
-            if cust_col and user and user.is_authenticated and not (user.is_superuser or user.is_staff):
+            if cust_col and is_restricted:
                 where_sql = f"WHERE LOWER(`{cust_col}`) = %s"
-                params.append(user.username.lower())
+                params.append(uname)
             sel_loc = f"`{loc_col}`" if loc_col else "NULL"
             sel_cust = f"`{cust_col}`" if cust_col else "NULL"
             cursor.execute(
@@ -242,18 +277,31 @@ def _load_solar_state_lookup(user) -> tuple:
                     by_customer[cust.lower()] = st
     except Exception:
         pass
-    return by_loc, by_customer, all_states
+
+    result = (by_loc, by_customer, all_states)
+    if cache_key:
+        safe_cache_set(cache_key, result, timeout=ttl)
+    return result
 
 
 def inspect_solar_table_cols(table_name: str) -> dict:
     """Inspect a Solar table and resolve canonical column names."""
+    ttl = _solar_meta_ttl()
+    cache_key = None
+    if ttl > 0:
+        ver = get_solar_meta_version()
+        cache_key = f"solar:cols:v{ver}:{table_name.lower()}"
+        cached = safe_cache_get(cache_key)
+        if cached is not None:
+            return cached
+
     with connection.cursor() as cursor:
         cursor.execute(f"SHOW COLUMNS FROM `{table_name}`;")
         cols = [r[0] for r in cursor.fetchall()]
 
     col_map = {normalize_col(c): c for c in cols}
 
-    return {
+    resolved = {
         "date": pick_column(
             col_map,
             "date", "reading_date", "generation_date", "day_date", "gen_date", "dt", "day", "timestamp",
@@ -322,6 +370,9 @@ def inspect_solar_table_cols(table_name: str) -> dict:
         "provider": pick_column(col_map, "provider", "oem", "make", "firm"),
         "uploaded_by": pick_column(col_map, "uploaded_by", "uploader", "uploaded_user"),
     }
+    if cache_key:
+        safe_cache_set(cache_key, resolved, timeout=ttl)
+    return resolved
 
 
 def _select_expr(col_name, alias: str) -> str:
@@ -347,6 +398,23 @@ def get_solar_filter_options(user) -> dict:
     Collect distinct, case-deduplicated filter options from Solar tables
     that actually contain data (skipping empty/unused tables).
     """
+    ttl = _solar_meta_ttl()
+    username = user.username.lower().strip() if user and user.is_authenticated else ""
+    is_priv = bool(
+        not user
+        or not user.is_authenticated
+        or user.is_superuser
+        or user.is_staff
+        or username == "admin"
+    )
+    cache_key = None
+    if ttl > 0:
+        ver = get_solar_meta_version()
+        cache_key = f"solar:filter_opts:v{ver}:{username}:{int(is_priv)}"
+        cached = safe_cache_get(cache_key)
+        if cached is not None:
+            return cached
+
     providers = {}
     customers = {}
     states = {}
@@ -444,13 +512,16 @@ def get_solar_filter_options(user) -> dict:
     if not locations and sites:
         locations.update(sites)
 
-    return {
+    result = {
         "providers": sorted((v[0] for v in providers.values()), key=str.lower),
         "customers": sorted((v[0] for v in customers.values()), key=str.lower),
         "states": sorted((v[0] for v in states.values()), key=str.lower),
         "sites": sorted((v[0] for v in sites.values()), key=str.lower),
         "locations": sorted((v[0] for v in locations.values()), key=str.lower),
     }
+    if cache_key:
+        safe_cache_set(cache_key, result, timeout=ttl)
+    return result
 
 
 def _match_canonical_options(selected: list, valid_options: list) -> list:

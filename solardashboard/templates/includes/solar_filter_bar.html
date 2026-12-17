@@ -132,6 +132,7 @@
         <button type="button" class="btn-close close" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body p-4" style="max-height: 400px; overflow-y: auto;">
+        <input type="search" class="form-control form-control-sm mb-3 solar-modal-search" placeholder="Search OEM provider..." aria-label="Search OEM providers">
         {% for p in providers %}
           <div class="form-check mb-2">
             <input class="form-check-input" type="checkbox" name="provider" value="{{ p }}" id="solar_filter_prov_{{ forloop.counter }}"
@@ -166,6 +167,7 @@
         <button type="button" class="btn-close close" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body p-4" style="max-height: 400px; overflow-y: auto;">
+        <input type="search" class="form-control form-control-sm mb-3 solar-modal-search" placeholder="Search customer..." aria-label="Search customers">
         {% for c in customers %}
           <div class="form-check mb-2">
             <input class="form-check-input" type="checkbox" name="customer" value="{{ c }}" id="solar_filter_cust_{{ forloop.counter }}"
@@ -200,6 +202,7 @@
         <button type="button" class="btn-close close" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body p-4" style="max-height: 400px; overflow-y: auto;">
+        <input type="search" class="form-control form-control-sm mb-3 solar-modal-search" placeholder="Search state..." aria-label="Search states">
         {% for st in states %}
           <div class="form-check mb-2">
             <input class="form-check-input" type="checkbox" name="state" value="{{ st }}" id="solar_filter_st_{{ forloop.counter }}"
@@ -234,6 +237,7 @@
         <button type="button" class="btn-close close" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body p-4" style="max-height: 400px; overflow-y: auto;">
+        <input type="search" class="form-control form-control-sm mb-3 solar-modal-search" placeholder="Search site..." aria-label="Search sites">
         {% for s in sites %}
           <div class="form-check mb-2">
             <input class="form-check-input" type="checkbox" name="site" value="{{ s }}" id="solar_filter_site_{{ forloop.counter }}"
@@ -268,6 +272,7 @@
         <button type="button" class="btn-close close" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body p-4" style="max-height: 400px; overflow-y: auto;">
+        <input type="search" class="form-control form-control-sm mb-3 solar-modal-search" placeholder="Search solar location..." aria-label="Search solar locations">
         <div class="row">
           {% for loc in locations %}
             <div class="col-md-4 col-sm-6 mb-2">
@@ -295,3 +300,20 @@
     </form>
   </div>
 </div>
+<script>
+(function () {
+  if (window._solarModalSearchBound) return;
+  window._solarModalSearchBound = true;
+  document.addEventListener("input", function (e) {
+    if (!e.target || !e.target.classList || !e.target.classList.contains("solar-modal-search")) return;
+    const modalBody = e.target.closest(".modal-body");
+    if (!modalBody) return;
+    const q = (e.target.value || "").trim().toLowerCase();
+    modalBody.querySelectorAll(".form-check").forEach(function (item) {
+      const label = (item.textContent || "").toLowerCase();
+      const wrap = item.closest("[class*='col-']") || item;
+      wrap.style.display = (!q || label.includes(q)) ? "" : "none";
+    });
+  });
+})();
+</script>

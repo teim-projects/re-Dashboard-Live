@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 from pathlib import Path
 import os
+import sys
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -54,6 +55,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'django.middleware.gzip.GZipMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -93,11 +95,51 @@ DATABASES = {
         'USER':'root',
         'PASSWORD':'',
         'PORT':3306,
+        'CONN_MAX_AGE': int(os.environ.get('DJANGO_CONN_MAX_AGE', '60')),
+        'CONN_HEALTH_CHECKS': True,
         'OPTIONS': {
             'charset': 'utf8mb4',
         },
     }
 }
+
+# Cache configuration (Redis when REDIS_URL / USE_REDIS_CACHE is enabled, bounded LocMemCache otherwise)
+_IS_TEST_RUN = 'test' in sys.argv
+CACHE_KEY_PREFIX = os.environ.get('CACHE_KEY_PREFIX', 're_dashboard')
+REDIS_URL = os.environ.get('REDIS_URL', '').strip()
+USE_REDIS_CACHE = os.environ.get('USE_REDIS_CACHE', '').lower() in {'1', 'true', 'yes'} or bool(REDIS_URL)
+
+if USE_REDIS_CACHE and not _IS_TEST_RUN:
+    DJANGO_REDIS_IGNORE_EXCEPTIONS = True
+    CACHES = {
+        'default': {
+            'BACKEND': 'django_redis.cache.RedisCache',
+            'LOCATION': REDIS_URL or 'redis://127.0.0.1:6379/4',
+            'KEY_PREFIX': CACHE_KEY_PREFIX,
+            'TIMEOUT': int(os.environ.get('CACHE_DEFAULT_TIMEOUT', '300')),
+            'OPTIONS': {
+                'CLIENT_CLASS': 'django_redis.client.DefaultClient',
+                'IGNORE_EXCEPTIONS': True,
+                'SOCKET_CONNECT_TIMEOUT': 1,
+                'SOCKET_TIMEOUT': 1,
+            },
+        }
+    }
+else:
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+            'LOCATION': f'{CACHE_KEY_PREFIX}-locmem',
+            'KEY_PREFIX': CACHE_KEY_PREFIX,
+            'TIMEOUT': int(os.environ.get('CACHE_DEFAULT_TIMEOUT', '300')),
+            'OPTIONS': {
+                'MAX_ENTRIES': int(os.environ.get('CACHE_MAX_ENTRIES', '500')),
+                'CULL_FREQUENCY': 4,
+            },
+        }
+    }
+
+SOLAR_METADATA_CACHE_TTL = 0 if _IS_TEST_RUN else int(os.environ.get('SOLAR_METADATA_CACHE_TTL', '120'))
 
 EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
 EMAIL_HOST = "smtp.gmail.com"

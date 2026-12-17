@@ -4134,6 +4134,20 @@ from .models import PrescriptiveWorkOrder
 from django.core.cache import cache
 
 
+def _safe_view_cache_get(key):
+    try:
+        return cache.get(key)
+    except Exception:
+        return None
+
+
+def _safe_view_cache_set(key, value, timeout=300):
+    try:
+        cache.set(key, value, timeout=timeout)
+    except Exception:
+        pass
+
+
 @login_required
 def breakdown_analysis(request):
     return _breakdown_analysis(request)
@@ -4687,7 +4701,7 @@ def _breakdown_analysis(
             ),
             "breakdown-dashboard",
         )
-        cached_dashboard = cache.get(breakdown_cache_key)
+        cached_dashboard = _safe_view_cache_get(breakdown_cache_key)
         if cached_dashboard is not None:
             request.session["bd_alerts"] = cached_dashboard["all_alerts"]
             return render(
@@ -4713,7 +4727,7 @@ def _breakdown_analysis(
             selected_recurrence_filters,
             energy_type=energy_type,
         )
-        cached_context = cache.get(recurrence_cache_key)
+        cached_context = _safe_view_cache_get(recurrence_cache_key)
         if cached_context is not None:
             request.session["bd_alerts"] = cached_context["alerts"]
             return render(request, template_name, cached_context)
@@ -4753,7 +4767,7 @@ def _breakdown_analysis(
             ),
             selected_filters=selected_scope_filters,
         )
-        cached_analysis = cache.get(predictive_cache_key)
+        cached_analysis = _safe_view_cache_get(predictive_cache_key)
         if cached_analysis is not None:
             if btype == "predictive" and request.GET.get("download") == "csv":
                 return _predictive_analysis_csv_response(
@@ -5165,7 +5179,7 @@ def _breakdown_analysis(
             )
         analysis["work_orders"] = work_orders
         analysis["solar_summary"] = solar_summary
-        cache.set(predictive_cache_key, analysis, timeout=900)
+        _safe_view_cache_set(predictive_cache_key, analysis, timeout=900)
         if btype == "predictive" and request.GET.get("download") == "csv":
             return _predictive_analysis_csv_response(analysis, energy_type)
         if btype == "prescriptive" and request.GET.get("download") == "csv":
@@ -5541,7 +5555,7 @@ def _breakdown_analysis(
                 else {}
             ),
         }
-        cache.set(recurrence_cache_key, recurrence_context, timeout=300)
+        _safe_view_cache_set(recurrence_cache_key, recurrence_context, timeout=300)
         return render(request, template_name, recurrence_context)
 
     if btype == "extended":
@@ -5603,7 +5617,7 @@ def _breakdown_analysis(
             ),
             **threshold_context,
         }
-        cache.set(
+        _safe_view_cache_set(
             breakdown_cache_key,
             {"context": dashboard_context, "all_alerts": alerts},
             timeout=30 if btype == "extended" else 300,
@@ -5679,7 +5693,7 @@ def _breakdown_analysis(
             else {}
         ),
     }
-    cache.set(
+    _safe_view_cache_set(
         breakdown_cache_key,
         {"context": dashboard_context, "all_alerts": alerts},
         timeout=300,
