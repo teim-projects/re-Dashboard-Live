@@ -1704,9 +1704,11 @@ def _breakdown_provider_from_table(table_name, username, energy_type=None):
         return None
 
     if energy_type:
-        suffixes = [f"_{energy_type.strip().lower()}_breakdowndata"]
-        if energy_type.strip().lower() == "wind":
-            suffixes.append("_wind")
+        normalized_energy = energy_type.strip().lower()
+        suffixes = [
+            f"_{normalized_energy}_breakdowndata",
+            f"_{normalized_energy}",
+        ]
     else:
         suffixes = ["_wind_breakdowndata", "_solar_breakdowndata", "_wind"]
     for suffix in suffixes:
@@ -1806,11 +1808,15 @@ def _load_solar_generation_history(breakdown_tables, all_tables):
     table_lookup = {table.lower(): table for table in all_tables}
     for breakdown_table in breakdown_tables:
         suffix = "_breakdowndata"
-        if not breakdown_table.lower().endswith(suffix):
+        lower_name = breakdown_table.lower()
+        if lower_name.endswith(suffix):
+            generation_table = table_lookup.get(
+                breakdown_table[:-len(suffix)].lower()
+            )
+        elif lower_name.endswith("_solar"):
+            generation_table = breakdown_table
+        else:
             continue
-        generation_table = table_lookup.get(
-            breakdown_table[:-len(suffix)].lower()
-        )
         if not generation_table:
             continue
         frame, missing = _load_breakdown_analysis_table(
@@ -4610,12 +4616,28 @@ def _breakdown_analysis(
 
     all_tables = [str(r[0]).strip() for r in all_rows]
 
-    # Filter only this user's breakdown tables
+    # Filter only this user's breakdown tables (fall back to legacy energy tables if needed)
     user_break_tables = _user_breakdown_tables_for_energy_type(
         all_tables,
         username,
         energy_type,
     )
+    if not user_break_tables:
+        user_prefix = f"{username}_"
+        energy_suffix = f"_{energy_type}"
+        user_break_tables = [
+            table for table in all_tables
+            if table.lower().startswith(user_prefix)
+            and table.lower().endswith(energy_suffix)
+        ]
+    if not user_break_tables and (
+        getattr(request.user, "is_superuser", False)
+        or getattr(request.user, "is_staff", False)
+    ):
+        user_break_tables = [
+            table for table in all_tables
+            if table.lower().endswith(f"_{energy_type}_breakdowndata")
+        ]
 
     if not user_break_tables:
         return render(request, template_name, {
@@ -4758,8 +4780,11 @@ def _breakdown_analysis(
     header_aliases = {
         "gen_date": ("gen_date", "date", "generation_date", "breakdown_date"),
         "loc_no": (
-            "loc_no", "location_no", "wtg", "wtg_no", "wec", "machine",
-            "asset_id", "machine_id",
+            ("loc_no", "location_no", "wtg", "wtg_no", "wec", "machine",
+             "asset_id", "machine_id", "location", "site")
+            if energy_type == "solar"
+            else ("loc_no", "location_no", "wtg", "wtg_no", "wec", "machine",
+                  "asset_id", "machine_id")
         ),
         "breakdown_remarks": (
             "breakdown_remarks",
@@ -4781,6 +4806,10 @@ def _breakdown_analysis(
         ),
         "classification_status": ("classification_status",),
         "event_category": ("event_category", "breakdown_category", "category"),
+        "gf": ("gf", "grid_failure", "event_category_gf"),
+        "fm": ("fm", "force_majeure", "forced_maintenance", "event_category_fm"),
+        "s": ("s", "scheduled", "shutdown", "event_category_s"),
+        "u": ("u", "unscheduled", "event_category_u"),
         "parent_site": ("parent_site", "parent_location", "plant_location"),
         "sub_asset_id": ("sub_asset_id", "asset_sub_id"),
         "capacity_weighted_hrs": ("capacity_weighted_hrs",),
@@ -4809,6 +4838,30 @@ def _breakdown_analysis(
             header_aliases,
             optional_header_aliases,
         )
+        if missing_headers == {"breakdown_remarks"} and not source_table.lower().endswith("_breakdowndata"):
+            fallback_aliases = {k: v for k, v in header_aliases.items() if k != "breakdown_remarks"}
+            table_df, missing_headers = _load_breakdown_analysis_table(
+                source_table,
+                fallback_aliases,
+                optional_header_aliases,
+            )
+            if not missing_headers and table_df is not None and not table_df.empty:
+                category_labels = [
+                    ("gf", "Grid Fault"),
+                    ("fm", "Force Majeure"),
+                    ("s", "Scheduled Shutdown"),
+                    ("u", "Unscheduled Breakdown"),
+                ]
+                synthesized_remarks = []
+                for _, row in table_df.iterrows():
+                    parts = []
+                    for col_key, label in category_labels:
+                        if col_key in table_df.columns:
+                            hrs = parse_time_to_hours(row.get(col_key))
+                            if hrs and hrs > 0:
+                                parts.append(label)
+                    synthesized_remarks.append(", ".join(parts) if parts else "")
+                table_df["breakdown_remarks"] = synthesized_remarks
         if missing_headers:
             return render(request, template_name, {
                 "alerts": [],
@@ -4822,6 +4875,53 @@ def _breakdown_analysis(
                 **threshold_context,
             })
         if not table_df.empty:
+            if not source_table.lower().endswith("_breakdowndata"):
+                category_cols = [c for c in ("gf", "fm", "s", "u") if c in table_df.columns]
+                if category_cols and "duration_hrs" not in table_df.columns:
+                    cat_map = {
+                        "gf": ("GRID_FAILURE", "GF"),
+                        "fm": ("EXTERNAL_FORCE_MAJEURE", "FM"),
+                        "s": ("SCHEDULED", "S"),
+                        "u": ("UNSCHEDULED", "U"),
+                    }
+                    total_durs = []
+                    derived_cats = []
+                    derived_sources = []
+                    for _, row in table_df.iterrows():
+                        per_cat = {
+                            c: float(parse_time_to_hours(row.get(c)) or 0.0)
+                            for c in category_cols
+                        }
+                        tot = sum(per_cat.values())
+                        total_durs.append(tot)
+                        best_c = max(per_cat, key=per_cat.get) if tot > 0 else None
+                        derived_cats.append(cat_map[best_c][0] if best_c else "UNSCHEDULED")
+                        derived_sources.append(cat_map[best_c][1] if best_c else None)
+                    table_df["duration_hrs"] = total_durs
+                    if "event_category" not in table_df.columns:
+                        table_df["event_category"] = derived_cats
+                    if "event_category_source" not in table_df.columns:
+                        table_df["event_category_source"] = derived_sources
+                remark_series = table_df["breakdown_remarks"].fillna("").astype(str).str.strip()
+                has_remark = ~remark_series.str.lower().isin({"", "nil", "none", "na", "n/a", "no", "-", "nan"})
+                if "duration_hrs" in table_df.columns:
+                    has_dur = pd.to_numeric(table_df["duration_hrs"], errors="coerce").fillna(0) > 0
+                    table_df = table_df[has_remark | has_dur].copy()
+                else:
+                    table_df = table_df[has_remark].copy()
+                if not table_df.empty and "rds_code" not in table_df.columns:
+                    try:
+                        from accounts.breakdown_classification import build_catalog_matcher
+                        matcher = build_catalog_matcher(None, energy_type=energy_type)
+                        matched = [matcher(r)[0] for r in table_df["breakdown_remarks"].fillna("").astype(str)]
+                        table_df["rds_code"] = [m.rds_code for m in matched]
+                        table_df["system_name"] = [m.system_name for m in matched]
+                        table_df["subsystem_name"] = [m.subsystem_name for m in matched]
+                        table_df["standard_component"] = [m.standard_component for m in matched]
+                    except Exception:
+                        pass
+            if table_df.empty:
+                continue
             table_df["source_table"] = source_table
             table_provider = _breakdown_provider_from_table(
                 source_table,

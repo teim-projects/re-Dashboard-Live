@@ -504,6 +504,7 @@ function sendBreakdownEmail() {
 </nav>
 {% endif %}
     {% endif %}
+{% endif %}
 
 
 </div>
@@ -787,6 +788,7 @@ function sendBreakdownEmail() {
 </style>
 
 <!-- CHART SCRIPT (Cleaner + Gradient Fill) -->
+{% if energy_type != "solar" %}
 <script>
 {% if btype == "recurrence" %}
     const riskTierData = JSON.parse(document.getElementById("risk-tier-data").textContent) || [];
@@ -999,7 +1001,7 @@ function sendBreakdownEmail() {
     });
 {% endif %}
 </script>
+{% endif %}
 {% include 'fotter.html' %}
 
-{% endif %}
 {% endblock %}
