@@ -31,116 +31,10 @@
     color: #475569;
   }
   .sba-stat-pill strong { color: #0f172a; font-weight: 700; }
-
-  /* Unified Solar Filter Bar Alignment (matches solar_filter_bar.html) */
-  .sba-filter-bar {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 16px;
-    padding: 0.55rem 0.85rem;
-    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
-  }
-  .sba-filter-form {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-    width: 100%;
-  }
-  .sba-filter-group {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.45rem;
-  }
-  .sba-new-filters {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.45rem;
-  }
-  @media (min-width: 1200px) {
-    .sba-new-filters {
-      padding-left: 0.55rem;
-      margin-left: 0.1rem;
-      border-left: 1px solid #e2e8f0;
-    }
-  }
-  .sba-filter-actions {
-    display: flex;
-    align-items: center;
-    gap: 0.45rem;
-    margin-left: auto;
-  }
-  @media (max-width: 991.98px) {
-    .sba-filter-actions {
-      margin-left: 0;
-    }
-  }
-  .sba-filter-bar .analysis-filter-pill,
-  .sba-pill-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 32px;
-    min-height: 32px;
-    padding: 0 11px;
-    font-size: 0.82rem;
-    font-weight: 500;
-    color: #334155;
-    background: #ffffff;
-    border: 1px solid #cbd5e1;
-    border-radius: 999px;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-    white-space: nowrap;
-    transition: background-color 0.15s ease, border-color 0.15s ease;
-  }
-  .sba-filter-bar .analysis-filter-pill:hover,
-  .sba-pill-btn:hover {
-    background: #f8fafc;
-    border-color: #94a3b8;
-    color: #0f172a;
-  }
-  .sba-pill-btn.has-value {
-    background: #eff6ff;
-    border-color: #93c5fd;
-    color: #1d4ed8;
-  }
-  .sba-filter-bar .sba-pill-new {
-    background: #f8fafc;
-    border-color: #c7d2fe;
-  }
-  .sba-filter-bar .analysis-filter-pill label {
-    margin: 0;
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: #475569;
-  }
-  .sba-filter-bar .analysis-filter-control {
-    min-width: 40px;
-    max-width: 145px;
-    padding: 0 2px 0 0;
-    font-size: 0.82rem;
-    font-weight: 600;
-    color: #1e293b;
-    background: transparent;
-    border: 0;
-    outline: 0;
-    cursor: pointer;
-  }
-  .sba-filter-bar .sba-btn-apply,
-  .sba-filter-bar .sba-btn-reset {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 5px;
-    height: 32px;
-    padding: 0 12px;
-    font-size: 0.82rem;
-    font-weight: 600;
-    border-radius: 999px;
-    white-space: nowrap;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  .sba-pill-active {
+    background: #eff6ff !important;
+    border-color: #93c5fd !important;
+    color: #1d4ed8 !important;
   }
 </style>
 {% endblock %}
@@ -187,7 +81,7 @@
     {% endif %}
 
 <!-- ============================
-     UNIFIED SOLAR FILTER BAR
+     UNIFIED SOLAR FILTER BAR (Matches other Solar pages)
 ============================= -->
 {% if request.resolver_match.url_name == "recurrence_risk" %}
 <div class="analysis-filter-shell mb-4">
@@ -202,112 +96,128 @@
 </div>
 {% else %}
 <div class="solar-filter-container mb-3">
-  <div class="sba-filter-bar">
-    <form method="GET" id="filtersForm" class="sba-filter-form">
-      <input type="hidden" name="energy_type" value="{{ energy_type }}">
-      <input type="hidden" id="analysisDateFrom" name="from" value="{{ date_from }}">
-      <input type="hidden" id="analysisDateTo" name="to" value="{{ date_to }}">
+  <form method="GET" id="filtersForm">
+    <input type="hidden" name="energy_type" value="{{ energy_type }}">
+    <input type="hidden" id="analysisDateFrom" name="from" value="{{ date_from }}">
+    <input type="hidden" id="analysisDateTo" name="to" value="{{ date_to }}">
+    {% if energy_type != "solar" %}
+    <input type="hidden" id="sbaInput_wtg" name="wtg" value="{{ wtg_filter }}">
+    {% endif %}
+    {% if btype == "extended" %}
+    <input type="hidden" id="sbaInput_threshold" name="threshold" value="{{ threshold_filter }}">
+    {% else %}
+    <input type="hidden" id="sbaInput_severity" name="severity" value="{{ severity_filter }}">
+    {% endif %}
+    {% for sf in scope_filters %}
+    <input type="hidden" id="sbaInput_{{ sf.name }}" name="{{ sf.name }}" value="{{ sf.selected }}">
+    {% endfor %}
 
-      <!-- Standard Filters (aligned like other Solar pages) -->
-      <div class="sba-filter-group">
+    <div class="d-flex flex-wrap align-items-center justify-content-end gap-2 p-2 bg-white rounded-4 border shadow-sm">
+      <!-- Standard Solar Filter Pills -->
+      <button type="button"
+        class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1 shadow-sm bg-white{% if date_from or date_to %} sba-pill-active{% endif %}"
+        data-bs-toggle="modal" data-bs-target="#sbaDateRangeModal" data-toggle="modal" data-target="#sbaDateRangeModal">
+        <i class="fa-solid fa-calendar-days text-primary me-1" aria-hidden="true"></i> Date Range
+      </button>
+
+      {% for sf in scope_filters %}
+        {% if sf.name == "provider" %}
         <button type="button"
-          class="btn btn-sm sba-pill-btn{% if date_from or date_to %} has-value{% endif %}"
-          data-bs-toggle="modal" data-bs-target="#sbaDateRangeModal" data-toggle="modal" data-target="#sbaDateRangeModal">
-          <i class="fa-solid fa-calendar-days text-primary" aria-hidden="true"></i>
-          <span>Date Range</span>
+          class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1 shadow-sm bg-white{% if sf.selected %} sba-pill-active{% endif %}"
+          data-bs-toggle="modal" data-bs-target="#sbaScopeModal_{{ sf.name }}" data-toggle="modal" data-target="#sbaScopeModal_{{ sf.name }}">
+          <i class="fa-solid fa-industry text-info me-1" aria-hidden="true"></i> OEM Provider
         </button>
-
-        {% if energy_type != "solar" %}
-        <div class="analysis-filter-pill">
-          <i class="fa-solid fa-fan text-success" aria-hidden="true"></i>
-          <label for="analysisWtg">WTG</label>
-          <select class="analysis-filter-control auto-submit" id="analysisWtg" name="wtg">
-            <option value="">All</option>
-            {% for m in wtg_options %}
-              <option value="{{ m }}" {% if wtg_filter == m %}selected{% endif %}>{{ m }}</option>
-            {% endfor %}
-          </select>
-        </div>
         {% endif %}
+      {% endfor %}
 
-        {% include "analysis_scope_filters.html" %}
-      </div>
-
-      <!-- New Breakdown-Specific Filters (aligned neatly beside standard filters) -->
-      <div class="sba-new-filters">
-        <div class="analysis-filter-pill sba-pill-new">
-          <i class="fa-solid fa-chart-pie text-primary" aria-hidden="true"></i>
-          <label for="analysisType" class="visually-hidden">Breakdown type</label>
-          <select class="analysis-filter-control auto-submit" id="analysisType" name="btype" style="max-width: 165px;">
-            <option value="repetitive" {% if btype == "repetitive" %}selected{% endif %}>Repetitive Breakdown</option>
-            <option value="extended" {% if btype == "extended" %}selected{% endif %}>Extended Breakdown</option>
-          </select>
-        </div>
-
-        <div class="analysis-filter-pill sba-pill-new">
-          <i class="fa-solid fa-sliders text-indigo" style="color: #6366f1;" aria-hidden="true"></i>
-          {% if btype == "extended" %}
-          <label for="analysisThreshold">Threshold</label>
-          <select class="analysis-filter-control auto-submit" id="analysisThreshold" name="threshold">
-            {% for option in threshold_options %}
-            <option value="{{ option.value }}" {% if threshold_filter == option.value %}selected{% endif %}>{{ option.label }}</option>
-            {% endfor %}
-          </select>
-          {% elif btype == "recurrence" %}
-          <label for="analysisSeverity">Risk tier</label>
-          <select class="analysis-filter-control auto-submit" id="analysisSeverity" name="severity">
-            <option value="">All tiers</option>
-            <option value="CRITICAL_RECURRENCE" {% if severity_filter == "CRITICAL_RECURRENCE" %}selected{% endif %}>Critical recurrence</option>
-            <option value="HIGH_RECURRENCE_RISK" {% if severity_filter == "HIGH_RECURRENCE_RISK" %}selected{% endif %}>High recurrence risk</option>
-            <option value="MODERATE_RECURRENCE" {% if severity_filter == "MODERATE_RECURRENCE" %}selected{% endif %}>Moderate recurrence</option>
-            <option value="NORMAL" {% if severity_filter == "NORMAL" %}selected{% endif %}>Normal</option>
-          </select>
-          {% else %}
-          <label for="analysisSeverity">Severity</label>
-          <select class="analysis-filter-control auto-submit" id="analysisSeverity" name="severity">
-            <option value="">All</option>
-            <option value="Critical" {% if severity_filter == "Critical" %}selected{% endif %}>Critical</option>
-            <option value="High" {% if severity_filter == "High" %}selected{% endif %}>High</option>
-            <option value="Medium" {% if severity_filter == "Medium" %}selected{% endif %}>Medium</option>
-            <option value="Low" {% if severity_filter == "Low" %}selected{% endif %}>Low</option>
-          </select>
-          {% endif %}
-        </div>
-      </div>
-
-      <!-- Actions aligned inline -->
-      <div class="sba-filter-actions">
-        <button type="submit" class="btn btn-outline-primary btn-sm sba-btn-apply">
-          <i class="fa-solid fa-filter" aria-hidden="true"></i> Apply
+      {% for sf in scope_filters %}
+        {% if sf.name == "state" %}
+        <button type="button"
+          class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1 shadow-sm bg-white{% if sf.selected %} sba-pill-active{% endif %}"
+          data-bs-toggle="modal" data-bs-target="#sbaScopeModal_{{ sf.name }}" data-toggle="modal" data-target="#sbaScopeModal_{{ sf.name }}">
+          <i class="fa-solid fa-map-location-dot text-warning me-1" aria-hidden="true"></i> State
         </button>
-        <a href="{% url 'solar_breakdown_analysis' %}" class="btn btn-outline-danger btn-sm sba-btn-reset" title="Reset All Filters">
-          <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Reset
-        </a>
+        {% endif %}
+      {% endfor %}
+
+      {% for sf in scope_filters %}
+        {% if sf.name == "site" %}
+        <button type="button"
+          class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1 shadow-sm bg-white{% if sf.selected %} sba-pill-active{% endif %}"
+          data-bs-toggle="modal" data-bs-target="#sbaScopeModal_{{ sf.name }}" data-toggle="modal" data-target="#sbaScopeModal_{{ sf.name }}">
+          <i class="fa-solid fa-map-pin text-danger me-1" aria-hidden="true"></i> Site
+        </button>
+        {% endif %}
+      {% endfor %}
+
+      {% if energy_type != "solar" %}
+      <button type="button"
+        class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1 shadow-sm bg-white{% if wtg_filter %} sba-pill-active{% endif %}"
+        data-bs-toggle="modal" data-bs-target="#sbaWtgModal" data-toggle="modal" data-target="#sbaWtgModal">
+        <i class="fa-solid fa-fan text-success me-1" aria-hidden="true"></i> WTG
+      </button>
+      {% endif %}
+
+      {% for sf in scope_filters %}
+        {% if sf.name == "equipment_unit" %}
+        <button type="button"
+          class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1 shadow-sm bg-white{% if sf.selected %} sba-pill-active{% endif %}"
+          data-bs-toggle="modal" data-bs-target="#sbaScopeModal_{{ sf.name }}" data-toggle="modal" data-target="#sbaScopeModal_{{ sf.name }}">
+          <i class="fa-solid fa-solar-panel text-secondary me-1" aria-hidden="true"></i> {% if energy_type == "solar" %}Solar Location{% else %}Equipment Unit{% endif %}
+        </button>
+        {% endif %}
+      {% endfor %}
+
+      <!-- New Breakdown Analysis Filters beside standard pills -->
+      <div class="d-flex align-items-center gap-1 border rounded-pill px-3 py-1 bg-white shadow-sm">
+        <i class="fa-solid fa-chart-pie text-primary" aria-hidden="true"></i>
+        <select id="analysisType" name="btype" class="form-select form-select-sm border-0 bg-transparent fw-semibold py-0 ps-1 pe-4 auto-submit" style="width:auto; box-shadow:none;" aria-label="Breakdown type">
+          <option value="repetitive" {% if btype == "repetitive" %}selected{% endif %}>Repetitive Breakdown</option>
+          <option value="extended" {% if btype == "extended" %}selected{% endif %}>Extended Breakdown</option>
+        </select>
       </div>
-    </form>
-  </div>
+
+      <button type="button"
+        class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1 shadow-sm bg-white{% if severity_filter %} sba-pill-active{% endif %}"
+        data-bs-toggle="modal" data-bs-target="#sbaSeverityModal" data-toggle="modal" data-target="#sbaSeverityModal">
+        <i class="fa-solid fa-sliders text-primary me-1" aria-hidden="true"></i>
+        {% if btype == "extended" %}Threshold{% elif btype == "recurrence" %}Risk Tier{% else %}Severity{% endif %}
+      </button>
+
+      <a href="{% url 'solar_breakdown_analysis' %}" class="btn btn-outline-danger btn-sm rounded-pill px-3 py-1 shadow-sm bg-white" title="Reset All Filters">
+        <i class="fa-solid fa-rotate-left me-1" aria-hidden="true"></i> Reset Filters
+      </a>
+    </div>
+  </form>
 
   <!-- Active Applied Filter Chips -->
-  {% if date_from or date_to or severity_filter %}
-  <div class="d-flex flex-wrap align-items-center justify-content-end gap-2 pt-2 px-1">
-    <span class="small text-muted fw-bold"><i class="fa-solid fa-filter text-primary me-1"></i>Active:</span>
+  {% if date_from or date_to or severity_filter or wtg_filter or scope_filters %}
+  <div id="sbaActiveChips" class="d-flex flex-wrap align-items-center justify-content-end gap-2 pt-2 px-2 mt-1" style="display: none !important;">
     {% if date_from and date_to %}
-      <span class="badge rounded-pill bg-light text-primary border px-3 py-1">
+      <span class="badge rounded-pill bg-light text-primary border px-3 py-1 sba-active-chip">
         <i class="fa-regular fa-calendar me-1"></i>{{ date_from }} &rarr; {{ date_to }}
       </span>
     {% elif date_from %}
-      <span class="badge rounded-pill bg-light text-primary border px-3 py-1">From: {{ date_from }}</span>
+      <span class="badge rounded-pill bg-light text-primary border px-3 py-1 sba-active-chip">From: {{ date_from }}</span>
     {% elif date_to %}
-      <span class="badge rounded-pill bg-light text-primary border px-3 py-1">To: {{ date_to }}</span>
+      <span class="badge rounded-pill bg-light text-primary border px-3 py-1 sba-active-chip">To: {{ date_to }}</span>
+    {% endif %}
+    {% for sf in scope_filters %}
+      {% if sf.selected %}
+      <span class="badge rounded-pill bg-light text-secondary border px-3 py-1 sba-active-chip">{{ sf.label }}: {% if sf.selected == "__missing__" %}Unknown{% else %}{{ sf.selected }}{% endif %}</span>
+      {% endif %}
+    {% endfor %}
+    {% if wtg_filter %}
+      <span class="badge rounded-pill bg-light text-success border px-3 py-1 sba-active-chip">WTG: {{ wtg_filter }}</span>
     {% endif %}
     {% if severity_filter %}
-      <span class="badge rounded-pill bg-light text-indigo border px-3 py-1" style="color: #4f46e5;">Severity: {{ severity_filter }}</span>
+      <span class="badge rounded-pill bg-light text-primary border px-3 py-1 sba-active-chip">Severity: {{ severity_filter }}</span>
     {% endif %}
   </div>
   {% endif %}
 </div>
 
-<!-- Date Range Modal (matches Solar Filter Bar) -->
+<!-- Date Range Modal -->
 <div class="modal fade" id="sbaDateRangeModal" tabindex="-1" role="dialog" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered" role="document">
     <div class="modal-content shadow-lg border-0" style="border-radius: 16px;">
@@ -335,6 +245,112 @@
     </div>
   </div>
 </div>
+
+<!-- Scope Filter Modals (OEM Provider, State, Site, Solar Location) -->
+{% for sf in scope_filters %}
+<div class="modal fade" id="sbaScopeModal_{{ sf.name }}" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content shadow-lg border-0" style="border-radius: 16px;">
+      <div class="modal-header bg-light">
+        <h5 class="modal-title fw-bold">
+          {% if sf.name == "provider" %}<i class="fa-solid fa-industry text-info me-2"></i>Select OEM Provider
+          {% elif sf.name == "state" %}<i class="fa-solid fa-map-location-dot text-warning me-2"></i>Select State
+          {% elif sf.name == "site" %}<i class="fa-solid fa-map-pin text-danger me-2"></i>Select Site
+          {% else %}<i class="fa-solid fa-solar-panel text-secondary me-2"></i>Select {% if energy_type == "solar" %}Solar Location{% else %}Equipment Unit{% endif %}
+          {% endif %}
+        </h5>
+        <button type="button" class="btn-close close" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4" style="max-height: 380px; overflow-y: auto;">
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="radio" name="sba_radio_{{ sf.name }}" value="" id="sba_opt_{{ sf.name }}_all" {% if not sf.selected %}checked{% endif %}>
+          <label class="form-check-label fw-semibold" for="sba_opt_{{ sf.name }}_all">All</label>
+        </div>
+        {% for opt in sf.options %}
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="radio" name="sba_radio_{{ sf.name }}" value="{{ opt.value }}" id="sba_opt_{{ sf.name }}_{{ forloop.counter }}" {% if sf.selected == opt.value %}checked{% endif %}>
+          <label class="form-check-label fw-semibold" for="sba_opt_{{ sf.name }}_{{ forloop.counter }}">{{ opt.label }}</label>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="modal-footer bg-light">
+        <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal" data-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm px-4 sba-scope-apply" data-scope-field="{{ sf.name }}">Apply Filter</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endfor %}
+
+{% if energy_type != "solar" %}
+<div class="modal fade" id="sbaWtgModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content shadow-lg border-0" style="border-radius: 16px;">
+      <div class="modal-header bg-light">
+        <h5 class="modal-title fw-bold"><i class="fa-solid fa-fan text-success me-2"></i>Select WTG</h5>
+        <button type="button" class="btn-close close" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4" style="max-height: 380px; overflow-y: auto;">
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="radio" name="sba_radio_wtg" value="" id="sba_opt_wtg_all" {% if not wtg_filter %}checked{% endif %}>
+          <label class="form-check-label fw-semibold" for="sba_opt_wtg_all">All</label>
+        </div>
+        {% for m in wtg_options %}
+        <div class="form-check mb-2">
+          <input class="form-check-input" type="radio" name="sba_radio_wtg" value="{{ m }}" id="sba_opt_wtg_{{ forloop.counter }}" {% if wtg_filter == m %}checked{% endif %}>
+          <label class="form-check-label fw-semibold" for="sba_opt_wtg_{{ forloop.counter }}">{{ m }}</label>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="modal-footer bg-light">
+        <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal" data-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm px-4 sba-scope-apply" data-scope-field="wtg">Apply Filter</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Severity / Threshold Modal -->
+<div class="modal fade" id="sbaSeverityModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <div class="modal-content shadow-lg border-0" style="border-radius: 16px;">
+      <div class="modal-header bg-light">
+        <h5 class="modal-title fw-bold">
+          <i class="fa-solid fa-sliders text-primary me-2"></i>
+          {% if btype == "extended" %}Select Outage Threshold{% elif btype == "recurrence" %}Select Risk Tier{% else %}Select Severity{% endif %}
+        </h5>
+        <button type="button" class="btn-close close" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4">
+        {% if btype == "extended" %}
+          {% for option in threshold_options %}
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="radio" name="sba_radio_threshold" value="{{ option.value }}" id="sba_opt_thr_{{ forloop.counter }}" {% if threshold_filter == option.value %}checked{% endif %}>
+            <label class="form-check-label fw-semibold" for="sba_opt_thr_{{ forloop.counter }}">{{ option.label }}</label>
+          </div>
+          {% endfor %}
+        {% elif btype == "recurrence" %}
+          <div class="form-check mb-2"><input class="form-check-input" type="radio" name="sba_radio_severity" value="" id="sba_opt_sev_all" {% if not severity_filter %}checked{% endif %}><label class="form-check-label fw-semibold" for="sba_opt_sev_all">All tiers</label></div>
+          <div class="form-check mb-2"><input class="form-check-input" type="radio" name="sba_radio_severity" value="CRITICAL_RECURRENCE" id="sba_opt_sev_cr" {% if severity_filter == "CRITICAL_RECURRENCE" %}checked{% endif %}><label class="form-check-label fw-semibold" for="sba_opt_sev_cr">Critical recurrence</label></div>
+          <div class="form-check mb-2"><input class="form-check-input" type="radio" name="sba_radio_severity" value="HIGH_RECURRENCE_RISK" id="sba_opt_sev_hr" {% if severity_filter == "HIGH_RECURRENCE_RISK" %}checked{% endif %}><label class="form-check-label fw-semibold" for="sba_opt_sev_hr">High recurrence risk</label></div>
+          <div class="form-check mb-2"><input class="form-check-input" type="radio" name="sba_radio_severity" value="MODERATE_RECURRENCE" id="sba_opt_sev_mr" {% if severity_filter == "MODERATE_RECURRENCE" %}checked{% endif %}><label class="form-check-label fw-semibold" for="sba_opt_sev_mr">Moderate recurrence</label></div>
+          <div class="form-check mb-2"><input class="form-check-input" type="radio" name="sba_radio_severity" value="NORMAL" id="sba_opt_sev_nm" {% if severity_filter == "NORMAL" %}checked{% endif %}><label class="form-check-label fw-semibold" for="sba_opt_sev_nm">Normal</label></div>
+        {% else %}
+          <div class="form-check mb-2"><input class="form-check-input" type="radio" name="sba_radio_severity" value="" id="sba_opt_sev_all" {% if not severity_filter %}checked{% endif %}><label class="form-check-label fw-semibold" for="sba_opt_sev_all">All</label></div>
+          <div class="form-check mb-2"><input class="form-check-input" type="radio" name="sba_radio_severity" value="Critical" id="sba_opt_sev_c" {% if severity_filter == "Critical" %}checked{% endif %}><label class="form-check-label fw-semibold" for="sba_opt_sev_c">Critical</label></div>
+          <div class="form-check mb-2"><input class="form-check-input" type="radio" name="sba_radio_severity" value="High" id="sba_opt_sev_h" {% if severity_filter == "High" %}checked{% endif %}><label class="form-check-label fw-semibold" for="sba_opt_sev_h">High</label></div>
+          <div class="form-check mb-2"><input class="form-check-input" type="radio" name="sba_radio_severity" value="Medium" id="sba_opt_sev_m" {% if severity_filter == "Medium" %}checked{% endif %}><label class="form-check-label fw-semibold" for="sba_opt_sev_m">Medium</label></div>
+          <div class="form-check mb-2"><input class="form-check-input" type="radio" name="sba_radio_severity" value="Low" id="sba_opt_sev_l" {% if severity_filter == "Low" %}checked{% endif %}><label class="form-check-label fw-semibold" for="sba_opt_sev_l">Low</label></div>
+        {% endif %}
+      </div>
+      <div class="modal-footer bg-light">
+        <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal" data-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm px-4 sba-scope-apply" data-scope-field="{% if btype == 'extended' %}threshold{% else %}severity{% endif %}">Apply Filter</button>
+      </div>
+    </div>
+  </div>
+</div>
 {% endif %}
 
 {% include "solar_analysis_summary.html" %}
@@ -344,8 +360,25 @@ document.addEventListener("DOMContentLoaded", function () {
     const filtersForm = document.getElementById("filtersForm");
     if (!filtersForm) return;
 
-    filtersForm.querySelectorAll(".auto-submit, .sba-filter-group select").forEach(el => {
+    const chipsWrap = document.getElementById("sbaActiveChips");
+    if (chipsWrap && chipsWrap.querySelector(".sba-active-chip")) {
+        chipsWrap.style.removeProperty("display");
+    }
+
+    filtersForm.querySelectorAll(".auto-submit").forEach(el => {
         el.addEventListener("change", function () {
+            filtersForm.submit();
+        });
+    });
+
+    document.querySelectorAll(".sba-scope-apply").forEach(btn => {
+        btn.addEventListener("click", function () {
+            const field = this.dataset.scopeField;
+            const checked = document.querySelector('input[name="sba_radio_' + field + '"]:checked');
+            const target = document.getElementById("sbaInput_" + field);
+            if (target && checked) {
+                target.value = checked.value;
+            }
             filtersForm.submit();
         });
     });
