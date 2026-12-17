@@ -55,7 +55,14 @@
 
     <div class="col-xl-6">
       <div class="visual-card h-100 mb-0">
-        <div class="visual-card-header"><h5 class="fw-bold text-dark mb-0">Yearly Plant Availability (%)</h5><small class="text-muted">Annual average plant / grid availability</small></div>
+        <div class="visual-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div><h5 class="fw-bold text-dark mb-0" id="trendAvailTitle">Yearly Plant Availability (%)</h5><small class="text-muted" id="trendAvailSub">Annual average plant / grid availability</small></div>
+          <div class="btn-group btn-group-sm" id="trendScopeGroup" role="group" aria-label="Availability trend grouping">
+            <button type="button" class="btn btn-outline-primary active" data-scope-mode="default">By Year</button>
+            <button type="button" class="btn btn-outline-primary" data-scope-mode="site">Site-wise</button>
+            <button type="button" class="btn btn-outline-primary" data-scope-mode="location">Location-wise</button>
+          </div>
+        </div>
         <div class="card-body p-3"><div id="chart-avail" style="min-height: 310px;"></div></div>
       </div>
     </div>
@@ -77,17 +84,55 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+{% include "includes/solar_existing_chart_scope.html" %}
 <script>
 const API = "{% url 'api_trend_analysis' %}";
 let chartYearly = null, chartAvail = null, chartRad = null, chartPlf = null;
+let cachedTrendData = null, trendAvailMode = "default";
+
+function renderTrendAvailChart() {
+  if (!cachedTrendData) return;
+  if (chartAvail) chartAvail.destroy();
+  const titleEl = document.getElementById("trendAvailTitle");
+  const subEl = document.getElementById("trendAvailSub");
+  if (trendAvailMode === "site" || trendAvailMode === "location") {
+    if (titleEl) titleEl.textContent = trendAvailMode === "site" ? "Site-wise Availability & PLF (%)" : "Location-wise Availability & PLF (%)";
+    if (subEl) subEl.textContent = trendAvailMode === "site" ? "Average Plant Availability & PLF per site" : "Average Plant Availability & PLF per Solar Location";
+    chartAvail = SolarExistingScope.renderScopeBar("#chart-avail", trendAvailMode, {
+      siteSummary: cachedTrendData.site_summary,
+      locationSummary: cachedTrendData.location_summary,
+      series: [
+        { name: "Avg Availability %", field: "avg_avail" },
+        { name: "Avg PLF %", field: "avg_plf" },
+      ],
+      colors: ["#4ce3b6", "#94a3ff"],
+      formatter: (v) => Number(v || 0).toFixed(1) + "%",
+      dataLabels: false,
+      height: 310,
+    });
+    return;
+  }
+  if (titleEl) titleEl.textContent = "Yearly Plant Availability (%)";
+  if (subEl) subEl.textContent = "Annual average plant / grid availability";
+  chartAvail = new ApexCharts(document.querySelector("#chart-avail"), {
+    chart: { type: "bar", height: 310, toolbar: { show: false } },
+    series: [{ name: "Availability (%)", data: cachedTrendData.availability || [] }],
+    xaxis: { categories: (cachedTrendData.years || []).map(String) },
+    plotOptions: { bar: { borderRadius: 8, columnWidth: "40%", distributed: true } },
+    colors: ["#4ce3b6", "#45caff", "#b894f6", "#ffcc4d"], legend: { show: false },
+    grid: { borderColor: "#f1f5f9" },
+    noData: { text: "No availability data uploaded" }
+  });
+  chartAvail.render();
+}
 
 async function loadTrend() {
   const res = await fetch(API + window.location.search);
   const data = await res.json();
   if (data.status !== "ok") return;
+  cachedTrendData = data;
 
   if (chartYearly) chartYearly.destroy();
-  if (chartAvail) chartAvail.destroy();
   if (chartRad) chartRad.destroy();
   if (chartPlf) chartPlf.destroy();
 
@@ -101,16 +146,7 @@ async function loadTrend() {
   });
   chartYearly.render();
 
-  chartAvail = new ApexCharts(document.querySelector("#chart-avail"), {
-    chart: { type: "bar", height: 310, toolbar: { show: false } },
-    series: [{ name: "Availability (%)", data: data.availability || [] }],
-    xaxis: { categories: (data.years || []).map(String) },
-    plotOptions: { bar: { borderRadius: 8, columnWidth: "40%", distributed: true } },
-    colors: ["#4ce3b6", "#45caff", "#b894f6", "#ffcc4d"], legend: { show: false },
-    grid: { borderColor: "#f1f5f9" },
-    noData: { text: "No availability data uploaded" }
-  });
-  chartAvail.render();
+  renderTrendAvailChart();
 
   const radPts = (data.radiation_points || []).map(p => [p.radiation, p.generation]);
   chartRad = new ApexCharts(document.querySelector("#chart-radiation"), {
@@ -135,6 +171,11 @@ async function loadTrend() {
   });
   chartPlf.render();
 }
+
+SolarExistingScope.bindModeGroup("trendScopeGroup", (mode) => {
+  trendAvailMode = mode;
+  renderTrendAvailChart();
+});
 
 loadTrend();
 </script>

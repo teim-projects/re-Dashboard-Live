@@ -1,0 +1,83 @@
+<script>
+window.SolarExistingScope = (function () {
+  const PASTEL = ["#94a3ff", "#4ce3b6", "#ffcc4d", "#45caff", "#ffb3ba", "#b894f6"];
+
+  function bindModeGroup(groupId, onChange) {
+    const group = document.getElementById(groupId);
+    if (!group || group.dataset.boundScope) return;
+    group.dataset.boundScope = "1";
+    group.querySelectorAll("button[data-scope-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        group.querySelectorAll("button[data-scope-mode]").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        onChange(btn.dataset.scopeMode);
+      });
+    });
+  }
+
+  function renderScopeBar(selector, mode, cfg) {
+    const el = document.querySelector(selector);
+    if (!el || typeof ApexCharts === "undefined") return null;
+    const isSite = mode === "site";
+    const rows = (isSite ? (cfg.siteSummary || []) : (cfg.locationSummary || [])).slice(0, 14);
+    const categories = rows.map((r) => isSite ? (r.site || "Unknown") : `${r.location} (${r.site})`);
+    const series = (cfg.series || []).map((s) => ({
+      name: s.name,
+      data: rows.map((r) => Number(r[s.field] || 0)),
+    }));
+    const distributed = series.length === 1;
+    const horizontal = cfg.horizontal !== false;
+    const height = cfg.height || 320;
+    const fmt = cfg.formatter || ((v) => Math.round(v).toLocaleString());
+
+    const chart = new ApexCharts(el, {
+      chart: { type: "bar", height: height, toolbar: { show: false }, fontFamily: "inherit" },
+      series: series,
+      xaxis: {
+        categories: categories,
+        labels: {
+          style: { colors: "#475569", fontSize: "11px", fontWeight: 600 },
+          ...(horizontal ? { formatter: fmt } : {}),
+        },
+      },
+      yaxis: {
+        labels: {
+          maxWidth: 210,
+          style: { colors: "#334155", fontSize: "12px", fontWeight: 600 },
+          ...(!horizontal ? { formatter: fmt } : {}),
+        },
+      },
+      plotOptions: {
+        bar: {
+          horizontal: horizontal,
+          borderRadius: 7,
+          barHeight: "62%",
+          columnWidth: "46%",
+          distributed: distributed,
+          dataLabels: { position: "top" },
+        },
+      },
+      colors: cfg.colors || PASTEL,
+      dataLabels: {
+        enabled: cfg.dataLabels !== false,
+        formatter: cfg.dataLabelFormatter || fmt,
+        offsetX: horizontal ? 10 : 0,
+        offsetY: horizontal ? 0 : -18,
+        style: { colors: ["#1e293b"], fontSize: "11px", fontWeight: 700 },
+      },
+      legend: { show: !distributed, position: "top", horizontalAlign: "right", fontWeight: 600, fontSize: "12px" },
+      grid: { borderColor: "#f1f5f9", strokeDashArray: 4 },
+      tooltip: {
+        shared: !distributed,
+        intersect: distributed,
+        y: { formatter: cfg.tooltipFormatter || fmt },
+      },
+      noData: { text: isSite ? "No site data available" : "No Solar Location data available" },
+    });
+    chart.render();
+    return chart;
+  }
+
+  return { PASTEL, bindModeGroup, renderScopeBar };
+})();
+</script>
