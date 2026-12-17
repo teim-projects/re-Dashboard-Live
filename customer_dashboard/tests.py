@@ -2989,3 +2989,72 @@ class BreakdownHoursDashboardDataTests(SimpleTestCase):
         self.assertEqual(normalized.iloc[0]["sub_asset_id"], "Z-17_INV-04")
         self.assertEqual(normalized.iloc[0]["event_category_source"], "U")
         self.assertEqual(normalized.iloc[0]["actual_equipment_hrs"], 13.0)
+
+    def test_solar_predictive_falls_back_to_latest_observed_states_when_30d_window_empty(self):
+        breakdown_table = "test_user_provider_solar_breakdowndata"
+        breakdown_rows = pd.DataFrame([
+            {
+                "gen_date": "2025-08-01",
+                "loc_no": "Z-17_INV-04",
+                "breakdown_remarks": "Inverter tripped due to DC ground fault",
+                "provider": "suzlon",
+                "site": "Zaheerabad",
+                "parent_site": "Z-17",
+                "sub_asset_id": "Z-17_INV-04",
+                "rds_code": "MSA10",
+                "standard_component": "Central Inverter Unit",
+                "subsystem_name": "Inverter System",
+                "system_name": "Electrical System",
+                "event_category": "UNSCHEDULED",
+                "duration_hrs": 2.0,
+                "capacity_weighted_hrs": 2.0,
+                "actual_equipment_hrs": 2.0,
+            }
+        ])
+        generation_history = pd.DataFrame([
+            {"date": "2025-11-30", "site": "Zaheerabad", "location": "Z17", "daily_generation": 1200}
+        ])
+        cursor_context = MagicMock()
+        cursor_context.__enter__.return_value.fetchall.return_value = [(breakdown_table,)]
+        request = RequestFactory().get("/customer/solar-predictive-analysis/")
+        request.user = SimpleNamespace(username="test_user")
+        request.session = {"selected_energy_type": "solar"}
+        rendered = object()
+
+        with patch(
+            "customer_dashboard.views.connection",
+            SimpleNamespace(cursor=MagicMock(return_value=cursor_context)),
+        ), patch(
+            "customer_dashboard.views._latest_breakdown_table",
+            return_value=breakdown_table,
+        ), patch(
+            "customer_dashboard.views._predictive_analysis_cache_key",
+            return_value="solar-fallback-test-key",
+        ), patch(
+            "customer_dashboard.views.cache.get",
+            return_value=None,
+        ), patch(
+            "customer_dashboard.views.cache.set",
+        ), patch(
+            "customer_dashboard.views._load_breakdown_analysis_table",
+            return_value=(breakdown_rows, set()),
+        ), patch(
+            "customer_dashboard.views._load_solar_generation_history",
+            return_value=generation_history,
+        ), patch(
+            "customer_dashboard.views._attach_predictive_component_names",
+            side_effect=lambda df, energy_type: df,
+        ), patch(
+            "customer_dashboard.views.render",
+            return_value=rendered,
+        ) as render_mock:
+            result = _breakdown_analysis(
+                request,
+                default_btype="predictive",
+                energy_type_override="solar",
+            )
+
+        self.assertIs(result, rendered)
+        context = render_mock.call_args.args[2]
+        self.assertEqual(len(context["predictions"]), 1)
+        self.assertEqual(context["predictions"][0]["asset"], "Z-17_INV-04")

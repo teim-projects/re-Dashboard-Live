@@ -459,10 +459,37 @@ def upload_files(request):
                         df.rename(columns=lambda c: c.lower(), inplace=True)
                 else:
                     if not is_mapped_dgr_source:
-                        df.rename(
-                            columns=lambda c: alias_map.get(c.lower(), c.lower()),
-                            inplace=True,
-                        )
+                        alias_candidates = {
+                            "date": ("gen_date", "generation_date"),
+                            "site": ("site_name", "plant", "plant_name", "plant_site"),
+                            "location": (
+                                "loaction",
+                                "loc",
+                                "loc_no",
+                                "location_no",
+                                "solar_location",
+                                "solar_location_no",
+                                "parent_site",
+                            ),
+                            "weather_condition": ("weather",),
+                            "breakdown_details": ("breakdown_remarks", "remarks", "remark"),
+                        }
+                        lowered_cols = {str(c).strip().lower() for c in df.columns}
+                        col_renames = {}
+                        for col in df.columns:
+                            key = str(col).strip().lower()
+                            mapped_key = alias_map.get(key, key)
+                            for target_col, variants in alias_candidates.items():
+                                if (
+                                    target_col in table_columns
+                                    and target_col not in lowered_cols
+                                    and mapped_key in variants
+                                ):
+                                    mapped_key = target_col
+                                    lowered_cols.add(target_col)
+                                    break
+                            col_renames[col] = mapped_key
+                        df.rename(columns=col_renames, inplace=True)
 
                 # ---------------------------------------------------------------------
                 # ⭐ FIX: SOLAR MERGED COLUMN SPLIT MUST RUN BEFORE VALID COLUMN FILTER
@@ -658,6 +685,11 @@ def upload_files(request):
                     )
 
             if uploaded_sheets:
+                try:
+                    from accounts.breakdown_classification import process_classification_batch
+                    process_classification_batch(batch_size=500)
+                except Exception:
+                    pass
                 invalidate_solar_metadata_cache()
                 messages.success(request, f"✅ Uploaded Successfully: {', '.join(uploaded_sheets)}")
             else:

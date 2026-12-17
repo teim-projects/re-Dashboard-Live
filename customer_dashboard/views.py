@@ -4974,7 +4974,7 @@ def _breakdown_analysis(
                 "scope-filters-v1:dual-regression-v1:"
                 "prescriptive-visualizations-v1:provider-history-v1:"
                 "solar-live-risk-30d-v1:solar-equipment-unit-v1:"
-                "solar-live-rds-v1:solar-filter-bar-v2"
+                "solar-live-rds-v1:solar-filter-bar-v2:solar-import-sync-v1"
                 if energy_type == "solar"
                 else (
                     f"{btype}:provider-table-source-v2:"
@@ -5470,6 +5470,11 @@ def _breakdown_analysis(
                 regression_target,
                 dataset_end_dates=solar_dataset_end_date,
             )
+            if not analysis.get("predictions") and not predictive_events.empty:
+                analysis = analyze_predictive_failures(
+                    predictive_events,
+                    regression_target,
+                )
         else:
             analysis = analyze_predictive_failures(
                 predictive_events,
