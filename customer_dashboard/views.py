@@ -4273,7 +4273,7 @@ def _recurrence_analysis_cache_key(
 ):
     analysis_variant = (
         (
-            "recurrence_provider_table_source_v2_solar_visualizations_v1_solar_filter_bar_v1",
+            "recurrence_provider_table_source_v2_solar_visualizations_v1_solar_filter_bar_v2",
             tuple(sorted(selected_filters.items())),
         )
         if energy_type == "solar"
@@ -4385,6 +4385,108 @@ def _build_solar_breakdown_filters(
         "selected_sites": selected_multi_filters.get("site", []),
         "selected_locations": selected_multi_filters.get("location", []),
     }
+
+
+def _normalize_solar_generation_breakdown_rows(table_df):
+    """Expand a non-_breakdowndata Solar generation table (like *_suzlon_solar) into breakdown rows."""
+    from accounts.breakdown_event_category import normalize_event_category
+    from accounts.breakdown_mapping import (
+        SOLAR_EVENT_CATEGORY_FIELDS,
+        _allocate_solar_duration,
+        _solar_explicit_actual_hours,
+        _solar_fault_duration_weights,
+        _solar_labelled_actual_hours,
+        _solar_sub_asset_from_remarks,
+        _split_solar_compound_remarks,
+        is_solar_non_event_remark,
+        normalize_solar_location_id,
+    )
+
+    category_cols = [
+        (col, SOLAR_EVENT_CATEGORY_FIELDS[canonical])
+        for col, canonical in (
+            ("gf", "event_category_gf"),
+            ("fm", "event_category_fm"),
+            ("s", "event_category_s"),
+            ("u", "event_category_u"),
+        )
+        if col in table_df.columns
+    ]
+    expanded_rows = []
+    for _, row_series in table_df.iterrows():
+        row = row_series.to_dict()
+        remarks = str(row.get("breakdown_remarks") or "").strip()
+        weather = row.get("weather_condition")
+        per_cat = {
+            code: float(parse_time_to_hours(row.get(col)) or 0.0)
+            for col, code in category_cols
+        }
+        non_event_tokens = {"", "-", "na", "n/a", "nil", "none", "no", "no breakdown", "no b/d"}
+        has_remark_text = (
+            bool(remarks)
+            and remarks.casefold() not in non_event_tokens
+            and not is_solar_non_event_remark(remarks)
+        )
+        positive_cats = [(code, hrs) for code, hrs in per_cat.items() if hrs > 0]
+        if not positive_cats:
+            if not has_remark_text:
+                continue
+            positive_cats = [("U", 0.0)]
+
+        base_location = (
+            normalize_solar_location_id(row.get("parent_site"))
+            or normalize_solar_location_id(row.get("loc_no"))
+            or normalize_solar_location_id(row.get("site"))
+        )
+        if not has_remark_text:
+            cat_labels = {"GF": "Grid Fault", "FM": "Force Majeure", "S": "Scheduled Shutdown", "U": "Unscheduled Breakdown"}
+            fault_remarks = [cat_labels.get(positive_cats[0][0], "Breakdown")]
+        else:
+            fault_remarks = _split_solar_compound_remarks(remarks)
+
+        fault_sub_assets = [_solar_sub_asset_from_remarks(r) for r in fault_remarks]
+        fault_weights = _solar_fault_duration_weights(fault_remarks)
+        explicit_durations = [_solar_explicit_actual_hours(r) for r in fault_remarks]
+
+        for category_code, duration in positive_cats:
+            labelled_actual = _solar_labelled_actual_hours(remarks) if has_remark_text else None
+            if labelled_actual is not None:
+                actual_duration = labelled_actual
+            elif all(d is not None for d in explicit_durations):
+                actual_duration = sum(explicit_durations)
+            else:
+                actual_duration = duration
+
+            capacity_shares = _allocate_solar_duration(duration, fault_weights)
+            actual_shares = _allocate_solar_duration(actual_duration, fault_weights)
+            event_category = normalize_event_category(category_code)
+            if category_code == "U" and duration >= 12:
+                event_category = "FORCED_MAJOR"
+
+            for fault_remark, sub_asset, cap_hrs, act_hrs in zip(
+                fault_remarks, fault_sub_assets, capacity_shares, actual_shares
+            ):
+                expanded = row.copy()
+                full_sub_asset = (
+                    f"{base_location}_{sub_asset or 'PLANT'}"
+                    if base_location
+                    else (row.get("loc_no") or "PLANT")
+                )
+                expanded["parent_site"] = base_location or row.get("parent_site")
+                expanded["sub_asset_id"] = full_sub_asset
+                expanded["loc_no"] = full_sub_asset
+                expanded["breakdown_remarks"] = fault_remark
+                expanded["raw_remark"] = fault_remark
+                expanded["event_category"] = event_category
+                expanded["event_category_source"] = category_code
+                expanded["duration_hrs"] = cap_hrs
+                expanded["capacity_weighted_hrs"] = cap_hrs
+                expanded["actual_equipment_hrs"] = act_hrs
+                expanded_rows.append(expanded)
+
+    if not expanded_rows:
+        return table_df.iloc[0:0].copy()
+    return pd.DataFrame(expanded_rows)
 
 
 def _display_recurrence_filter_value(value):
@@ -4733,6 +4835,17 @@ def _breakdown_analysis(
         username,
         energy_type,
     )
+    if energy_type == "solar":
+        user_prefix = f"{username}_"
+        existing_lower = {table.lower() for table in user_break_tables}
+        extra_solar_tables = [
+            table for table in all_tables
+            if table.lower().startswith(user_prefix)
+            and table.lower().endswith("_solar")
+            and f"{table.lower()}_breakdowndata" not in existing_lower
+        ]
+        if extra_solar_tables:
+            user_break_tables = [*user_break_tables, *extra_solar_tables]
     if not user_break_tables:
         user_prefix = f"{username}_"
         energy_suffix = f"_{energy_type}"
@@ -4788,7 +4901,7 @@ def _breakdown_analysis(
             username,
             cache_source_tables,
             (
-                "breakdown-dashboard-v7-provider-table-source-solar-live-rds-v1",
+                "breakdown-dashboard-v7-provider-table-source-solar-live-rds-v2",
                 energy_type,
                 btype,
                 tuple(sorted(
@@ -4861,7 +4974,7 @@ def _breakdown_analysis(
                 "scope-filters-v1:dual-regression-v1:"
                 "prescriptive-visualizations-v1:provider-history-v1:"
                 "solar-live-risk-30d-v1:solar-equipment-unit-v1:"
-                "solar-live-rds-v1:solar-filter-bar-v1"
+                "solar-live-rds-v1:solar-filter-bar-v2"
                 if energy_type == "solar"
                 else (
                     f"{btype}:provider-table-source-v2:"
@@ -4934,14 +5047,18 @@ def _breakdown_analysis(
         "fm": ("fm", "force_majeure", "forced_maintenance", "event_category_fm"),
         "s": ("s", "scheduled", "shutdown", "event_category_s"),
         "u": ("u", "unscheduled", "event_category_u"),
-        "parent_site": ("parent_site", "parent_location", "plant_location"),
+        "parent_site": (
+            ("parent_site", "parent_location", "plant_location", "location")
+            if energy_type == "solar"
+            else ("parent_site", "parent_location", "plant_location")
+        ),
         "sub_asset_id": ("sub_asset_id", "asset_sub_id"),
         "capacity_weighted_hrs": ("capacity_weighted_hrs",),
         "actual_equipment_hrs": ("actual_equipment_hrs",),
         "weather_condition": ("weather_condition", "weather", "irradiance"),
         "start_date": ("start_date", "outage_start_date"),
         "end_date": ("end_date", "outage_end_date"),
-        "raw_remark": ("raw_remark", "breakdown_remarks", "remarks"),
+        "raw_remark": ("raw_remark", "breakdown_remarks", "breakdown_details", "remarks"),
         "duration_hrs": (
             "duration_hrs", "duration_hours", "breakdown_hours", "duration",
             "hours", "lhrs", "loss_hours", "loss_hrs",
@@ -5000,39 +5117,42 @@ def _breakdown_analysis(
             })
         if not table_df.empty:
             if not source_table.lower().endswith("_breakdowndata"):
-                category_cols = [c for c in ("gf", "fm", "s", "u") if c in table_df.columns]
-                if category_cols and "duration_hrs" not in table_df.columns:
-                    cat_map = {
-                        "gf": ("GRID_FAILURE", "GF"),
-                        "fm": ("EXTERNAL_FORCE_MAJEURE", "FM"),
-                        "s": ("SCHEDULED", "S"),
-                        "u": ("UNSCHEDULED", "U"),
-                    }
-                    total_durs = []
-                    derived_cats = []
-                    derived_sources = []
-                    for _, row in table_df.iterrows():
-                        per_cat = {
-                            c: float(parse_time_to_hours(row.get(c)) or 0.0)
-                            for c in category_cols
-                        }
-                        tot = sum(per_cat.values())
-                        total_durs.append(tot)
-                        best_c = max(per_cat, key=per_cat.get) if tot > 0 else None
-                        derived_cats.append(cat_map[best_c][0] if best_c else "UNSCHEDULED")
-                        derived_sources.append(cat_map[best_c][1] if best_c else None)
-                    table_df["duration_hrs"] = total_durs
-                    if "event_category" not in table_df.columns:
-                        table_df["event_category"] = derived_cats
-                    if "event_category_source" not in table_df.columns:
-                        table_df["event_category_source"] = derived_sources
-                remark_series = table_df["breakdown_remarks"].fillna("").astype(str).str.strip()
-                has_remark = ~remark_series.str.lower().isin({"", "nil", "none", "na", "n/a", "no", "-", "nan"})
-                if "duration_hrs" in table_df.columns:
-                    has_dur = pd.to_numeric(table_df["duration_hrs"], errors="coerce").fillna(0) > 0
-                    table_df = table_df[has_remark | has_dur].copy()
+                if energy_type == "solar":
+                    table_df = _normalize_solar_generation_breakdown_rows(table_df)
                 else:
-                    table_df = table_df[has_remark].copy()
+                    category_cols = [c for c in ("gf", "fm", "s", "u") if c in table_df.columns]
+                    if category_cols and "duration_hrs" not in table_df.columns:
+                        cat_map = {
+                            "gf": ("GRID_FAILURE", "GF"),
+                            "fm": ("EXTERNAL_FORCE_MAJEURE", "FM"),
+                            "s": ("SCHEDULED", "S"),
+                            "u": ("UNSCHEDULED", "U"),
+                        }
+                        total_durs = []
+                        derived_cats = []
+                        derived_sources = []
+                        for _, row in table_df.iterrows():
+                            per_cat = {
+                                c: float(parse_time_to_hours(row.get(c)) or 0.0)
+                                for c in category_cols
+                            }
+                            tot = sum(per_cat.values())
+                            total_durs.append(tot)
+                            best_c = max(per_cat, key=per_cat.get) if tot > 0 else None
+                            derived_cats.append(cat_map[best_c][0] if best_c else "UNSCHEDULED")
+                            derived_sources.append(cat_map[best_c][1] if best_c else None)
+                        table_df["duration_hrs"] = total_durs
+                        if "event_category" not in table_df.columns:
+                            table_df["event_category"] = derived_cats
+                        if "event_category_source" not in table_df.columns:
+                            table_df["event_category_source"] = derived_sources
+                    remark_series = table_df["breakdown_remarks"].fillna("").astype(str).str.strip()
+                    has_remark = ~remark_series.str.lower().isin({"", "nil", "none", "na", "n/a", "no", "-", "nan"})
+                    if "duration_hrs" in table_df.columns:
+                        has_dur = pd.to_numeric(table_df["duration_hrs"], errors="coerce").fillna(0) > 0
+                        table_df = table_df[has_remark | has_dur].copy()
+                    else:
+                        table_df = table_df[has_remark].copy()
                 if not table_df.empty and "rds_code" not in table_df.columns:
                     try:
                         from accounts.breakdown_classification import build_catalog_matcher

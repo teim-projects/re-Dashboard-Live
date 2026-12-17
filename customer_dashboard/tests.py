@@ -2952,3 +2952,40 @@ class BreakdownHoursDashboardDataTests(SimpleTestCase):
 
         filtered_none = filter_recurrence_events(events, {"provider": ["Suzlon"], "location": ["Z15"]})
         self.assertTrue(filtered_none.empty)
+
+    def test_normalize_solar_generation_table_extracts_z17_breakdown_rows(self):
+        from customer_dashboard.views import _normalize_solar_generation_breakdown_rows
+
+        raw = pd.DataFrame([
+            {
+                "gen_date": "2024-11-23",
+                "site": "Zaheerabad",
+                "parent_site": "Z17",
+                "loc_no": "Z17",
+                "gf": "00:00:00",
+                "fm": "00:00:00",
+                "s": "00:00:00",
+                "u": "03:25:00",
+                "weather_condition": "Good Irradiation",
+                "breakdown_remarks": "Z-17 Inverter-04 Tripped due To R-phase IGBT Driver Board issue Total B/D=13 Hrs",
+            },
+            {
+                "gen_date": "2025-11-30",
+                "site": "Zaheerabad",
+                "parent_site": "Z17",
+                "loc_no": "Z17",
+                "gf": "00:00:00",
+                "fm": "00:00:00",
+                "s": "00:00:00",
+                "u": "00:00:00",
+                "weather_condition": "Good Irradiation",
+                "breakdown_remarks": "No breakdown",
+            },
+        ])
+
+        normalized = _normalize_solar_generation_breakdown_rows(raw)
+        self.assertEqual(len(normalized), 1)
+        self.assertEqual(normalized.iloc[0]["parent_site"], "Z-17")
+        self.assertEqual(normalized.iloc[0]["sub_asset_id"], "Z-17_INV-04")
+        self.assertEqual(normalized.iloc[0]["event_category_source"], "U")
+        self.assertEqual(normalized.iloc[0]["actual_equipment_hrs"], 13.0)
