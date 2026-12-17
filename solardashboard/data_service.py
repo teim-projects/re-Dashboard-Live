@@ -1190,7 +1190,7 @@ def get_solar_plf_data(user, site=None, year=None, month=None, day=None, **filte
 def get_solar_generation_operating_data(user, site=None, year=None, month=None, day=None, **filter_kwargs) -> dict:
     rows = _fetch_solar_rows(
         user,
-        ["site", "gen_hours", "op_hours"],
+        ["site", "location", "gen_hours", "op_hours"],
         site=site,
         year=year,
         month=month,
@@ -1203,30 +1203,44 @@ def get_solar_generation_operating_data(user, site=None, year=None, month=None, 
         return {
             "years": [],
             "sites": [],
+            "locations": [],
             "kpis": {
                 "generation_daily_avg": 0,
                 "operating_daily_avg": 0,
                 "utilization_pct": 0,
                 "total_records": 0,
                 "site_count": 0,
+                "location_count": 0,
             },
             "monthly_by_year": {},
+            "monthly_trajectory": {
+                "labels": [],
+                "operating": [],
+                "generation": [],
+                "location_breakdown": [],
+                "by_location": {},
+            },
             "comparison": {"generation_total": 0, "operating_total": 0, "gap_total": 0},
             "site_summary": [],
+            "location_summary": [],
             "table_rows": [],
         }
 
     distinct_sites = sorted({r["site_clean"] for r in rows})
+    distinct_locations = sorted({(r.get("location_clean") or r["site_clean"]) for r in rows})
     gen_values = []
     op_values = []
     monthly_by_year = defaultdict(lambda: {m: {"gen_vals": [], "op_vals": []} for m in range(1, 13)})
+    monthly_traj = defaultdict(lambda: {"gen_total": 0.0, "op_total": 0.0, "locs": defaultdict(lambda: {"gen": 0.0, "op": 0.0, "site": ""})})
     site_stats = defaultdict(lambda: {"gen_vals": [], "op_vals": [], "gen_total": 0.0, "op_total": 0.0, "days": 0})
+    loc_stats = defaultdict(lambda: {"site": "", "gen_vals": [], "op_vals": [], "gen_total": 0.0, "op_total": 0.0, "days": 0})
     totals = {"gen": 0.0, "op": 0.0}
     table_rows = []
 
     for r in rows:
         dt = r["dt"]
         site_val = r["site_clean"]
+        loc_val = r.get("location_clean") or site_val
         gen = clean_num(r.get("gen_hours"), default=None)
         op = clean_num(r.get("op_hours"), default=None)
         if gen is None and isinstance(r.get("gen_hours"), (timedelta, str)) and ":" in str(r.get("gen_hours") or ""):
@@ -1236,6 +1250,14 @@ def get_solar_generation_operating_data(user, site=None, year=None, month=None, 
 
         st = site_stats[site_val]
         st["days"] += 1
+        lt = loc_stats[loc_val]
+        lt["site"] = site_val
+        lt["days"] += 1
+
+        ym_key = (dt.year, dt.month)
+        mt = monthly_traj[ym_key]
+        mloc = mt["locs"][loc_val]
+        mloc["site"] = site_val
 
         if gen is not None:
             gen_values.append(gen)
@@ -1243,18 +1265,27 @@ def get_solar_generation_operating_data(user, site=None, year=None, month=None, 
             totals["gen"] += gen
             st["gen_vals"].append(gen)
             st["gen_total"] += gen
+            lt["gen_vals"].append(gen)
+            lt["gen_total"] += gen
+            mt["gen_total"] += gen
+            mloc["gen"] += gen
         if op is not None:
             op_values.append(op)
             monthly_by_year[dt.year][dt.month]["op_vals"].append(op)
             totals["op"] += op
             st["op_vals"].append(op)
             st["op_total"] += op
+            lt["op_vals"].append(op)
+            lt["op_total"] += op
+            mt["op_total"] += op
+            mloc["op"] += op
 
         gap = round((op or 0.0) - (gen or 0.0), 2) if (gen is not None or op is not None) else None
         util = round((gen / op) * 100, 1) if (gen is not None and op and op > 0) else None
         table_rows.append({
             "date": dt.strftime("%Y-%m-%d"),
             "site": site_val,
+            "location": loc_val,
             "gen_hours": round(gen, 2) if gen is not None else None,
             "op_hours": round(op, 2) if op is not None else None,
             "gap_hours": gap,
@@ -1274,6 +1305,36 @@ def get_solar_generation_operating_data(user, site=None, year=None, month=None, 
             })
         result_monthly[y] = lst
 
+    month_abbr = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    sorted_ym = sorted(monthly_traj.keys())
+    traj_labels = [f"{month_abbr[m - 1]} {y}" for y, m in sorted_ym]
+    traj_op = [round(monthly_traj[ym]["op_total"], 1) for ym in sorted_ym]
+    traj_gen = [round(monthly_traj[ym]["gen_total"], 1) for ym in sorted_ym]
+    traj_loc_breakdown = [
+        [
+            {
+                "location": loc_name,
+                "site": loc_vals["site"],
+                "op": round(loc_vals["op"], 1),
+                "gen": round(loc_vals["gen"], 1),
+            }
+            for loc_name, loc_vals in sorted(monthly_traj[ym]["locs"].items())
+        ]
+        for ym in sorted_ym
+    ]
+    traj_by_location = {}
+    for loc_name in distinct_locations:
+        traj_by_location[loc_name] = {
+            "operating": [
+                round(monthly_traj[ym]["locs"][loc_name]["op"], 1) if loc_name in monthly_traj[ym]["locs"] else None
+                for ym in sorted_ym
+            ],
+            "generation": [
+                round(monthly_traj[ym]["locs"][loc_name]["gen"], 1) if loc_name in monthly_traj[ym]["locs"] else None
+                for ym in sorted_ym
+            ],
+        }
+
     site_summary = []
     for site_name, st in sorted(site_stats.items(), key=lambda x: x[1]["op_total"], reverse=True):
         avg_g = round(sum(st["gen_vals"]) / len(st["gen_vals"]), 2) if st["gen_vals"] else 0.0
@@ -1289,29 +1350,55 @@ def get_solar_generation_operating_data(user, site=None, year=None, month=None, 
             "days": st["days"],
         })
 
+    location_summary = []
+    for loc_name, lt in sorted(loc_stats.items(), key=lambda x: x[1]["op_total"], reverse=True):
+        avg_g = round(sum(lt["gen_vals"]) / len(lt["gen_vals"]), 2) if lt["gen_vals"] else 0.0
+        avg_o = round(sum(lt["op_vals"]) / len(lt["op_vals"]), 2) if lt["op_vals"] else 0.0
+        util_pct = round((lt["gen_total"] / lt["op_total"]) * 100, 1) if lt["op_total"] > 0 else 0.0
+        location_summary.append({
+            "location": loc_name,
+            "site": lt["site"],
+            "avg_gen": avg_g,
+            "avg_op": avg_o,
+            "total_gen": round(lt["gen_total"], 2),
+            "total_op": round(lt["op_total"], 2),
+            "utilization_pct": util_pct,
+            "days": lt["days"],
+        })
+
     gen_total = round(totals["gen"], 2)
     op_total = round(totals["op"], 2)
     utilization_pct = round((gen_total / op_total) * 100, 1) if op_total > 0 else 0.0
     gap_total = round(max(0.0, op_total - gen_total), 2)
-    table_rows.sort(key=lambda x: (x["date"], x["site"]), reverse=True)
+    table_rows.sort(key=lambda x: (x["date"], x["site"], x["location"]), reverse=True)
 
     return {
         "years": sorted(result_monthly.keys()),
         "sites": distinct_sites,
+        "locations": distinct_locations,
         "kpis": {
             "generation_daily_avg": round(sum(gen_values) / len(gen_values), 2) if gen_values else 0,
             "operating_daily_avg": round(sum(op_values) / len(op_values), 2) if op_values else 0,
             "utilization_pct": utilization_pct,
             "total_records": len(table_rows),
             "site_count": len(distinct_sites),
+            "location_count": len(distinct_locations),
         },
         "monthly_by_year": result_monthly,
+        "monthly_trajectory": {
+            "labels": traj_labels,
+            "operating": traj_op,
+            "generation": traj_gen,
+            "location_breakdown": traj_loc_breakdown,
+            "by_location": traj_by_location,
+        },
         "comparison": {
             "generation_total": gen_total,
             "operating_total": op_total,
             "gap_total": gap_total,
         },
         "site_summary": site_summary,
+        "location_summary": location_summary,
         "table_rows": table_rows,
     }
 

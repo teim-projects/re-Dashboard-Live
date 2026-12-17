@@ -182,40 +182,34 @@
     </div>
   </div>
 
-  <!-- MONTHLY TRAJECTORY CHARTS -->
+  <!-- MONTHLY GENERATION HOURS TRAJECTORY (SINGLE UNIFIED CHART + SOLAR LOCATION AWARE) -->
   <div class="row g-4 mb-4">
-    <div class="col-xl-6">
-      <div class="visual-card h-100 mb-0">
+    <div class="col-12">
+      <div class="visual-card mb-0">
         <div class="visual-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
           <div>
-            <h5 class="fw-bold text-dark mb-0">Monthly Generation Hours by Year</h5>
-            <small class="text-muted">Monthly average active generation runtime (hrs/day)</small>
+            <h5 class="fw-bold text-dark mb-0"><i class="fa-solid fa-chart-line text-primary me-2"></i>Monthly Generation Hours Trajectory</h5>
+            <small class="text-muted" id="trajSubtitle">Monthly operating vs generation hours progression across Solar Locations</small>
           </div>
-          <span class="badge bg-success-subtle text-success px-3 py-1 fw-bold">Generation Trend</span>
+          <div class="d-flex align-items-center flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-1 border rounded-pill px-3 py-1 bg-white shadow-sm">
+              <i class="fa-solid fa-solar-panel text-primary" style="font-size: 0.8rem;"></i>
+              <span class="small fw-semibold text-muted">Location:</span>
+              <select id="trajLocationSelect" class="form-select form-select-sm border-0 bg-transparent fw-bold text-dark py-0 ps-1 pe-4" style="width:auto; box-shadow:none;" aria-label="Filter trajectory by solar location">
+                <option value="__all__">All Solar Locations</option>
+              </select>
+            </div>
+            <span class="badge bg-light text-muted border px-3 py-1 fw-semibold" id="trajBadge">Monthly Hours</span>
+          </div>
         </div>
         <div class="card-body p-3">
-          <div id="genHoursChart" style="min-height: 340px;"></div>
-        </div>
-      </div>
-    </div>
-
-    <div class="col-xl-6">
-      <div class="visual-card h-100 mb-0">
-        <div class="visual-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <div>
-            <h5 class="fw-bold text-dark mb-0">Monthly Operating Hours by Year</h5>
-            <small class="text-muted">Monthly average plant operating runtime (hrs/day)</small>
-          </div>
-          <span class="badge bg-primary-subtle text-primary px-3 py-1 fw-bold">Operating Trend</span>
-        </div>
-        <div class="card-body p-3">
-          <div id="opHoursChart" style="min-height: 340px;"></div>
+          <div id="monthlyTrajectoryChart" style="min-height: 380px;"></div>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- CUMULATIVE + SITE COMPARISON CHARTS -->
+  <!-- CUMULATIVE + LOCATION / SITE COMPARISON CHARTS -->
   <div class="row g-4 mb-4">
     <div class="col-xl-5">
       <div class="visual-card h-100 mb-0">
@@ -250,10 +244,16 @@
       <div class="visual-card h-100 mb-0">
         <div class="visual-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
           <div>
-            <h5 class="fw-bold text-dark mb-0">Site-wise Avg Daily Hours</h5>
-            <small class="text-muted">Average daily generation vs operating hours per plant</small>
+            <h5 class="fw-bold text-dark mb-0" id="siteChartTitle">Location-wise Avg Daily Hours</h5>
+            <small class="text-muted" id="siteChartSubtitle">Average daily generation vs operating hours per Solar Location</small>
           </div>
-          <span class="badge bg-warning-subtle text-warning px-3 py-1 fw-bold">Site Benchmark</span>
+          <div class="d-flex align-items-center gap-2">
+            <div class="btn-group btn-group-sm" role="group" aria-label="Benchmark grouping">
+              <button type="button" class="btn btn-outline-primary active" id="btnGroupLocation">Locations</button>
+              <button type="button" class="btn btn-outline-primary" id="btnGroupSite">Sites</button>
+            </div>
+            <span class="badge bg-warning-subtle text-warning px-3 py-1 fw-bold">Benchmark</span>
+          </div>
         </div>
         <div class="card-body p-3">
           <div id="siteHoursChart" style="min-height: 300px;"></div>
@@ -270,10 +270,10 @@
           <h5 class="fw-bold text-dark mb-0">Daily Generation &amp; Operating Hours Log</h5>
           <span id="hoursLogCountBadge" class="badge bg-light text-secondary border fw-semibold px-2 py-1">0 records</span>
         </div>
-        <small class="text-muted">Daily site-level runtime hours, standby gap &amp; generation utilization</small>
+        <small class="text-muted">Daily location &amp; site runtime hours, standby gap &amp; generation utilization</small>
       </div>
       <div class="solar-pg-toolbar">
-        <input type="search" id="hoursLogSearch" class="solar-pg-search" placeholder="Search site or date...">
+        <input type="search" id="hoursLogSearch" class="solar-pg-search" placeholder="Search site, location or date...">
         <select id="hoursLogPageSize" class="solar-pg-select" aria-label="Rows per page">
           <option value="10" selected>10 / page</option>
           <option value="25">25 / page</option>
@@ -290,6 +290,7 @@
             <tr>
               <th>Date</th>
               <th>Site</th>
+              <th>Solar Location</th>
               <th class="text-end">Generation Hours</th>
               <th class="text-end">Operating Hours</th>
               <th class="text-end">Gap (hrs)</th>
@@ -311,11 +312,20 @@
 <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
 <script>
 const API = "{% url 'api_generation_operating' %}";
-const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-let genChart = null, opChart = null, cmpChart = null, siteChart = null;
+let trajectoryChart = null, cmpChart = null, siteChart = null;
+let cachedApiData = null;
+let benchmarkMode = "location";
 
 function fmtHrs(v) {
   return Number(v || 0).toLocaleString(undefined, { maximumFractionDigits: 1 }) + "h";
+}
+
+function escHtml(v) {
+  return String(v == null ? "" : v)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 const hoursPaginator = SolarTablePaginator.create({
@@ -328,11 +338,11 @@ const hoursPaginator = SolarTablePaginator.create({
   paginationNavId: "hoursLogPagination",
   csvBtnId: "hoursLogCsvBtn",
   csvFilename: "solar_generation_operating_hours.csv",
-  csvHeaders: ["Date", "Site", "Generation Hours", "Operating Hours", "Gap (hrs)", "Utilization (%)"],
-  getCsvRow: (r) => [r.date, r.site, r.gen_hours ?? "", r.op_hours ?? "", r.gap_hours ?? "", r.utilization_pct ?? ""],
-  getSearchText: (r) => `${r.date} ${r.site}`,
+  csvHeaders: ["Date", "Site", "Solar Location", "Generation Hours", "Operating Hours", "Gap (hrs)", "Utilization (%)"],
+  getCsvRow: (r) => [r.date, r.site, r.location || r.site, r.gen_hours ?? "", r.op_hours ?? "", r.gap_hours ?? "", r.utilization_pct ?? ""],
+  getSearchText: (r) => `${r.date} ${r.site} ${r.location || ""}`,
   defaultPageSize: 10,
-  emptyColspan: 6,
+  emptyColspan: 7,
   emptyMessage: "No generation or operating hours records found.",
   renderRow: (r, _idx, esc) => {
     const util = r.utilization_pct;
@@ -342,7 +352,8 @@ const hoursPaginator = SolarTablePaginator.create({
     return `
       <tr>
         <td class="font-monospace text-muted small">${esc(r.date)}</td>
-        <td><strong class="text-dark">${esc(r.site)}</strong></td>
+        <td class="text-dark fw-semibold">${esc(r.site)}</td>
+        <td><span class="badge bg-light text-primary border font-monospace">${esc(r.location || r.site)}</span></td>
         <td class="text-end font-monospace fw-bold text-success">${r.gen_hours != null ? Number(r.gen_hours).toFixed(2) : "-"}</td>
         <td class="text-end font-monospace fw-semibold text-primary">${r.op_hours != null ? Number(r.op_hours).toFixed(2) : "-"}</td>
         <td class="text-end font-monospace text-muted">${r.gap_hours != null ? Number(r.gap_hours).toFixed(2) : "-"}</td>
@@ -351,50 +362,146 @@ const hoursPaginator = SolarTablePaginator.create({
   },
 });
 
-function buildAreaLineOptions(series, colors, emptyMsg) {
-  return {
+function renderTrajectoryChart() {
+  if (!cachedApiData) return;
+  if (trajectoryChart) trajectoryChart.destroy();
+
+  const traj = cachedApiData.monthly_trajectory || {};
+  const labels = traj.labels || [];
+  const locSelect = document.getElementById("trajLocationSelect");
+  const selectedLoc = locSelect ? locSelect.value : "__all__";
+  const allLocs = cachedApiData.locations || [];
+
+  let opSeries = traj.operating || [];
+  let genSeries = traj.generation || [];
+  let opName = "Fleet Operating Hours";
+  let genName = "Fleet Generation Hours";
+  const subtitleEl = document.getElementById("trajSubtitle");
+  const badgeEl = document.getElementById("trajBadge");
+
+  if (selectedLoc !== "__all__" && traj.by_location && traj.by_location[selectedLoc]) {
+    opSeries = traj.by_location[selectedLoc].operating || [];
+    genSeries = traj.by_location[selectedLoc].generation || [];
+    opName = `${selectedLoc} Operating Hours`;
+    genName = `${selectedLoc} Generation Hours`;
+    if (subtitleEl) subtitleEl.textContent = `Monthly operating vs generation hours for Solar Location ${selectedLoc}`;
+    if (badgeEl) badgeEl.textContent = `Location: ${selectedLoc}`;
+  } else {
+    const locPreview = allLocs.length ? allLocs.join(", ") : "All Locations";
+    if (subtitleEl) subtitleEl.textContent = `Monthly fleet operating vs generation hours (${allLocs.length} Solar Locations: ${locPreview})`;
+    if (badgeEl) badgeEl.textContent = allLocs.length ? `${allLocs.length} Solar Locations` : "Monthly Hours";
+  }
+
+  const breakdowns = traj.location_breakdown || [];
+  trajectoryChart = new ApexCharts(document.querySelector("#monthlyTrajectoryChart"), {
+    series: [
+      { name: opName, data: opSeries },
+      { name: genName, data: genSeries },
+    ],
     chart: {
       type: "area",
-      height: 340,
+      height: 380,
       toolbar: { show: false },
       zoom: { enabled: false },
       fontFamily: "inherit",
     },
-    series,
+    colors: ["#5b8def", "#34d399"],
+    fill: {
+      type: "gradient",
+      gradient: { shadeIntensity: 1, opacityFrom: 0.28, opacityTo: 0.03, stops: [0, 92, 100] },
+    },
+    dataLabels: { enabled: false },
+    stroke: { curve: "smooth", width: 2.5 },
+    markers: { size: 0, hover: { size: 5 } },
     xaxis: {
-      categories: MONTHS,
+      categories: labels,
       axisBorder: { show: false },
       axisTicks: { show: false },
-      labels: { style: { colors: "#64748b", fontSize: "12px", fontWeight: 600 } },
+      labels: { rotate: -35, style: { colors: "#64748b", fontSize: "11px", fontWeight: 600 } },
     },
     yaxis: {
       labels: {
         style: { colors: "#64748b", fontSize: "11px" },
-        formatter: (v) => (v == null ? "" : Number(v).toFixed(1) + "h"),
+        formatter: (v) => (v == null ? "" : Math.round(v).toLocaleString() + "h"),
       },
     },
-    stroke: { curve: "smooth", width: 3 },
-    fill: {
-      type: "gradient",
-      gradient: { shadeIntensity: 1, opacityFrom: 0.28, opacityTo: 0.02, stops: [0, 95, 100] },
-    },
-    markers: { size: 0, hover: { size: 5 } },
-    grid: { borderColor: "#e2e8f0", strokeDashArray: 4 },
-    legend: { position: "top", horizontalAlign: "right", fontWeight: 600, fontSize: "12px" },
+    legend: { position: "top", horizontalAlign: "right", fontWeight: 600, fontSize: "12px", markers: { radius: 12 } },
+    grid: { borderColor: "#f1f5f9", strokeDashArray: 4 },
     tooltip: {
       shared: true,
       intersect: false,
-      y: { formatter: (v) => (v == null ? "-" : Number(v).toFixed(2) + " hrs/day") },
+      custom: function ({ series, dataPointIndex }) {
+        const monthLabel = escHtml(labels[dataPointIndex] || "");
+        const opVal = series[0] && series[0][dataPointIndex] != null ? Math.round(series[0][dataPointIndex]).toLocaleString() + " hrs" : "-";
+        const genVal = series[1] && series[1][dataPointIndex] != null ? Math.round(series[1][dataPointIndex]).toLocaleString() + " hrs" : "-";
+        let locHtml = "";
+        if (selectedLoc === "__all__" && Array.isArray(breakdowns[dataPointIndex]) && breakdowns[dataPointIndex].length) {
+          const items = breakdowns[dataPointIndex].map((loc) =>
+            `<div style="display:flex;justify-content:space-between;gap:12px;font-size:11px;color:#475569;margin-top:2px;">` +
+            `<span><strong>${escHtml(loc.location)}</strong> <span style="color:#94a3b8;">(${escHtml(loc.site)})</span></span>` +
+            `<span style="font-family:monospace;">Op ${Math.round(loc.op)}h &middot; Gen ${Math.round(loc.gen)}h</span>` +
+            `</div>`
+          ).join("");
+          locHtml = `<div style="border-top:1px solid #e2e8f0;margin-top:6px;padding-top:5px;">` +
+            `<div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#64748b;margin-bottom:2px;">Solar Locations</div>` +
+            items + `</div>`;
+        } else if (selectedLoc !== "__all__") {
+          locHtml = `<div style="border-top:1px solid #e2e8f0;margin-top:6px;padding-top:5px;font-size:11px;color:#475569;">Solar Location: <strong>${escHtml(selectedLoc)}</strong></div>`;
+        }
+        return `<div style="padding:10px 12px;background:#fff;border:1px solid #e2e8f0;border-radius:10px;box-shadow:0 8px 20px rgba(15,23,42,.1);min-width:210px;">` +
+          `<div style="font-weight:700;font-size:12px;color:#0f172a;margin-bottom:5px;">${monthLabel}</div>` +
+          `<div style="display:flex;justify-content:space-between;gap:12px;font-size:12px;"><span style="color:#3b82f6;font-weight:600;">&#9679; ${escHtml(opName)}</span><strong style="color:#0f172a;">${opVal}</strong></div>` +
+          `<div style="display:flex;justify-content:space-between;gap:12px;font-size:12px;margin-top:2px;"><span style="color:#10b981;font-weight:600;">&#9679; ${escHtml(genName)}</span><strong style="color:#0f172a;">${genVal}</strong></div>` +
+          locHtml + `</div>`;
+      },
     },
-    colors,
+    noData: { text: "No monthly generation or operating hours data available", style: { color: "#94a3b8", fontSize: "13px" } },
+  });
+  trajectoryChart.render();
+}
+
+function renderBenchmarkChart() {
+  if (!cachedApiData) return;
+  if (siteChart) siteChart.destroy();
+
+  const useLocations = benchmarkMode === "location" && (cachedApiData.location_summary || []).length > 0;
+  const rows = useLocations ? (cachedApiData.location_summary || []).slice(0, 14) : (cachedApiData.site_summary || []).slice(0, 12);
+  const cats = rows.map((r) => useLocations ? `${r.location} (${r.site})` : r.site);
+
+  const titleEl = document.getElementById("siteChartTitle");
+  const subEl = document.getElementById("siteChartSubtitle");
+  if (titleEl) titleEl.textContent = useLocations ? "Solar Location-wise Avg Daily Hours" : "Site-wise Avg Daily Hours";
+  if (subEl) subEl.textContent = useLocations ? "Average daily generation vs operating hours per Solar Location" : "Average daily generation vs operating hours per plant";
+
+  siteChart = new ApexCharts(document.querySelector("#siteHoursChart"), {
+    chart: { type: "bar", height: 300, toolbar: { show: false }, fontFamily: "inherit" },
+    series: [
+      { name: "Avg Gen Hrs", data: rows.map((r) => r.avg_gen) },
+      { name: "Avg Operating Hrs", data: rows.map((r) => r.avg_op) },
+    ],
+    xaxis: {
+      categories: cats,
+      labels: { rotate: -20, trim: true, style: { colors: "#475569", fontSize: "11px", fontWeight: 600 } },
+    },
+    yaxis: {
+      title: { text: "Hours / Day", style: { color: "#64748b", fontSize: "11px", fontWeight: 600 } },
+      labels: { formatter: (v) => Number(v).toFixed(1) + "h", style: { colors: "#64748b", fontSize: "11px" } },
+    },
+    plotOptions: { bar: { borderRadius: 7, columnWidth: "54%" } },
+    colors: ["#4ce3b6", "#94a3ff"],
     dataLabels: { enabled: false },
-    noData: { text: emptyMsg, style: { color: "#94a3b8", fontSize: "13px" } },
-  };
+    legend: { position: "top", horizontalAlign: "right", fontWeight: 600, fontSize: "12px" },
+    grid: { borderColor: "#f1f5f9", strokeDashArray: 4 },
+    tooltip: { y: { formatter: (v) => Number(v || 0).toFixed(2) + " hrs/day" } },
+    noData: { text: "No benchmark data", style: { color: "#94a3b8", fontSize: "13px" } },
+  });
+  siteChart.render();
 }
 
 async function loadAndDraw() {
   const res = await fetch(API + window.location.search);
   const data = await res.json();
+  cachedApiData = data;
 
   const kpis = data.kpis || {};
   const cmp = data.comparison || {};
@@ -413,35 +520,32 @@ async function loadAndDraw() {
   document.getElementById("kpi-totals").textContent = `Gen: ${fmtHrs(genTotal)} \u2022 Op: ${fmtHrs(opTotal)}`;
 
   const siteCount = Number(kpis.site_count || (data.sites || []).length || 0);
+  const locCount = Number(kpis.location_count || (data.locations || []).length || 0);
   const recCount = Number(kpis.total_records || (data.table_rows || []).length || 0);
-  document.getElementById("hdr-sites").textContent = `${siteCount} ${siteCount === 1 ? "Site" : "Sites"}`;
+  const locSuffix = locCount ? ` \u2022 ${locCount} ${locCount === 1 ? "Location" : "Locations"}` : "";
+  document.getElementById("hdr-sites").textContent = `${siteCount} ${siteCount === 1 ? "Site" : "Sites"}${locSuffix}`;
   document.getElementById("hdr-records").textContent = `${recCount.toLocaleString()} Records`;
 
   document.getElementById("cmp-gen-val").textContent = fmtHrs(genTotal);
   document.getElementById("cmp-op-val").textContent = fmtHrs(opTotal);
   document.getElementById("cmp-gap-val").textContent = fmtHrs(gapTotal);
 
-  if (genChart) genChart.destroy();
-  if (opChart) opChart.destroy();
+  const locSelect = document.getElementById("trajLocationSelect");
+  if (locSelect) {
+    const prev = locSelect.value;
+    locSelect.innerHTML = '<option value="__all__">All Solar Locations</option>';
+    (data.locations || []).forEach((loc) => {
+      const opt = document.createElement("option");
+      opt.value = loc;
+      opt.textContent = loc;
+      locSelect.appendChild(opt);
+    });
+    if (prev && (data.locations || []).includes(prev)) locSelect.value = prev;
+  }
+
   if (cmpChart) cmpChart.destroy();
-  if (siteChart) siteChart.destroy();
 
-  const mby = data.monthly_by_year || {};
-  const years = Object.keys(mby).sort();
-  const genSeries = years.map((y) => ({ name: y, data: mby[y].map((x) => x.gen) }));
-  const opSeries = years.map((y) => ({ name: y, data: mby[y].map((x) => x.op) }));
-
-  genChart = new ApexCharts(
-    document.querySelector("#genHoursChart"),
-    buildAreaLineOptions(genSeries, ["#10b981", "#6366f1", "#f59e0b", "#06b6d4"], "No generation hours data uploaded")
-  );
-  genChart.render();
-
-  opChart = new ApexCharts(
-    document.querySelector("#opHoursChart"),
-    buildAreaLineOptions(opSeries, ["#38bdf8", "#8b5cf6", "#f43f5e", "#14b8a6"], "No operating hours data uploaded")
-  );
-  opChart.render();
+  renderTrajectoryChart();
 
   cmpChart = new ApexCharts(document.querySelector("#cmpChart"), {
     chart: { type: "bar", height: 235, toolbar: { show: false }, fontFamily: "inherit" },
@@ -451,49 +555,47 @@ async function loadAndDraw() {
       labels: { formatter: (v) => fmtHrs(v), style: { colors: "#64748b", fontSize: "11px" } },
     },
     yaxis: { labels: { style: { colors: "#334155", fontWeight: 600, fontSize: "12px" } } },
-    plotOptions: { bar: { horizontal: true, borderRadius: 7, barHeight: "56%", distributed: true, dataLabels: { position: "top" } } },
+    plotOptions: { bar: { horizontal: true, borderRadius: 999, barHeight: "56%", distributed: true, dataLabels: { position: "top" } } },
     dataLabels: {
       enabled: true,
       formatter: (v) => fmtHrs(v),
       offsetX: 6,
       style: { colors: ["#0f172a"], fontSize: "11px", fontWeight: 700 },
     },
-    colors: ["#10b981", "#3b82f6", "#f59e0b"],
+    colors: ["#4ce3b6", "#94a3ff", "#ffcc4d"],
     legend: { show: false },
-    grid: { borderColor: "#e2e8f0", strokeDashArray: 4 },
+    grid: { borderColor: "#f1f5f9", strokeDashArray: 4 },
     tooltip: { y: { formatter: (v) => Number(v || 0).toLocaleString() + " hrs" } },
     noData: { text: "No hours comparison data", style: { color: "#94a3b8", fontSize: "13px" } },
   });
   cmpChart.render();
 
-  const ss = (data.site_summary || []).slice(0, 12);
-  siteChart = new ApexCharts(document.querySelector("#siteHoursChart"), {
-    chart: { type: "bar", height: 300, toolbar: { show: false }, fontFamily: "inherit" },
-    series: [
-      { name: "Avg Gen Hrs", data: ss.map((s) => s.avg_gen) },
-      { name: "Avg Operating Hrs", data: ss.map((s) => s.avg_op) },
-    ],
-    xaxis: {
-      categories: ss.map((s) => s.site),
-      labels: { rotate: -20, trim: true, style: { colors: "#475569", fontSize: "11px", fontWeight: 600 } },
-    },
-    yaxis: {
-      title: { text: "Hours / Day", style: { color: "#64748b", fontSize: "11px", fontWeight: 600 } },
-      labels: { formatter: (v) => Number(v).toFixed(1) + "h", style: { colors: "#64748b", fontSize: "11px" } },
-    },
-    plotOptions: { bar: { borderRadius: 6, columnWidth: "56%" } },
-    colors: ["#10b981", "#3b82f6"],
-    dataLabels: { enabled: false },
-    legend: { position: "top", horizontalAlign: "right", fontWeight: 600, fontSize: "12px" },
-    grid: { borderColor: "#e2e8f0", strokeDashArray: 4 },
-    tooltip: { y: { formatter: (v) => Number(v || 0).toFixed(2) + " hrs/day" } },
-    noData: { text: "No site benchmark data", style: { color: "#94a3b8", fontSize: "13px" } },
-  });
-  siteChart.render();
-
+  renderBenchmarkChart();
   hoursPaginator.setRows(data.table_rows || []);
 }
 
-loadAndDraw();
+document.addEventListener("DOMContentLoaded", function () {
+  const locSelect = document.getElementById("trajLocationSelect");
+  if (locSelect) {
+    locSelect.addEventListener("change", renderTrajectoryChart);
+  }
+  const btnLoc = document.getElementById("btnGroupLocation");
+  const btnSite = document.getElementById("btnGroupSite");
+  if (btnLoc && btnSite) {
+    btnLoc.addEventListener("click", function () {
+      benchmarkMode = "location";
+      btnLoc.classList.add("active");
+      btnSite.classList.remove("active");
+      renderBenchmarkChart();
+    });
+    btnSite.addEventListener("click", function () {
+      benchmarkMode = "site";
+      btnSite.classList.add("active");
+      btnLoc.classList.remove("active");
+      renderBenchmarkChart();
+    });
+  }
+  loadAndDraw();
+});
 </script>
 {% endblock %}
