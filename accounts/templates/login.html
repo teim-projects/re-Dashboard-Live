@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Login - RE Dashboard | TEIM & Chronoanalytics{% endblock %}
+{% block title %}Login - RE Dashboard{% endblock %}
 
 {% block style_css %}
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,7 +12,7 @@
     --re-ink: #0f172a;
     --re-slate: #475569;
     --re-muted: #64748b;
-    --re-border: #e2e8f0;
+    --re-line: #e6eef7;
   }
 
   * {
@@ -22,73 +22,61 @@
   html, body {
     height: 100%;
     margin: 0;
+    padding: 0;
   }
 
   body {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
     color: var(--re-ink);
     background: #f8fbff;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
     overflow-x: hidden;
   }
 
-  /* Ensure base.html wrapper stretches full viewport height so footer stays at bottom edge */
   .content-wrapper {
-    flex: 1 0 auto;
+    flex: 1 1 auto;
     display: flex;
     flex-direction: column;
     min-height: 100vh;
+    width: 100%;
   }
 
-  /* Top Frosted Navigation Bar */
+  /* Clean Minimal Header */
   .re-topbar {
-    position: sticky;
-    top: 0;
-    z-index: 1000;
-    background: rgba(255, 255, 255, 0.90);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border-bottom: 1px solid rgba(226, 232, 240, 0.85);
-    padding: 10px 28px;
+    flex: 0 0 auto;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--re-line);
+    padding: 12px 32px;
+    width: 100%;
+    z-index: 20;
   }
 
-  .re-platform-badge {
+  .re-topbar-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+  }
+
+  .re-topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .re-back-link {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 5px 14px;
+    gap: 7px;
+    padding: 7px 16px;
     border-radius: 999px;
-    background: linear-gradient(135deg, #eff6ff 0%, #ecfdf5 100%);
-    border: 1px solid #dbeafe;
-    color: #1e40af;
-    font-size: 0.78rem;
-    font-weight: 700;
-  }
-
-  .re-live-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: #10b981;
-    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.18);
-    animation: rePulse 2.2s infinite;
-  }
-
-  @keyframes rePulse {
-    0%, 100% { box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2); }
-    50% { box-shadow: 0 0 0 7px rgba(16, 185, 129, 0.05); }
-  }
-
-  .re-home-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 7px 14px;
-    border-radius: 999px;
-    background: #ffffff;
-    border: 1px solid #dbe4ef;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
     color: #334155;
     font-size: 0.82rem;
     font-weight: 600;
@@ -96,34 +84,35 @@
     transition: all 0.2s ease;
   }
 
-  .re-home-btn:hover {
+  .re-back-link:hover {
     background: #eff6ff;
-    border-color: #93c5fd;
+    border-color: #bfdbfe;
     color: #1d4ed8;
   }
 
-  /* Full-Screen Split Grid */
-  .re-split-main {
-    flex: 1 0 auto;
+  /* Full-Height Split Canvas */
+  .re-split-stage {
+    flex: 1 1 auto;
     display: grid;
-    grid-template-columns: 1.25fr 0.95fr;
+    grid-template-columns: 1.2fr 1fr;
     width: 100%;
     min-height: 0;
   }
 
-  /* Left: Full Light-Pastel Artwork Stage with Floating Advanced Preview Cards */
-  .re-hero-stage {
+  /* Left Showcase Panel — Clean Light Pastel Art + Crisp Typography */
+  .re-art-panel {
     position: relative;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    padding: 28px 36px 28px 36px;
-    background-color: #e9f5ff;
-    border-right: 1px solid #e2e8f0;
+    justify-content: flex-start;
+    padding: 46px 52px;
+    background:
+      linear-gradient(135deg, #f3f9ff 0%, #eefaf4 55%, #fefce8 100%);
+    border-right: 1px solid var(--re-line);
     overflow: hidden;
   }
 
-  .re-hero-bg {
+  .re-art-image {
     position: absolute;
     inset: 0;
     width: 100%;
@@ -133,221 +122,134 @@
     z-index: 0;
   }
 
-  /* Ultra-light edge gradients only where text sits, leaving Wind turbines & Solar arrays 100% crisp */
-  .re-hero-scrim {
+  .re-art-veil {
     position: absolute;
     inset: 0;
     background: linear-gradient(
       180deg,
-      rgba(248, 252, 255, 0.72) 0%,
-      rgba(248, 252, 255, 0.14) 36%,
-      rgba(248, 252, 255, 0.08) 65%,
-      rgba(244, 251, 255, 0.86) 100%
+      rgba(248, 252, 255, 0.88) 0%,
+      rgba(248, 252, 255, 0.42) 34%,
+      rgba(248, 252, 255, 0.05) 68%,
+      rgba(248, 252, 255, 0.10) 100%
     );
     z-index: 1;
   }
 
-  .re-hero-top {
+  .re-art-copy {
     position: relative;
     z-index: 2;
-    max-width: 620px;
+    max-width: 520px;
   }
 
-  .re-chip-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 14px;
-  }
-
-  .re-glass-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 13px;
-    border-radius: 999px;
-    font-size: 0.76rem;
-    font-weight: 700;
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
-  }
-
-  .re-chip-sky { background: rgba(224, 242, 254, 0.92); border: 1px solid #bae6fd; color: #0369a1; }
-  .re-chip-mint { background: rgba(220, 252, 231, 0.92); border: 1px solid #a7f3d0; color: #047857; }
-  .re-chip-violet { background: rgba(237, 233, 254, 0.92); border: 1px solid #ddd6fe; color: #5b21b6; }
-  .re-chip-amber { background: rgba(254, 243, 199, 0.92); border: 1px solid #fde68a; color: #92400e; }
-
-  .re-hero-title {
-    font-size: clamp(1.5rem, 2.3vw, 2.05rem);
+  .re-kicker {
+    display: inline-block;
+    font-size: 0.74rem;
     font-weight: 800;
-    line-height: 1.2;
-    color: #0f172a;
-    letter-spacing: -0.025em;
-    margin-bottom: 8px;
-    text-shadow: 0 1px 14px rgba(255, 255, 255, 0.95);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #0284c7;
+    margin-bottom: 10px;
   }
 
-  .re-hero-sub {
-    font-size: 0.92rem;
-    line-height: 1.55;
-    color: #1e293b;
+  .re-art-title {
+    font-size: clamp(1.65rem, 2.5vw, 2.25rem);
+    font-weight: 800;
+    line-height: 1.18;
+    letter-spacing: -0.028em;
+    color: #0f172a;
+    margin: 0 0 12px 0;
+  }
+
+  .re-art-desc {
+    font-size: 0.95rem;
+    line-height: 1.6;
+    color: #334155;
     font-weight: 500;
-    max-width: 540px;
-    margin: 0;
-    text-shadow: 0 1px 10px rgba(255, 255, 255, 0.9);
-  }
-
-  /* Bottom Floating Advanced Frosted Module Cards */
-  .re-hero-widgets {
-    position: relative;
-    z-index: 2;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
-    margin-top: auto;
-  }
-
-  .re-float-card {
-    background: rgba(255, 255, 255, 0.84);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border: 1px solid rgba(255, 255, 255, 0.95);
-    border-radius: 16px;
-    padding: 13px 15px;
-    box-shadow: 0 10px 28px -8px rgba(15, 23, 42, 0.10);
-    transition: transform 0.25s ease, box-shadow 0.25s ease;
-  }
-
-  .re-float-card:hover {
-    transform: translateY(-3px);
-    box-shadow: 0 14px 32px -8px rgba(37, 99, 235, 0.14);
-  }
-
-  .re-float-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 6px;
-  }
-
-  .re-float-icon {
-    width: 30px;
-    height: 30px;
-    border-radius: 9px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 0.85rem;
-  }
-
-  .re-float-title {
-    font-size: 0.8rem;
-    font-weight: 800;
-    color: #0f172a;
-    margin-bottom: 2px;
-  }
-
-  .re-float-desc {
-    font-size: 0.72rem;
-    color: #475569;
-    line-height: 1.35;
     margin: 0;
   }
 
-  /* Right: Clean Airy Sign-In Workspace */
-  .re-auth-pane {
+  /* Right Sign-In Workspace */
+  .re-auth-panel {
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 32px 36px;
+    padding: 40px 48px;
     background:
-      radial-gradient(circle at 85% 15%, rgba(224, 242, 254, 0.55) 0%, transparent 45%),
-      radial-gradient(circle at 15% 88%, rgba(220, 252, 231, 0.50) 0%, transparent 45%),
-      linear-gradient(160deg, #ffffff 0%, #f8fbff 60%, #f4fdf8 100%);
+      radial-gradient(circle at 88% 12%, rgba(224, 242, 254, 0.65) 0%, transparent 45%),
+      radial-gradient(circle at 12% 88%, rgba(220, 252, 231, 0.60) 0%, transparent 45%),
+      radial-gradient(circle at 85% 85%, rgba(237, 233, 254, 0.45) 0%, transparent 40%),
+      linear-gradient(165deg, #ffffff 0%, #f9fcff 55%, #f5fdf9 100%);
   }
 
-  .re-auth-card {
+  .re-form-box {
     width: 100%;
-    max-width: 430px;
+    max-width: 400px;
     background: rgba(255, 255, 255, 0.92);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
-    border: 1px solid #e2e8f0;
+    border: 1px solid #e6eef7;
     border-radius: 24px;
-    padding: 34px 32px 30px;
+    padding: 40px 34px;
     box-shadow:
-      0 20px 45px -15px rgba(30, 64, 175, 0.08),
-      0 6px 18px -6px rgba(16, 185, 129, 0.06);
-    animation: reCardIn 0.55s ease-out;
+      0 22px 50px -16px rgba(30, 64, 175, 0.08),
+      0 6px 20px -6px rgba(16, 185, 129, 0.05);
+    animation: reFadeUp 0.5s ease-out;
   }
 
-  @keyframes reCardIn {
+  @keyframes reFadeUp {
     from { opacity: 0; transform: translateY(14px); }
     to { opacity: 1; transform: translateY(0); }
   }
 
-  .re-eyebrow {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 5px 12px;
-    border-radius: 999px;
-    background: #fef3c7;
-    border: 1px solid #fde68a;
-    color: #92400e;
-    font-size: 0.71rem;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    margin-bottom: 12px;
-  }
-
-  .re-auth-title {
-    font-size: 1.7rem;
+  .re-form-heading {
+    font-size: 1.75rem;
     font-weight: 800;
     color: #0f172a;
-    letter-spacing: -0.02em;
-    margin-bottom: 4px;
+    letter-spacing: -0.025em;
+    margin: 0 0 6px 0;
   }
 
-  .re-auth-sub {
-    font-size: 0.9rem;
+  .re-form-sub {
+    font-size: 0.92rem;
     color: #64748b;
-    margin-bottom: 22px;
+    margin: 0 0 28px 0;
+    line-height: 1.5;
   }
 
   .re-field {
-    margin-bottom: 16px;
+    margin-bottom: 18px;
   }
 
-  .re-label-row {
+  .re-label-bar {
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    margin-bottom: 6px;
+    justify-content: space-between;
+    margin-bottom: 7px;
   }
 
   .re-label {
-    font-size: 0.8rem;
+    font-size: 0.82rem;
     font-weight: 700;
     color: #334155;
+    margin: 0;
   }
 
   .re-caps-hint {
     display: none;
+    align-items: center;
+    gap: 4px;
     font-size: 0.72rem;
     font-weight: 700;
     color: #d97706;
   }
 
-  .re-input-box {
+  .re-input-wrap {
     position: relative;
   }
 
   .re-input-icon {
     position: absolute;
-    left: 14px;
+    left: 15px;
     top: 50%;
     transform: translateY(-50%);
     color: #64748b;
@@ -358,14 +260,15 @@
 
   .re-input {
     width: 100%;
-    padding: 12px 42px 12px 40px;
-    border-radius: 13px;
-    border: 1.5px solid #dbe4ef;
+    height: 48px;
+    padding: 0 42px 0 42px;
+    border-radius: 14px;
+    border: 1.5px solid #dce6f2;
     background: #f8fbff;
     color: #0f172a;
     font-size: 0.94rem;
     font-weight: 500;
-    transition: all 0.2s ease;
+    transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
   }
 
   .re-input::placeholder {
@@ -376,11 +279,11 @@
   .re-input:focus {
     outline: none;
     background: #ffffff;
-    border-color: #38bdf8;
-    box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.16);
+    border-color: #7dd3fc;
+    box-shadow: 0 0 0 4px rgba(125, 211, 252, 0.25);
   }
 
-  .re-input-box:focus-within .re-input-icon {
+  .re-input-wrap:focus-within .re-input-icon {
     color: #0284c7;
   }
 
@@ -392,10 +295,13 @@
     border: 0;
     background: transparent;
     color: #64748b;
-    padding: 5px 7px;
+    width: 32px;
+    height: 32px;
     border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
-    font-size: 0.92rem;
     transition: all 0.2s ease;
   }
 
@@ -406,105 +312,77 @@
 
   .re-submit-btn {
     width: 100%;
+    height: 48px;
     margin-top: 8px;
-    padding: 13px 18px;
     border: 0;
-    border-radius: 13px;
-    background: linear-gradient(135deg, #7dd3fc 0%, #5eead4 52%, #6ee7b7 100%);
-    color: #082f49;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #bae6fd 0%, #99f6e4 52%, #a7f3d0 100%);
+    color: #0f172a;
     font-weight: 800;
     font-size: 0.96rem;
+    letter-spacing: 0.01em;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    box-shadow: 0 10px 24px -6px rgba(94, 234, 212, 0.55);
+    box-shadow: 0 10px 24px -8px rgba(56, 189, 248, 0.45);
     transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
   }
 
   .re-submit-btn:hover {
     transform: translateY(-2px);
-    filter: brightness(1.02);
-    box-shadow: 0 14px 28px -6px rgba(56, 189, 248, 0.55);
+    filter: brightness(0.98);
+    box-shadow: 0 14px 28px -8px rgba(45, 212, 191, 0.55);
   }
 
   .re-submit-btn:disabled {
-    opacity: 0.8;
+    opacity: 0.78;
     cursor: wait;
-  }
-
-  .re-trust-grid {
-    margin-top: 20px;
-    padding-top: 16px;
-    border-top: 1px dashed #e2e8f0;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  .re-trust-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 10px;
-    border-radius: 10px;
-    background: #f8fafc;
-    border: 1px solid #eef2f7;
-    font-size: 0.74rem;
-    font-weight: 600;
-    color: #475569;
   }
 
   .re-alert {
     border-radius: 12px;
     padding: 10px 14px;
-    margin-bottom: 16px;
-    font-size: 0.84rem;
+    margin-bottom: 18px;
+    font-size: 0.85rem;
     font-weight: 600;
   }
 
+  /* Pinned Footer Flush With Viewport Bottom */
   .footer {
+    flex: 0 0 auto;
     margin-top: auto;
-    background: rgba(255, 255, 255, 0.92);
-    backdrop-filter: blur(8px);
+    background: rgba(255, 255, 255, 0.94);
+    border-top: 1px solid var(--re-line) !important;
     font-size: 0.84rem;
     color: #475569;
   }
 
   @media (max-width: 991.98px) {
-    .re-split-main {
+    .re-split-stage {
       grid-template-columns: 1fr;
     }
 
-    .re-hero-stage {
-      min-height: 360px;
+    .re-art-panel {
+      min-height: 280px;
+      padding: 32px 24px;
       border-right: 0;
-      border-bottom: 1px solid #e2e8f0;
-      padding: 24px 20px;
+      border-bottom: 1px solid var(--re-line);
     }
 
-    .re-hero-widgets {
-      grid-template-columns: 1fr;
-      margin-top: 24px;
-    }
-
-    .re-auth-pane {
-      padding: 28px 18px;
+    .re-auth-panel {
+      padding: 32px 20px;
     }
   }
 
   @media (max-width: 575.98px) {
     .re-topbar {
-      padding: 10px 14px;
+      padding: 10px 16px;
     }
 
-    .re-platform-badge {
-      display: none;
-    }
-
-    .re-auth-card {
-      padding: 26px 20px;
+    .re-form-box {
+      padding: 30px 22px;
     }
   }
 </style>
@@ -514,16 +392,10 @@
 
 {% block content %}
 <header class="re-topbar">
-  <div class="container-fluid d-flex align-items-center justify-content-between gap-3">
-    <div class="d-flex align-items-center gap-3">
-      <img src="{% static 'images/TeimLogo.png' %}" alt="TEIM Logo" height="40">
-      <span class="re-platform-badge">
-        <span class="re-live-dot" aria-hidden="true"></span>
-        RE-Dashboard • Wind &amp; Solar Operations Portal
-      </span>
-    </div>
-    <div class="d-flex align-items-center gap-3">
-      <a href="{% url 'index' %}" class="re-home-btn" title="Back to Home">
+  <div class="re-topbar-inner">
+    <img src="{% static 'images/TeimLogo.png' %}" alt="TEIM Logo" height="40">
+    <div class="re-topbar-right">
+      <a href="{% url 'index' %}" class="re-back-link" title="Back to Home">
         <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Home
       </a>
       <img src="{% static 'images/crono.png' %}" alt="Chronoanalytics Logo" height="38">
@@ -531,64 +403,26 @@
   </div>
 </header>
 
-<main class="re-split-main">
-  <!-- LEFT FULL-BLEED LIGHT PASTEL ARTWORK + PROJECT HIGHLIGHTS -->
-  <section class="re-hero-stage" aria-label="Renewable Energy Fleet Platform">
-    <img src="{% static 'images/login_re_pastel.jpg' %}" alt="Light pastel Wind turbines and Solar PV plant illustration" class="re-hero-bg">
-    <div class="re-hero-scrim" aria-hidden="true"></div>
-
-    <div class="re-hero-top">
-      <div class="re-chip-row">
-        <span class="re-glass-chip re-chip-sky"><i class="fa-solid fa-sun" aria-hidden="true"></i> Solar PV Intelligence</span>
-        <span class="re-glass-chip re-chip-mint"><i class="fa-solid fa-wind" aria-hidden="true"></i> Wind Turbine Analytics</span>
-        <span class="re-glass-chip re-chip-violet"><i class="fa-solid fa-brain" aria-hidden="true"></i> Predictive Fault AI</span>
-        <span class="re-glass-chip re-chip-amber"><i class="fa-solid fa-wave-square" aria-hidden="true"></i> SCADA &amp; DSM</span>
-      </div>
-      <h1 class="re-hero-title">Clean Energy Fleet Intelligence &amp; Reliability Platform</h1>
-      <p class="re-hero-sub">
-        Track real-time generation &amp; PLF, automate RDS breakdown classification, predict component failures,
-        and safeguard revenue across every Solar &amp; Wind site.
+<main class="re-split-stage">
+  <!-- Left: Clean Full-Bleed Light Pastel Artwork with Aligned Editorial Copy -->
+  <section class="re-art-panel" aria-label="Wind & Solar Fleet Platform">
+    <img src="{% static 'images/login_re_pastel.jpg' %}" alt="Wind turbines and Solar PV arrays illustration" class="re-art-image">
+    <div class="re-art-veil" aria-hidden="true"></div>
+    <div class="re-art-copy">
+      <span class="re-kicker">Wind &amp; Solar Analytics</span>
+      <h1 class="re-art-title">Renewable Energy Operations, Unified.</h1>
+      <p class="re-art-desc">
+        Monitor plant generation, RDS breakdown diagnostics, predictive failure insights,
+        SCADA telemetry, and DSM performance from one clean workspace.
       </p>
-    </div>
-
-    <div class="re-hero-widgets">
-      <div class="re-float-card">
-        <div class="re-float-top">
-          <span class="re-float-icon bg-info-subtle text-info"><i class="fa-solid fa-solar-panel" aria-hidden="true"></i></span>
-          <span class="badge bg-info-subtle text-info rounded-pill">Generation</span>
-        </div>
-        <div class="re-float-title">Site &amp; Location Tracking</div>
-        <p class="re-float-desc">Multi-OEM Wind &amp; Solar availability, PLF, and operating hours.</p>
-      </div>
-
-      <div class="re-float-card">
-        <div class="re-float-top">
-          <span class="re-float-icon bg-primary-subtle text-primary"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></span>
-          <span class="badge bg-primary-subtle text-primary rounded-pill">AI Engine</span>
-        </div>
-        <div class="re-float-title">Breakdown &amp; Predictive</div>
-        <p class="re-float-desc">RDS taxonomy, recurrence tiers, and 30-day failure risk forecasting.</p>
-      </div>
-
-      <div class="re-float-card">
-        <div class="re-float-top">
-          <span class="re-float-icon bg-success-subtle text-success"><i class="fa-solid fa-indian-rupee-sign" aria-hidden="true"></i></span>
-          <span class="badge bg-success-subtle text-success rounded-pill">Operations</span>
-        </div>
-        <div class="re-float-title">DSM &amp; Prescriptive PM</div>
-        <p class="re-float-desc">Avoidable MWh loss alerts, work orders &amp; automated reports.</p>
-      </div>
     </div>
   </section>
 
-  <!-- RIGHT CLEAN SIGN-IN WORKSPACE -->
-  <section class="re-auth-pane" aria-label="Sign In Form">
-    <div class="re-auth-card">
-      <span class="re-eyebrow">
-        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Authorized Portal Access
-      </span>
-      <h2 class="re-auth-title">Welcome Back</h2>
-      <p class="re-auth-sub">Sign in to open your Wind &amp; Solar operations dashboard</p>
+  <!-- Right: Crisp Sign-In Form -->
+  <section class="re-auth-panel" aria-label="Sign In">
+    <div class="re-form-box">
+      <h2 class="re-form-heading">Welcome Back</h2>
+      <p class="re-form-sub">Sign in with your account credentials to continue.</p>
 
       <form method="post" id="reLoginForm">
         {% csrf_token %}
@@ -608,21 +442,21 @@
         {% endif %}
 
         <div class="re-field">
-          <div class="re-label-row">
+          <div class="re-label-bar">
             <label class="re-label" for="username">Username</label>
           </div>
-          <div class="re-input-box">
+          <div class="re-input-wrap">
             <input type="text" class="re-input" name="username" id="username" placeholder="Enter your username" autocomplete="username" required>
             <i class="fa-regular fa-user re-input-icon" aria-hidden="true"></i>
           </div>
         </div>
 
         <div class="re-field">
-          <div class="re-label-row">
+          <div class="re-label-bar">
             <label class="re-label" for="password">Password</label>
-            <span class="re-caps-hint" id="capsLockHint"><i class="fa-solid fa-triangle-exclamation me-1" aria-hidden="true"></i>Caps Lock is ON</span>
+            <span class="re-caps-hint" id="capsLockHint"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Caps Lock ON</span>
           </div>
-          <div class="re-input-box">
+          <div class="re-input-wrap">
             <input type="password" class="re-input" name="password" id="password" placeholder="Enter your password" autocomplete="current-password" required>
             <i class="fa-solid fa-lock re-input-icon" aria-hidden="true"></i>
             <button type="button" class="re-eye-btn" onclick="togglePassword()" aria-label="Toggle password visibility">
@@ -632,17 +466,10 @@
         </div>
 
         <button type="submit" class="re-submit-btn" id="reLoginSubmitBtn">
-          <span>Sign In to Dashboard</span>
+          <span>Sign In</span>
           <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
         </button>
       </form>
-
-      <div class="re-trust-grid">
-        <div class="re-trust-item"><i class="fa-solid fa-solar-panel text-info" aria-hidden="true"></i> Solar &amp; Wind Unified</div>
-        <div class="re-trust-item"><i class="fa-solid fa-user-shield text-success" aria-hidden="true"></i> Role-Based Security</div>
-        <div class="re-trust-item"><i class="fa-solid fa-microchip text-primary" aria-hidden="true"></i> Smart RDS Engine</div>
-        <div class="re-trust-item"><i class="fa-solid fa-clock text-warning" aria-hidden="true"></i> Automated Reports</div>
-      </div>
     </div>
   </section>
 </main>
