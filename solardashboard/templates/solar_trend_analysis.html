@@ -45,7 +45,7 @@
   {% include "includes/solar_filter_bar.html" %}
 
   <!-- 2x2 TREND CHARTS GRID -->
-  <div class="row g-4 mb-4">
+  <div class="row g-4">
     <div class="col-xl-6">
       <div class="visual-card h-100 mb-0">
         <div class="visual-card-header"><h5 class="fw-bold text-dark mb-0">Monthly Generation Trend by Year</h5><small class="text-muted">Average daily kWh by month</small></div>
@@ -74,25 +74,9 @@
       </div>
     </div>
   </div>
-
-  <!-- SITE & LOCATION PERFORMANCE BENCHMARK -->
-  <div class="visual-card mb-0">
-    <div class="visual-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-      <div>
-        <h5 class="fw-bold text-dark mb-0" id="trendScopeTitle">Site-wise Trend Benchmark</h5>
-        <small class="text-muted" id="trendScopeSub">Average daily availability (%) &amp; PLF (%) by site</small>
-      </div>
-      <div class="btn-group btn-group-sm" role="group" aria-label="Trend scope grouping">
-        <button type="button" class="btn btn-outline-primary active" id="trendScopeBtnSite">Site-wise</button>
-        <button type="button" class="btn btn-outline-primary" id="trendScopeBtnLoc">Location-wise</button>
-      </div>
-    </div>
-    <div class="card-body p-3"><div id="trendScopeChart" style="min-height: 280px;"></div></div>
-  </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
-{% include "includes/solar_scope_chart_js.html" %}
 <script>
 const API = "{% url 'api_trend_analysis' %}";
 let chartYearly = null, chartAvail = null, chartRad = null, chartPlf = null;
@@ -150,27 +134,6 @@ async function loadTrend() {
     noData: { text: "No PLF trend data" }
   });
   chartPlf.render();
-
-  SolarScopeChart.mount({
-    selector: "#trendScopeChart",
-    btnSiteId: "trendScopeBtnSite",
-    btnLocId: "trendScopeBtnLoc",
-    titleElId: "trendScopeTitle",
-    subElId: "trendScopeSub",
-    siteTitle: "Site-wise Trend Benchmark",
-    locTitle: "Location-wise Trend Benchmark",
-    siteSubtitle: "Average Availability (%) and PLF (%) across solar sites",
-    locSubtitle: "Average Availability (%) and PLF (%) across Solar Locations",
-    siteSummary: data.site_summary,
-    locationSummary: data.location_summary,
-    series: [
-      { name: "Avg Availability %", field: "avg_avail" },
-      { name: "Avg PLF %", field: "avg_plf" },
-    ],
-    colors: ["#4ce3b6", "#94a3ff"],
-    valueFormatter: (v) => Number(v || 0).toFixed(1) + "%",
-    dataLabels: false,
-  });
 }
 
 loadTrend();
