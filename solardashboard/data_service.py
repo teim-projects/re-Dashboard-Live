@@ -703,7 +703,7 @@ def get_solar_executive_dashboard_data(
     """Executive Solar Fleet Overview data matching Wind's wind_dashboard metrics."""
     rows = _fetch_solar_rows(
         user,
-        ["site", "daily_gen", "daily_plf", "monthly_plf", "avail", "grid_ok", "gf", "fm", "s", "u"],
+        ["site", "location", "daily_gen", "daily_plf", "monthly_plf", "avail", "grid_ok", "gf", "fm", "s", "u"],
         site=site,
         year=year,
         month=month,
@@ -716,6 +716,7 @@ def get_solar_executive_dashboard_data(
         locations=locations,
     )
     active_sites = sorted({r["site_clean"] for r in rows})
+    active_locations = sorted({(r.get("location_clean") or r["site_clean"]) for r in rows})
     all_years = sorted({r["dt"].year for r in rows})
 
     total_gen = 0.0
@@ -723,17 +724,20 @@ def get_solar_executive_dashboard_data(
     plf_vals = []
     avail_vals = []
     site_totals = defaultdict(float)
+    location_totals = defaultdict(float)
     monthly_totals = defaultdict(float)
     yearly_totals = defaultdict(float)
     gf_h = fm_h = s_h = u_h = 0.0
 
     for r in rows:
         dt = r["dt"]
+        loc_val = r.get("location_clean") or r["site_clean"]
         g = clean_num(r.get("daily_gen"), default=None)
         if g is not None:
             total_gen += g
             daily_vals.append(g)
             site_totals[r["site_clean"]] += g
+            location_totals[f"{loc_val} ({r['site_clean']})" if loc_val != r["site_clean"] else loc_val] += g
             monthly_totals[f"{dt.year}-{dt.month:02d}"] += g
             yearly_totals[str(dt.year)] += g
 
@@ -755,6 +759,7 @@ def get_solar_executive_dashboard_data(
         u_h += to_hours(r.get("u"))
 
     sorted_sites = sorted(site_totals.items(), key=lambda x: x[1], reverse=True)
+    sorted_locations = sorted(location_totals.items(), key=lambda x: x[1], reverse=True)
     sorted_months = sorted(monthly_totals.items())
     sorted_years = sorted(yearly_totals.items())
     total_downtime = round(gf_h + fm_h + s_h + u_h, 2)
@@ -763,6 +768,7 @@ def get_solar_executive_dashboard_data(
         {
             "date": r["dt"].strftime("%Y-%m-%d"),
             "site": r["site_clean"],
+            "location": r.get("location_clean") or r["site_clean"],
             "generation": round(clean_num(r.get("daily_gen"), default=0.0), 2),
             "plf": round(
                 clean_num(r.get("daily_plf"), default=None)
@@ -780,13 +786,17 @@ def get_solar_executive_dashboard_data(
         "fleet_avail": round(sum(avail_vals) / len(avail_vals), 2) if avail_vals else 0.0,
         "total_downtime": total_downtime,
         "site_count": len(active_sites),
+        "location_count": len(active_locations),
         "sites": active_sites,
+        "locations": active_locations,
         "years": all_years,
         "selected_site": site or "",
         "selected_year": str(year or ""),
         "selected_month": str(month or ""),
         "site_labels_json": json.dumps([s[0] for s in sorted_sites]),
         "site_values_json": json.dumps([round(s[1], 2) for s in sorted_sites]),
+        "location_labels_json": json.dumps([l[0] for l in sorted_locations]),
+        "location_values_json": json.dumps([round(l[1], 2) for l in sorted_locations]),
         "monthly_labels_json": json.dumps([m[0] for m in sorted_months]),
         "monthly_values_json": json.dumps([round(m[1], 2) for m in sorted_months]),
         "yearly_labels_json": json.dumps([y[0] for y in sorted_years]),
@@ -1070,7 +1080,7 @@ def _avg_pos(vals) -> float:
 def get_solar_plf_data(user, site=None, year=None, month=None, day=None, **filter_kwargs) -> dict:
     rows = _fetch_solar_rows(
         user,
-        ["site", "daily_plf", "monthly_plf", "yearly_plf"],
+        ["site", "location", "daily_plf", "monthly_plf", "yearly_plf"],
         site=site,
         year=year,
         month=month,
@@ -1088,17 +1098,21 @@ def get_solar_plf_data(user, site=None, year=None, month=None, day=None, **filte
                 "peak_daily": 0,
                 "total_records": 0,
                 "site_count": 0,
+                "location_count": 0,
             },
             "plf_quarterly": [],
             "plf_yearly_chart": [],
             "plf_monthly_chart": [],
             "site_summary": [],
+            "location_summary": [],
             "table_rows": [],
             "years": [],
             "sites": [],
+            "locations": [],
         }
 
     distinct_sites = {r["site_clean"] for r in rows}
+    distinct_locations = {(r.get("location_clean") or r["site_clean"]) for r in rows}
     daily_vals = [clean_num(r.get("daily_plf"), default=0.0) for r in rows]
     monthly_vals = [clean_num(r.get("monthly_plf"), default=0.0) for r in rows]
     yearly_vals = [clean_num(r.get("yearly_plf"), default=0.0) for r in rows]
@@ -1113,11 +1127,13 @@ def get_solar_plf_data(user, site=None, year=None, month=None, day=None, **filte
     m_map = defaultdict(list)
     y_map = defaultdict(list)
     site_map = defaultdict(lambda: {"daily": [], "monthly": [], "days": 0})
+    loc_map = defaultdict(lambda: {"site": "", "daily": [], "monthly": [], "days": 0})
     table_rows = []
 
     for r in rows:
         dt = r["dt"]
         site_val = r["site_clean"]
+        loc_val = r.get("location_clean") or site_val
         d_plf = clean_num(r.get("daily_plf"), default=0.0)
         m_plf = clean_num(r.get("monthly_plf"), default=0.0)
         y_plf = clean_num(r.get("yearly_plf"), default=0.0)
@@ -1133,14 +1149,20 @@ def get_solar_plf_data(user, site=None, year=None, month=None, day=None, **filte
 
         st = site_map[site_val]
         st["days"] += 1
+        lt = loc_map[loc_val]
+        lt["site"] = site_val
+        lt["days"] += 1
         if d_plf > 0:
             st["daily"].append(d_plf)
+            lt["daily"].append(d_plf)
         if m_plf > 0:
             st["monthly"].append(m_plf)
+            lt["monthly"].append(m_plf)
 
         table_rows.append({
             "date": dt.strftime("%Y-%m-%d"),
             "site": site_val,
+            "location": loc_val,
             "quarter": f"Qtr {q}",
             "daily_plf": round(d_plf, 2) if d_plf > 0 else None,
             "monthly_plf": round(m_plf, 2) if m_plf > 0 else None,
@@ -1157,7 +1179,19 @@ def get_solar_plf_data(user, site=None, year=None, month=None, day=None, **filte
             "days": st["days"],
         })
     site_summary.sort(key=lambda x: x["avg_daily"], reverse=True)
-    table_rows.sort(key=lambda x: (x["date"], x["site"]), reverse=True)
+
+    location_summary = []
+    for l_name, lt in loc_map.items():
+        location_summary.append({
+            "location": l_name,
+            "site": lt["site"],
+            "avg_daily": _avg_pos(lt["daily"]),
+            "avg_monthly": _avg_pos(lt["monthly"]),
+            "peak_daily": round(max(lt["daily"]), 2) if lt["daily"] else 0.0,
+            "days": lt["days"],
+        })
+    location_summary.sort(key=lambda x: x["avg_daily"], reverse=True)
+    table_rows.sort(key=lambda x: (x["date"], x["site"], x["location"]), reverse=True)
 
     return {
         "kpis": {
@@ -1167,6 +1201,7 @@ def get_solar_plf_data(user, site=None, year=None, month=None, day=None, **filte
             "peak_daily": peak_daily,
             "total_records": len(table_rows),
             "site_count": len(distinct_sites),
+            "location_count": len(distinct_locations),
         },
         "plf_quarterly": [
             {"quarter": f"Qtr {q}", "value": _avg_pos(v)}
@@ -1181,9 +1216,11 @@ def get_solar_plf_data(user, site=None, year=None, month=None, day=None, **filte
             for m, v in sorted(m_map.items())
         ],
         "site_summary": site_summary,
+        "location_summary": location_summary,
         "table_rows": table_rows,
         "years": sorted({r["dt"].year for r in rows}),
         "sites": sorted(distinct_sites),
+        "locations": sorted(distinct_locations),
     }
 
 
@@ -1709,7 +1746,7 @@ def get_solar_trend_analysis_data(user, site=None, year=None, month=None, day=No
 def get_solar_summary_dashboard_data(user, site=None, year=None, quarter=None, month=None, **filter_kwargs) -> dict:
     rows = _fetch_solar_rows(
         user,
-        ["site", "gen_hours", "op_hours", "daily_plf", "monthly_plf", "grid_ok", "avail", "gf", "fm", "s", "u"],
+        ["site", "location", "gen_hours", "op_hours", "daily_plf", "monthly_plf", "grid_ok", "avail", "gf", "fm", "s", "u"],
         site=site,
         year=year,
         quarter=quarter,
@@ -1718,12 +1755,16 @@ def get_solar_summary_dashboard_data(user, site=None, year=None, quarter=None, m
     )
 
     monthly = defaultdict(lambda: defaultdict(float))
-    sites, years = set(), set()
+    sites, locations, years = set(), set(), set()
     plf_vals, grid_vals, avail_vals = [], [], []
     gf_total = fm_total = s_total = u_total = 0.0
     total_gen_hrs = total_op_hrs = 0.0
     site_stats = defaultdict(lambda: {
         "plf": [], "grid": [], "avail": [],
+        "gen_hrs": 0.0, "op_hrs": 0.0, "dt_hrs": 0.0, "days": 0,
+    })
+    loc_stats = defaultdict(lambda: {
+        "site": "", "plf": [], "grid": [], "avail": [],
         "gen_hrs": 0.0, "op_hrs": 0.0, "dt_hrs": 0.0, "days": 0,
     })
     table_rows = []
@@ -1732,8 +1773,10 @@ def get_solar_summary_dashboard_data(user, site=None, year=None, quarter=None, m
         dt = r["dt"]
         y, m = dt.year, dt.month
         site_val = r["site_clean"]
+        loc_val = r.get("location_clean") or site_val
         years.add(y)
         sites.add(site_val)
+        locations.add(loc_val)
 
         g_hr = clean_num(r.get("gen_hours"), default=0.0)
         o_hr = clean_num(r.get("op_hours"), default=0.0)
@@ -1772,16 +1815,26 @@ def get_solar_summary_dashboard_data(user, site=None, year=None, quarter=None, m
         st["gen_hrs"] += g_hr
         st["op_hrs"] += o_hr
         st["dt_hrs"] += r_dt
+        lt = loc_stats[loc_val]
+        lt["site"] = site_val
+        lt["days"] += 1
+        lt["gen_hrs"] += g_hr
+        lt["op_hrs"] += o_hr
+        lt["dt_hrs"] += r_dt
         if plf_v is not None and plf_v > 0:
             st["plf"].append(plf_v)
+            lt["plf"].append(plf_v)
         if grid_v is not None and grid_v > 0:
             st["grid"].append(grid_v)
+            lt["grid"].append(grid_v)
         if avail_v is not None and avail_v > 0:
             st["avail"].append(avail_v)
+            lt["avail"].append(avail_v)
 
         table_rows.append({
             "date": dt.strftime("%Y-%m-%d"),
             "site": site_val,
+            "location": loc_val,
             "plf": round(plf_v, 2) if plf_v is not None else None,
             "grid_ok": round(grid_v, 2) if grid_v is not None else None,
             "avail": round(avail_v, 2) if avail_v is not None else None,
@@ -1815,7 +1868,21 @@ def get_solar_summary_dashboard_data(user, site=None, year=None, quarter=None, m
             "days": st["days"],
         })
 
-    table_rows.sort(key=lambda x: (x["date"], x["site"]), reverse=True)
+    location_summary = []
+    for l_name, lt in sorted(loc_stats.items(), key=lambda x: x[1]["op_hrs"], reverse=True):
+        location_summary.append({
+            "location": l_name,
+            "site": lt["site"],
+            "avg_plf": round(sum(lt["plf"]) / len(lt["plf"]), 2) if lt["plf"] else 0.0,
+            "avg_grid": round(sum(lt["grid"]) / len(lt["grid"]), 2) if lt["grid"] else 0.0,
+            "avg_avail": round(sum(lt["avail"]) / len(lt["avail"]), 2) if lt["avail"] else 0.0,
+            "total_gen_hrs": round(lt["gen_hrs"], 1),
+            "total_op_hrs": round(lt["op_hrs"], 1),
+            "downtime_hrs": round(lt["dt_hrs"], 1),
+            "days": lt["days"],
+        })
+
+    table_rows.sort(key=lambda x: (x["date"], x["site"], x["location"]), reverse=True)
 
     total_dt = gf_total + fm_total + s_total + u_total
     pie = []
@@ -1831,6 +1898,7 @@ def get_solar_summary_dashboard_data(user, site=None, year=None, quarter=None, m
         "status": "ok",
         "years": sorted(years),
         "sites": sorted(sites),
+        "locations": sorted(locations),
         "monthly_by_year": monthly_out,
         "kpis": {
             "plf_daily": round(sum(plf_vals) / len(plf_vals), 2) if plf_vals else 0,
@@ -1840,11 +1908,13 @@ def get_solar_summary_dashboard_data(user, site=None, year=None, quarter=None, m
             "total_gen_hours": round(total_gen_hrs, 1),
             "total_op_hours": round(total_op_hrs, 1),
             "site_count": len(sites),
+            "location_count": len(locations),
             "total_records": len(table_rows),
         },
         "pie": pie,
         "downtime_total_hours": round(total_dt, 2),
         "site_summary": site_summary,
+        "location_summary": location_summary,
         "table_rows": table_rows,
     }
 
@@ -2036,7 +2106,7 @@ def get_solar_grid_availability_data(user, site=None, year=None, month=None, day
     """Grid OK % & Plant Availability % metrics for Solar Grid & Machine views."""
     rows = _fetch_solar_rows(
         user,
-        ["site", "avail", "grid_ok", "daily_plf", "monthly_plf"],
+        ["site", "location", "avail", "grid_ok", "daily_plf", "monthly_plf"],
         site=site,
         year=year,
         month=month,
@@ -2044,19 +2114,22 @@ def get_solar_grid_availability_data(user, site=None, year=None, month=None, day
         **filter_kwargs,
     )
 
-    sites = set()
+    sites, locations = set(), set()
     years = set()
     avail_vals = []
     grid_vals = []
     plf_vals = []
     monthly_by_year = defaultdict(lambda: {m: {"avail": [], "grid": []} for m in range(1, 13)})
     site_stats = defaultdict(lambda: {"avail": [], "grid": [], "plf": []})
+    loc_stats = defaultdict(lambda: {"site": "", "avail": [], "grid": [], "plf": []})
     table_rows = []
 
     for r in rows:
         dt = r["dt"]
         s_name = r["site_clean"]
+        l_name = r.get("location_clean") or s_name
         sites.add(s_name)
+        locations.add(l_name)
         years.add(dt.year)
 
         av = clean_num(r.get("avail"), default=None)
@@ -2065,21 +2138,26 @@ def get_solar_grid_availability_data(user, site=None, year=None, month=None, day
         if plf is None:
             plf = clean_num(r.get("monthly_plf"), default=None)
 
+        loc_stats[l_name]["site"] = s_name
         if av is not None:
             avail_vals.append(av)
             monthly_by_year[dt.year][dt.month]["avail"].append(av)
             site_stats[s_name]["avail"].append(av)
+            loc_stats[l_name]["avail"].append(av)
         if gr is not None:
             grid_vals.append(gr)
             monthly_by_year[dt.year][dt.month]["grid"].append(gr)
             site_stats[s_name]["grid"].append(gr)
+            loc_stats[l_name]["grid"].append(gr)
         if plf is not None:
             plf_vals.append(plf)
             site_stats[s_name]["plf"].append(plf)
+            loc_stats[l_name]["plf"].append(plf)
 
         table_rows.append({
             "date": dt.strftime("%Y-%m-%d"),
             "site": s_name,
+            "location": l_name,
             "plant_availability": round(av, 2) if av is not None else None,
             "grid_ok": round(gr, 2) if gr is not None else None,
             "plf": round(plf, 2) if plf is not None else None,
@@ -2107,9 +2185,21 @@ def get_solar_grid_availability_data(user, site=None, year=None, month=None, day
         for s_name, vals in sorted(site_stats.items())
     ]
 
+    location_summary = [
+        {
+            "location": l_name,
+            "site": vals["site"],
+            "plant_availability": round(sum(vals["avail"]) / len(vals["avail"]), 2) if vals["avail"] else 0,
+            "grid_ok": round(sum(vals["grid"]) / len(vals["grid"]), 2) if vals["grid"] else 0,
+            "plf": round(sum(vals["plf"]) / len(vals["plf"]), 2) if vals["plf"] else 0,
+        }
+        for l_name, vals in sorted(loc_stats.items())
+    ]
+
     return {
         "status": "ok",
         "sites": sorted(sites),
+        "locations": sorted(locations),
         "years": sorted(years),
         "kpis": {
             "plant_availability": round(sum(avail_vals) / len(avail_vals), 2) if avail_vals else 0,
@@ -2118,5 +2208,6 @@ def get_solar_grid_availability_data(user, site=None, year=None, month=None, day
         },
         "monthly_by_year": monthly_out,
         "site_summary": site_summary,
+        "location_summary": location_summary,
         "table_rows": list(reversed(table_rows)),
     }

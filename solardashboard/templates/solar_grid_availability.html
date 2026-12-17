@@ -154,7 +154,13 @@
 
     <div class="col-xl-5">
       <div class="visual-card h-100 mb-0">
-        <div class="visual-card-header"><h5 class="fw-bold text-dark mb-0">Site-wise Availability Comparison</h5><small class="text-muted">Average Plant &amp; Grid availability by site</small></div>
+        <div class="visual-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div><h5 class="fw-bold text-dark mb-0" id="availCompTitle">Location-wise Availability Comparison</h5><small class="text-muted" id="availCompSub">Average Plant &amp; Grid availability by Solar Location</small></div>
+          <div class="btn-group btn-group-sm" role="group" aria-label="Availability grouping">
+            <button type="button" class="btn btn-outline-primary active" id="availBtnLoc">Locations</button>
+            <button type="button" class="btn btn-outline-primary" id="availBtnSite">Sites</button>
+          </div>
+        </div>
         <div class="card-body p-3"><div id="siteAvailChart" style="min-height: 320px;"></div></div>
       </div>
     </div>
@@ -171,7 +177,7 @@
         <small class="text-muted">Daily Plant Availability, Grid OK &amp; PLF records</small>
       </div>
       <div class="solar-pg-toolbar">
-        <input type="search" id="availSearch" class="solar-pg-search" placeholder="Search site or date...">
+        <input type="search" id="availSearch" class="solar-pg-search" placeholder="Search site, location or date...">
         <select id="availPageSize" class="solar-pg-select" aria-label="Rows per page">
           <option value="10" selected>10 / page</option>
           <option value="25">25 / page</option>
@@ -184,7 +190,7 @@
     <div class="card-body p-3 pb-0">
       <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
-          <thead><tr><th>Date</th><th>Site</th><th class="text-end">Plant Availability (%)</th><th class="text-end">Grid OK (%)</th><th class="text-end">PLF (%)</th></tr></thead>
+          <thead><tr><th>Date</th><th>Site</th><th>Solar Location</th><th class="text-end">Plant Availability (%)</th><th class="text-end">Grid OK (%)</th><th class="text-end">PLF (%)</th></tr></thead>
           <tbody id="availTableBody"></tbody>
         </table>
       </div>
@@ -203,6 +209,8 @@ const API = "{% url 'api_solar_grid_availability' %}";
 const MODE = "{{ page_mode }}";
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 let mChart = null, sChart = null;
+let cachedAvailData = null;
+let availGroupMode = "location";
 
 const availPaginator = SolarTablePaginator.create({
   rows: [],
@@ -214,11 +222,11 @@ const availPaginator = SolarTablePaginator.create({
   paginationNavId: "availPagination",
   csvBtnId: "availCsvBtn",
   csvFilename: "solar_daily_availability.csv",
-  csvHeaders: ["Date", "Site", "Plant Availability (%)", "Grid OK (%)", "PLF (%)"],
-  getCsvRow: (r) => [r.date, r.site, r.plant_availability ?? "", r.grid_ok ?? "", r.plf ?? ""],
-  getSearchText: (r) => `${r.date} ${r.site}`,
+  csvHeaders: ["Date", "Site", "Solar Location", "Plant Availability (%)", "Grid OK (%)", "PLF (%)"],
+  getCsvRow: (r) => [r.date, r.site, r.location || r.site, r.plant_availability ?? "", r.grid_ok ?? "", r.plf ?? ""],
+  getSearchText: (r) => `${r.date} ${r.site} ${r.location || ""}`,
   defaultPageSize: 10,
-  emptyColspan: 5,
+  emptyColspan: 6,
   emptyMessage: "No records found.",
   renderRow: (r, _idx, esc) => {
     const av = r.plant_availability;
@@ -233,6 +241,7 @@ const availPaginator = SolarTablePaginator.create({
       <tr>
         <td class="font-monospace text-muted small">${esc(r.date)}</td>
         <td><strong class="text-dark">${esc(r.site)}</strong></td>
+        <td><span class="badge bg-light text-primary border font-monospace">${esc(r.location || r.site)}</span></td>
         <td class="text-end">${avPill}</td>
         <td class="text-end">${grPill}</td>
         <td class="text-end font-monospace text-info fw-semibold">${r.plf != null ? Number(r.plf).toFixed(2) + "%" : "-"}</td>
@@ -240,9 +249,43 @@ const availPaginator = SolarTablePaginator.create({
   },
 });
 
+function renderAvailComparisonChart() {
+  if (!cachedAvailData) return;
+  if (sChart) sChart.destroy();
+  const useLoc = availGroupMode === "location" && (cachedAvailData.location_summary || []).length > 0;
+  const rows = useLoc ? (cachedAvailData.location_summary || []) : (cachedAvailData.site_summary || []);
+  const titleEl = document.getElementById("availCompTitle");
+  const subEl = document.getElementById("availCompSub");
+  if (titleEl) titleEl.textContent = useLoc ? "Location-wise Availability Comparison" : "Site-wise Availability Comparison";
+  if (subEl) subEl.textContent = useLoc ? "Average Plant & Grid availability by Solar Location" : "Average Plant & Grid availability by site";
+
+  const siteSeries = [];
+  if (MODE !== "grid") siteSeries.push({ name: "Plant Avail %", data: rows.map(x => x.plant_availability) });
+  if (MODE !== "plant") siteSeries.push({ name: "Grid OK %", data: rows.map(x => x.grid_ok) });
+
+  sChart = new ApexCharts(document.querySelector("#siteAvailChart"), {
+    chart: { type: "bar", height: 330, toolbar: { show: false }, fontFamily: "inherit" },
+    series: siteSeries,
+    xaxis: { categories: rows.map(x => useLoc ? `${x.location} (${x.site})` : x.site), labels: { style: { colors: "#475569", fontWeight: 600 } } },
+    yaxis: {
+      max: 108,
+      labels: { formatter: v => Number(v).toFixed(0) + "%", style: { colors: "#64748b" } },
+    },
+    plotOptions: { bar: { borderRadius: 8, columnWidth: "48%", dataLabels: { position: "top" } } },
+    dataLabels: { enabled: true, formatter: v => Number(v).toFixed(1) + "%", offsetY: -20, style: { colors: ["#0f172a"], fontSize: "11px", fontWeight: 700 } },
+    colors: ["#4ce3b6", "#94a3ff"],
+    grid: { borderColor: "#f1f5f9", strokeDashArray: 4 },
+    legend: { position: "top", horizontalAlign: "right", fontWeight: 600, fontSize: "12px" },
+    tooltip: { y: { formatter: v => Number(v).toFixed(2) + "%" } },
+    noData: { text: "No location availability data" }
+  });
+  sChart.render();
+}
+
 async function loadData() {
   const res = await fetch(API + window.location.search);
   const data = await res.json();
+  cachedAvailData = data;
 
   const av = Number(data.kpis?.plant_availability || 0);
   const gr = Number(data.kpis?.grid_ok || 0);
@@ -268,11 +311,12 @@ async function loadData() {
   document.getElementById("kpi-healthy-note").textContent = `${healthyRows.length.toLocaleString()} of ${validRows.length.toLocaleString()} days \u2265 95%`;
 
   const siteCount = (data.sites || []).length;
-  document.getElementById("hdr-sites").textContent = `${siteCount} ${siteCount === 1 ? "Site" : "Sites"}`;
+  const locCount = (data.locations || []).length;
+  const locSuffix = locCount ? ` \u2022 ${locCount} ${locCount === 1 ? "Location" : "Locations"}` : "";
+  document.getElementById("hdr-sites").textContent = `${siteCount} ${siteCount === 1 ? "Site" : "Sites"}${locSuffix}`;
   document.getElementById("hdr-records").textContent = `${rows.length.toLocaleString()} Records`;
 
   if (mChart) mChart.destroy();
-  if (sChart) sChart.destroy();
 
   const mby = data.monthly_by_year || {};
   const series = [];
@@ -291,38 +335,33 @@ async function loadData() {
     },
     stroke: { curve: "smooth", width: 3 },
     markers: { size: 0, hover: { size: 5 } },
-    colors: ["#10b981", "#6366f1", "#0ea5e9", "#f59e0b"],
-    grid: { borderColor: "#e2e8f0", strokeDashArray: 4 },
+    colors: ["#4ce3b6", "#94a3ff", "#45caff", "#ffcc4d"],
+    grid: { borderColor: "#f1f5f9", strokeDashArray: 4 },
     legend: { position: "top", horizontalAlign: "right", fontWeight: 600, fontSize: "12px" },
     tooltip: { shared: true, intersect: false, y: { formatter: v => (v == null ? "-" : Number(v).toFixed(2) + "%") } },
     noData: { text: "No availability data uploaded yet" }
   });
   mChart.render();
 
-  const ss = data.site_summary || [];
-  const siteSeries = [];
-  if (MODE !== "grid") siteSeries.push({ name: "Plant Avail %", data: ss.map(x => x.plant_availability) });
-  if (MODE !== "plant") siteSeries.push({ name: "Grid OK %", data: ss.map(x => x.grid_ok) });
-
-  sChart = new ApexCharts(document.querySelector("#siteAvailChart"), {
-    chart: { type: "bar", height: 330, toolbar: { show: false }, fontFamily: "inherit" },
-    series: siteSeries,
-    xaxis: { categories: ss.map(x => x.site), labels: { style: { colors: "#475569", fontWeight: 600 } } },
-    yaxis: {
-      max: 108,
-      labels: { formatter: v => Number(v).toFixed(0) + "%", style: { colors: "#64748b" } },
-    },
-    plotOptions: { bar: { borderRadius: 8, columnWidth: "48%", dataLabels: { position: "top" } } },
-    dataLabels: { enabled: true, formatter: v => Number(v).toFixed(1) + "%", offsetY: -20, style: { colors: ["#0f172a"], fontSize: "11px", fontWeight: 700 } },
-    colors: ["#10b981", "#6366f1"],
-    grid: { borderColor: "#e2e8f0", strokeDashArray: 4 },
-    legend: { position: "top", horizontalAlign: "right", fontWeight: 600, fontSize: "12px" },
-    tooltip: { y: { formatter: v => Number(v).toFixed(2) + "%" } },
-    noData: { text: "No site availability data" }
-  });
-  sChart.render();
-
+  renderAvailComparisonChart();
   availPaginator.setRows(rows);
+}
+
+const availBtnLoc = document.getElementById("availBtnLoc");
+const availBtnSite = document.getElementById("availBtnSite");
+if (availBtnLoc && availBtnSite) {
+  availBtnLoc.addEventListener("click", () => {
+    availGroupMode = "location";
+    availBtnLoc.classList.add("active");
+    availBtnSite.classList.remove("active");
+    renderAvailComparisonChart();
+  });
+  availBtnSite.addEventListener("click", () => {
+    availGroupMode = "site";
+    availBtnSite.classList.add("active");
+    availBtnLoc.classList.remove("active");
+    renderAvailComparisonChart();
+  });
 }
 
 loadData();

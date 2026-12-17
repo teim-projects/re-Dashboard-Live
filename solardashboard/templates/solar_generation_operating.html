@@ -209,54 +209,52 @@
     </div>
   </div>
 
-  <!-- CUMULATIVE + LOCATION / SITE COMPARISON CHARTS -->
+  <!-- SOLAR LOCATION OPERATING VS GENERATION HOURS COMPARISON (Replaces Cumulative Hours Comparison) -->
   <div class="row g-4 mb-4">
-    <div class="col-xl-5">
-      <div class="visual-card h-100 mb-0">
+    <div class="col-12">
+      <div class="visual-card mb-0">
         <div class="visual-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
           <div>
-            <h5 class="fw-bold text-dark mb-0">Cumulative Hours Comparison</h5>
-            <small class="text-muted">Total generation vs operating hours across records</small>
+            <h5 class="fw-bold text-dark mb-0" id="siteChartTitle">
+              <i class="fa-solid fa-scale-balanced text-primary me-2"></i>Solar Location Operating vs Generation Hours Comparison
+            </h5>
+            <small class="text-muted" id="siteChartSubtitle">Side-by-side grouped horizontal comparison isolating available operating runtime vs active generation hours</small>
           </div>
-          <span class="badge bg-info-subtle text-info px-3 py-1 fw-bold">Cumulative</span>
-        </div>
-        <div class="card-body p-3">
-          <div id="cmpChart" style="min-height: 235px;"></div>
-          <div class="hours-cmp-strip">
-            <div class="hours-cmp-pill">
-              <span class="lbl">Generation</span>
-              <span class="val text-success" id="cmp-gen-val">0h</span>
-            </div>
-            <div class="hours-cmp-pill">
-              <span class="lbl">Operating</span>
-              <span class="val text-primary" id="cmp-op-val">0h</span>
-            </div>
-            <div class="hours-cmp-pill">
-              <span class="lbl">Standby Gap</span>
-              <span class="val text-warning" id="cmp-gap-val">0h</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="col-xl-7">
-      <div class="visual-card h-100 mb-0">
-        <div class="visual-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <div>
-            <h5 class="fw-bold text-dark mb-0" id="siteChartTitle">Location-wise Avg Daily Hours</h5>
-            <small class="text-muted" id="siteChartSubtitle">Average daily generation vs operating hours per Solar Location</small>
-          </div>
-          <div class="d-flex align-items-center gap-2">
-            <div class="btn-group btn-group-sm" role="group" aria-label="Benchmark grouping">
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <div class="btn-group btn-group-sm" role="group" aria-label="Grouping mode">
               <button type="button" class="btn btn-outline-primary active" id="btnGroupLocation">Locations</button>
               <button type="button" class="btn btn-outline-primary" id="btnGroupSite">Sites</button>
             </div>
-            <span class="badge bg-warning-subtle text-warning px-3 py-1 fw-bold">Benchmark</span>
+            <div class="btn-group btn-group-sm" role="group" id="hoursRankingSwitcher" aria-label="Ranking slice">
+              <button type="button" class="btn btn-outline-secondary active" data-view="top10">Top 10</button>
+              <button type="button" class="btn btn-outline-secondary" data-view="bottom10">Bottom 10</button>
+              <button type="button" class="btn btn-outline-secondary" data-view="top25">Top 25</button>
+              <button type="button" class="btn btn-outline-secondary" data-view="all">All</button>
+            </div>
+            <div class="d-flex align-items-center gap-1">
+              <span class="small text-muted fw-semibold">Page Size:</span>
+              <select id="hoursChartPageSize" class="form-select form-select-sm" style="width:auto; font-size:12px;" aria-label="Chart page size">
+                <option value="10" selected>10</option>
+                <option value="15">15</option>
+                <option value="25">25</option>
+                <option value="all">All</option>
+              </select>
+            </div>
           </div>
         </div>
         <div class="card-body p-3">
-          <div id="siteHoursChart" style="min-height: 300px;"></div>
+          <div id="siteHoursChart" style="min-height: 360px;"></div>
+          <div class="d-flex justify-content-between align-items-center pt-2 mt-2 border-top flex-wrap gap-2 text-muted small">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+              <span id="hoursChartPagInfo" class="badge bg-light text-dark border px-2 py-1 font-monospace">Showing 0</span>
+              <span class="hours-stat-chip py-1"><span class="text-muted">Gen:</span> <strong class="text-success" id="cmp-gen-val">0h</strong></span>
+              <span class="hours-stat-chip py-1"><span class="text-muted">Op:</span> <strong class="text-primary" id="cmp-op-val">0h</strong></span>
+              <span class="hours-stat-chip py-1"><span class="text-muted">Standby Gap:</span> <strong class="text-warning" id="cmp-gap-val">0h</strong></span>
+            </div>
+            <nav aria-label="Hours Comparison Pagination">
+              <ul class="pagination pagination-sm mb-0" id="hoursChartPagNav"></ul>
+            </nav>
+          </div>
         </div>
       </div>
     </div>
@@ -312,9 +310,12 @@
 <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
 <script>
 const API = "{% url 'api_generation_operating' %}";
-let trajectoryChart = null, cmpChart = null, siteChart = null;
+let trajectoryChart = null, siteChart = null;
 let cachedApiData = null;
 let benchmarkMode = "location";
+let chartRankingView = "top10";
+let chartPageSize = 10;
+let chartCurrentPage = 1;
 
 function fmtHrs(v) {
   return Number(v || 0).toLocaleString(undefined, { maximumFractionDigits: 1 }) + "h";
@@ -465,37 +466,110 @@ function renderBenchmarkChart() {
   if (siteChart) siteChart.destroy();
 
   const useLocations = benchmarkMode === "location" && (cachedApiData.location_summary || []).length > 0;
-  const rows = useLocations ? (cachedApiData.location_summary || []).slice(0, 14) : (cachedApiData.site_summary || []).slice(0, 12);
-  const cats = rows.map((r) => useLocations ? `${r.location} (${r.site})` : r.site);
+  let source = useLocations ? [...(cachedApiData.location_summary || [])] : [...(cachedApiData.site_summary || [])];
+  if (chartRankingView === "bottom10") {
+    source = source.slice().reverse().slice(0, 10);
+  } else if (chartRankingView === "top10") {
+    source = source.slice(0, 10);
+  } else if (chartRankingView === "top25") {
+    source = source.slice(0, 25);
+  }
 
+  const totalItems = source.length;
+  const effectiveSize = chartPageSize === "all" ? Math.max(totalItems, 1) : chartPageSize;
+  const totalPages = Math.max(1, Math.ceil(totalItems / effectiveSize));
+  if (chartCurrentPage > totalPages) chartCurrentPage = totalPages;
+  const startIdx = (chartCurrentPage - 1) * effectiveSize;
+  const slice = source.slice(startIdx, startIdx + effectiveSize);
+
+  const cats = slice.map((r) => useLocations ? `${r.location} (${r.site})` : r.site);
   const titleEl = document.getElementById("siteChartTitle");
   const subEl = document.getElementById("siteChartSubtitle");
-  if (titleEl) titleEl.textContent = useLocations ? "Solar Location-wise Avg Daily Hours" : "Site-wise Avg Daily Hours";
-  if (subEl) subEl.textContent = useLocations ? "Average daily generation vs operating hours per Solar Location" : "Average daily generation vs operating hours per plant";
+  if (titleEl) {
+    titleEl.innerHTML = useLocations
+      ? '<i class="fa-solid fa-scale-balanced text-primary me-2"></i>Solar Location Operating vs Generation Hours Comparison'
+      : '<i class="fa-solid fa-scale-balanced text-primary me-2"></i>Site Operating vs Generation Hours Comparison';
+  }
+  if (subEl) {
+    subEl.textContent = "Side-by-side grouped horizontal comparison isolating available operating runtime vs active generation hours";
+  }
 
+  const chartHeight = Math.max(300, slice.length * 64 + 110);
   siteChart = new ApexCharts(document.querySelector("#siteHoursChart"), {
-    chart: { type: "bar", height: 300, toolbar: { show: false }, fontFamily: "inherit" },
+    chart: { type: "bar", height: chartHeight, toolbar: { show: false }, fontFamily: "inherit" },
     series: [
-      { name: "Avg Gen Hrs", data: rows.map((r) => r.avg_gen) },
-      { name: "Avg Operating Hrs", data: rows.map((r) => r.avg_op) },
+      { name: "Operating Hours", data: slice.map((r) => Math.round(r.total_op || 0)) },
+      { name: "Generation Hours", data: slice.map((r) => Math.round(r.total_gen || 0)) },
     ],
     xaxis: {
       categories: cats,
-      labels: { rotate: -20, trim: true, style: { colors: "#475569", fontSize: "11px", fontWeight: 600 } },
+      title: { text: "Hours (hrs)", style: { color: "#475569", fontSize: "12px", fontWeight: 700 } },
+      labels: { formatter: (v) => Number(v || 0).toLocaleString(), style: { colors: "#64748b", fontSize: "11px" } },
     },
     yaxis: {
-      title: { text: "Hours / Day", style: { color: "#64748b", fontSize: "11px", fontWeight: 600 } },
-      labels: { formatter: (v) => Number(v).toFixed(1) + "h", style: { colors: "#64748b", fontSize: "11px" } },
+      labels: { style: { colors: "#334155", fontWeight: 600, fontSize: "12px" } },
     },
-    plotOptions: { bar: { borderRadius: 7, columnWidth: "54%" } },
-    colors: ["#4ce3b6", "#94a3ff"],
-    dataLabels: { enabled: false },
-    legend: { position: "top", horizontalAlign: "right", fontWeight: 600, fontSize: "12px" },
-    grid: { borderColor: "#f1f5f9", strokeDashArray: 4 },
-    tooltip: { y: { formatter: (v) => Number(v || 0).toFixed(2) + " hrs/day" } },
-    noData: { text: "No benchmark data", style: { color: "#94a3b8", fontSize: "13px" } },
+    plotOptions: {
+      bar: {
+        horizontal: true,
+        borderRadius: 6,
+        barHeight: "72%",
+        dataLabels: { position: "top" },
+      },
+    },
+    colors: ["#5b8def", "#34d399"],
+    dataLabels: {
+      enabled: true,
+      formatter: (v) => Number(v || 0).toLocaleString() + " hrs",
+      offsetX: 34,
+      style: { colors: ["#1e293b"], fontSize: "11px", fontWeight: 600 },
+    },
+    legend: { position: "top", horizontalAlign: "right", fontWeight: 600, fontSize: "12px", markers: { radius: 4 } },
+    grid: { borderColor: "#f1f5f9", strokeDashArray: 4, xaxis: { lines: { show: true } }, yaxis: { lines: { show: false } } },
+    tooltip: {
+      shared: true,
+      intersect: false,
+      y: { formatter: (v, { dataPointIndex }) => {
+        const row = slice[dataPointIndex];
+        const avgInfo = row ? ` (avg ${row.avg_op}h / ${row.avg_gen}h/day, ${row.utilization_pct}% util)` : "";
+        return `${Number(v || 0).toLocaleString()} hrs${avgInfo}`;
+      }},
+    },
+    noData: { text: "No location hours data", style: { color: "#94a3b8", fontSize: "13px" } },
   });
   siteChart.render();
+
+  const infoEl = document.getElementById("hoursChartPagInfo");
+  const navEl = document.getElementById("hoursChartPagNav");
+  const noun = useLocations ? "Solar Locations" : "Sites";
+  if (infoEl) {
+    if (!totalItems) {
+      infoEl.textContent = `Showing 0 ${noun}`;
+    } else if (chartPageSize === "all" && totalItems <= effectiveSize) {
+      infoEl.textContent = `Showing All ${totalItems} ${noun}`;
+    } else {
+      infoEl.textContent = `Showing ${startIdx + 1}\u2013${Math.min(startIdx + effectiveSize, totalItems)} of ${totalItems} ${noun}`;
+    }
+  }
+  if (navEl) {
+    navEl.innerHTML = "";
+    if (totalPages > 1) {
+      for (let p = 1; p <= totalPages; p++) {
+        const li = document.createElement("li");
+        li.className = `page-item${p === chartCurrentPage ? " active" : ""}`;
+        const a = document.createElement("button");
+        a.type = "button";
+        a.className = "page-link";
+        a.textContent = String(p);
+        a.addEventListener("click", () => {
+          chartCurrentPage = p;
+          renderBenchmarkChart();
+        });
+        li.appendChild(a);
+        navEl.appendChild(li);
+      }
+    }
+  }
 }
 
 async function loadAndDraw() {
@@ -543,33 +617,7 @@ async function loadAndDraw() {
     if (prev && (data.locations || []).includes(prev)) locSelect.value = prev;
   }
 
-  if (cmpChart) cmpChart.destroy();
-
   renderTrajectoryChart();
-
-  cmpChart = new ApexCharts(document.querySelector("#cmpChart"), {
-    chart: { type: "bar", height: 235, toolbar: { show: false }, fontFamily: "inherit" },
-    series: [{ name: "Total Hours", data: [Math.round(genTotal), Math.round(opTotal), Math.round(gapTotal)] }],
-    xaxis: {
-      categories: ["Generation Hours", "Operating Hours", "Standby Gap"],
-      labels: { formatter: (v) => fmtHrs(v), style: { colors: "#64748b", fontSize: "11px" } },
-    },
-    yaxis: { labels: { style: { colors: "#334155", fontWeight: 600, fontSize: "12px" } } },
-    plotOptions: { bar: { horizontal: true, borderRadius: 999, barHeight: "56%", distributed: true, dataLabels: { position: "top" } } },
-    dataLabels: {
-      enabled: true,
-      formatter: (v) => fmtHrs(v),
-      offsetX: 6,
-      style: { colors: ["#0f172a"], fontSize: "11px", fontWeight: 700 },
-    },
-    colors: ["#4ce3b6", "#94a3ff", "#ffcc4d"],
-    legend: { show: false },
-    grid: { borderColor: "#f1f5f9", strokeDashArray: 4 },
-    tooltip: { y: { formatter: (v) => Number(v || 0).toLocaleString() + " hrs" } },
-    noData: { text: "No hours comparison data", style: { color: "#94a3b8", fontSize: "13px" } },
-  });
-  cmpChart.render();
-
   renderBenchmarkChart();
   hoursPaginator.setRows(data.table_rows || []);
 }
@@ -584,14 +632,33 @@ document.addEventListener("DOMContentLoaded", function () {
   if (btnLoc && btnSite) {
     btnLoc.addEventListener("click", function () {
       benchmarkMode = "location";
+      chartCurrentPage = 1;
       btnLoc.classList.add("active");
       btnSite.classList.remove("active");
       renderBenchmarkChart();
     });
     btnSite.addEventListener("click", function () {
       benchmarkMode = "site";
+      chartCurrentPage = 1;
       btnSite.classList.add("active");
       btnLoc.classList.remove("active");
+      renderBenchmarkChart();
+    });
+  }
+  document.querySelectorAll("#hoursRankingSwitcher button").forEach((btn) => {
+    btn.addEventListener("click", function () {
+      document.querySelectorAll("#hoursRankingSwitcher button").forEach((b) => b.classList.remove("active"));
+      this.classList.add("active");
+      chartRankingView = this.dataset.view;
+      chartCurrentPage = 1;
+      renderBenchmarkChart();
+    });
+  });
+  const pgSizeSelect = document.getElementById("hoursChartPageSize");
+  if (pgSizeSelect) {
+    pgSizeSelect.addEventListener("change", function () {
+      chartPageSize = this.value === "all" ? "all" : parseInt(this.value, 10);
+      chartCurrentPage = 1;
       renderBenchmarkChart();
     });
   }

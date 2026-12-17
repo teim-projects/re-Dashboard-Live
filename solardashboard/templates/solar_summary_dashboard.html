@@ -337,14 +337,20 @@
     </div>
   </div>
 
-  <!-- SITE HEALTH BENCHMARK -->
+  <!-- LOCATION / SITE HEALTH BENCHMARK -->
   <div class="visual-card mb-4">
     <div class="visual-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
       <div>
-        <h5 class="fw-bold text-dark mb-0">Site-wise Plant Health Benchmark</h5>
-        <small class="text-muted">Plant Availability %, Grid OK % &amp; Avg Daily PLF % across top sites</small>
+        <h5 class="fw-bold text-dark mb-0" id="sumHealthTitle">Location-wise Plant Health Benchmark</h5>
+        <small class="text-muted" id="sumHealthSub">Plant Availability %, Grid OK % &amp; Avg Daily PLF % across Solar Locations</small>
       </div>
-      <span class="badge bg-success-subtle text-success px-3 py-1 fw-bold">Fleet Health</span>
+      <div class="d-flex align-items-center gap-2">
+        <div class="btn-group btn-group-sm" role="group" aria-label="Health benchmark grouping">
+          <button type="button" class="btn btn-outline-primary active" id="sumBtnLoc">Locations</button>
+          <button type="button" class="btn btn-outline-primary" id="sumBtnSite">Sites</button>
+        </div>
+        <span class="badge bg-success-subtle text-success px-3 py-1 fw-bold">Fleet Health</span>
+      </div>
     </div>
     <div class="card-body p-3">
       <div style="height: 290px;"><canvas id="siteHealthChart"></canvas></div>
@@ -362,7 +368,7 @@
         <small class="text-muted">Daily PLF, Grid OK, Plant Availability, runtime hours &amp; outage totals</small>
       </div>
       <div class="solar-pg-toolbar">
-        <input type="search" id="sumLogSearch" class="solar-pg-search" placeholder="Search site or date...">
+        <input type="search" id="sumLogSearch" class="solar-pg-search" placeholder="Search site, location or date...">
         <select id="sumLogPageSize" class="solar-pg-select" aria-label="Rows per page">
           <option value="10" selected>10 / page</option>
           <option value="25">25 / page</option>
@@ -379,6 +385,7 @@
             <tr>
               <th>Date</th>
               <th>Site</th>
+              <th>Solar Location</th>
               <th class="text-end">PLF (%)</th>
               <th class="text-end">Grid OK (%)</th>
               <th class="text-end">Plant Avail (%)</th>
@@ -405,16 +412,17 @@ const API = "{% url 'api_solar_summary_dashboard' %}";
 const MONTHS_SHORT = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const MONTHS_FULL = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 
-let state = { years: [], sites: [], monthly_by_year: {}, pie: [], kpis: {}, site_summary: [], downtime_total_hours: 0 };
+let state = { years: [], sites: [], locations: [], monthly_by_year: {}, pie: [], kpis: {}, site_summary: [], location_summary: [], downtime_total_hours: 0 };
 let barChart = null, pieChart = null, siteHealthChart = null, gaugeCharts = {};
 let dtChartMode = "doughnut";
 let mainChartMode = "bar";
+let sumHealthMode = "location";
 
 const DT_META = {
-  GF: { name: "Grid Fault", color: "#6366f1" },
-  FM: { name: "Forced Maint.", color: "#f43f5e" },
-  S:  { name: "Scheduled", color: "#f59e0b" },
-  U:  { name: "Unplanned", color: "#10b981" }
+  GF: { name: "Grid Fault", color: "#94a3ff" },
+  FM: { name: "Forced Maint.", color: "#ffb3ba" },
+  S:  { name: "Scheduled", color: "#ffcc4d" },
+  U:  { name: "Unplanned", color: "#4ce3b6" }
 };
 
 const num = v => (v == null || isNaN(v)) ? 0 : Number(v);
@@ -430,11 +438,11 @@ const sumPaginator = SolarTablePaginator.create({
   paginationNavId: "sumLogPagination",
   csvBtnId: "sumLogCsvBtn",
   csvFilename: "solar_overall_health_summary.csv",
-  csvHeaders: ["Date", "Site", "PLF (%)", "Grid OK (%)", "Plant Avail (%)", "Gen Hours", "Op Hours", "Downtime (hrs)"],
-  getCsvRow: (r) => [r.date, r.site, r.plf ?? "", r.grid_ok ?? "", r.avail ?? "", r.gen_hours, r.op_hours, r.downtime_hours],
-  getSearchText: (r) => `${r.date} ${r.site}`,
+  csvHeaders: ["Date", "Site", "Solar Location", "PLF (%)", "Grid OK (%)", "Plant Avail (%)", "Gen Hours", "Op Hours", "Downtime (hrs)"],
+  getCsvRow: (r) => [r.date, r.site, r.location || r.site, r.plf ?? "", r.grid_ok ?? "", r.avail ?? "", r.gen_hours, r.op_hours, r.downtime_hours],
+  getSearchText: (r) => `${r.date} ${r.site} ${r.location || ""}`,
   defaultPageSize: 10,
-  emptyColspan: 8,
+  emptyColspan: 9,
   emptyMessage: "No plant summary records found.",
   renderRow: (r, _idx, esc) => {
     const availBadge = r.avail == null
@@ -444,6 +452,7 @@ const sumPaginator = SolarTablePaginator.create({
       <tr>
         <td class="font-monospace text-muted small">${esc(r.date)}</td>
         <td><strong class="text-dark">${esc(r.site)}</strong></td>
+        <td><span class="badge bg-light text-primary border font-monospace">${esc(r.location || r.site)}</span></td>
         <td class="text-end font-monospace text-success fw-semibold">${r.plf != null ? fmt(r.plf, 2) + "%" : "-"}</td>
         <td class="text-end font-monospace text-primary fw-semibold">${r.grid_ok != null ? fmt(r.grid_ok, 2) + "%" : "-"}</td>
         <td class="text-end">${availBadge}</td>
@@ -462,10 +471,12 @@ async function fetchData() {
   state = {
     years: (json.years || []).map(String),
     sites: json.sites || [],
+    locations: json.locations || [],
     monthly_by_year: json.monthly_by_year || {},
     pie: json.pie || [],
     kpis: json.kpis || {},
     site_summary: json.site_summary || [],
+    location_summary: json.location_summary || [],
     downtime_total_hours: num(json.downtime_total_hours || json.kpis?.total_downtime_hours)
   };
   updateUI();
@@ -494,7 +505,9 @@ function updateUI() {
   document.getElementById("kpi-downtime").textContent = fmt(dtHrs, 1) + " hrs";
   document.getElementById("kpi-runtime-note").textContent = `Gen: ${Math.round(genHrs).toLocaleString()}h \u2022 Op: ${Math.round(opHrs).toLocaleString()}h`;
 
-  document.getElementById("hdr-sites").textContent = `${siteCount} ${siteCount === 1 ? "Site" : "Sites"}`;
+  const locCount = num(state.kpis.location_count || state.locations.length);
+  const locText = locCount ? ` \u2022 ${locCount} ${locCount === 1 ? "Location" : "Locations"}` : "";
+  document.getElementById("hdr-sites").textContent = `${siteCount} ${siteCount === 1 ? "Site" : "Sites"}${locText}`;
   document.getElementById("hdr-hours").textContent = `${Math.round(genHrs).toLocaleString()}h Gen`;
   document.getElementById("hdr-records").textContent = `${totalRecs.toLocaleString()} Records`;
 
@@ -523,8 +536,8 @@ function drawBarChart() {
           ? {
               label: "Generation Hours",
               data: gen,
-              borderColor: "#6366f1",
-              backgroundColor: "rgba(99, 102, 241, 0.14)",
+              borderColor: "#4ce3b6",
+              backgroundColor: "rgba(76, 227, 182, 0.16)",
               borderWidth: 3,
               tension: 0.35,
               fill: true,
@@ -534,7 +547,7 @@ function drawBarChart() {
           : {
               label: "Generation Hours",
               data: gen,
-              backgroundColor: "#818cf8",
+              backgroundColor: "#4ce3b6",
               borderRadius: 8,
               borderSkipped: false
             },
@@ -542,8 +555,8 @@ function drawBarChart() {
           ? {
               label: "Operating Hours",
               data: op,
-              borderColor: "#0ea5e9",
-              backgroundColor: "rgba(14, 165, 233, 0.12)",
+              borderColor: "#94a3ff",
+              backgroundColor: "rgba(148, 163, 255, 0.14)",
               borderWidth: 3,
               tension: 0.35,
               fill: true,
@@ -553,7 +566,7 @@ function drawBarChart() {
           : {
               label: "Operating Hours",
               data: op,
-              backgroundColor: "#38bdf8",
+              backgroundColor: "#94a3ff",
               borderRadius: 8,
               borderSkipped: false
             }
@@ -597,16 +610,21 @@ function drawBarChart() {
 
 function drawSiteHealthChart() {
   if (siteHealthChart) siteHealthChart.destroy();
-  const ss = (state.site_summary || []).slice(0, 12);
+  const useLoc = sumHealthMode === "location" && (state.location_summary || []).length > 0;
+  const ss = useLoc ? (state.location_summary || []).slice(0, 14) : (state.site_summary || []).slice(0, 12);
+  const titleEl = document.getElementById("sumHealthTitle");
+  const subEl = document.getElementById("sumHealthSub");
+  if (titleEl) titleEl.textContent = useLoc ? "Location-wise Plant Health Benchmark" : "Site-wise Plant Health Benchmark";
+  if (subEl) subEl.textContent = useLoc ? "Plant Availability %, Grid OK % & Avg Daily PLF % across Solar Locations" : "Plant Availability %, Grid OK % & Avg Daily PLF % across top sites";
 
   siteHealthChart = new Chart(document.getElementById("siteHealthChart"), {
     type: "bar",
     data: {
-      labels: ss.length ? ss.map(s => s.site) : ["No Sites"],
+      labels: ss.length ? ss.map(s => useLoc ? `${s.location} (${s.site})` : s.site) : ["No Data"],
       datasets: [
-        { label: "Plant Availability %", data: ss.length ? ss.map(s => s.avg_avail) : [0], backgroundColor: "#f59e0b", borderRadius: 6 },
-        { label: "Grid OK %", data: ss.length ? ss.map(s => s.avg_grid) : [0], backgroundColor: "#3b82f6", borderRadius: 6 },
-        { label: "Avg Daily PLF %", data: ss.length ? ss.map(s => s.avg_plf) : [0], backgroundColor: "#10b981", borderRadius: 6 }
+        { label: "Plant Availability %", data: ss.length ? ss.map(s => s.avg_avail) : [0], backgroundColor: "#ffcc4d", borderRadius: 6 },
+        { label: "Grid OK %", data: ss.length ? ss.map(s => s.avg_grid) : [0], backgroundColor: "#94a3ff", borderRadius: 6 },
+        { label: "Avg Daily PLF %", data: ss.length ? ss.map(s => s.avg_plf) : [0], backgroundColor: "#4ce3b6", borderRadius: 6 }
       ]
     },
     options: {
@@ -803,6 +821,23 @@ document.querySelectorAll(".dt-mini-card").forEach(card => {
     }
   });
 });
+
+const sumBtnLoc = document.getElementById("sumBtnLoc");
+const sumBtnSite = document.getElementById("sumBtnSite");
+if (sumBtnLoc && sumBtnSite) {
+  sumBtnLoc.addEventListener("click", () => {
+    sumHealthMode = "location";
+    sumBtnLoc.classList.add("active");
+    sumBtnSite.classList.remove("active");
+    drawSiteHealthChart();
+  });
+  sumBtnSite.addEventListener("click", () => {
+    sumHealthMode = "site";
+    sumBtnSite.classList.add("active");
+    sumBtnLoc.classList.remove("active");
+    drawSiteHealthChart();
+  });
+}
 
 fetchData();
 </script>
