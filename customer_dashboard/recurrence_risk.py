@@ -321,7 +321,6 @@ def summarize_recurrence_details(events, reference_date):
             natural_sort_key(turbine["wtg"]),
         )
     )
-    top_wtgs = top_wtgs[:15]
 
     subsystem_counts = {}
     for (subsystem_key, _), risk_tier in subsystem_tier_by_turbine.items():
@@ -345,7 +344,7 @@ def summarize_recurrence_details(events, reference_date):
                 -sum(item[1].values()),
                 natural_sort_key(subsystem_labels[item[0]]),
             ),
-        )[:10]
+        )
     ]
 
     profile_data = [

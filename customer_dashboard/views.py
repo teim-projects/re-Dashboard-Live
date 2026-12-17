@@ -4273,7 +4273,7 @@ def _recurrence_analysis_cache_key(
 ):
     analysis_variant = (
         (
-            "recurrence_provider_table_source_v2_solar_visualizations_v1_solar_filter_bar_v2",
+            "recurrence_provider_table_source_v2_solar_visualizations_v1_solar_filter_bar_v3",
             tuple(sorted(selected_filters.items())),
         )
         if energy_type == "solar"
@@ -4901,7 +4901,7 @@ def _breakdown_analysis(
             username,
             cache_source_tables,
             (
-                "breakdown-dashboard-v7-provider-table-source-solar-live-rds-v2",
+                "breakdown-dashboard-v7-provider-table-source-solar-live-rds-v3",
                 energy_type,
                 btype,
                 tuple(sorted(
@@ -4974,7 +4974,7 @@ def _breakdown_analysis(
                 "scope-filters-v1:dual-regression-v1:"
                 "prescriptive-visualizations-v1:provider-history-v1:"
                 "solar-live-risk-30d-v1:solar-equipment-unit-v1:"
-                "solar-live-rds-v1:solar-filter-bar-v2:solar-import-sync-v1"
+                "solar-live-rds-v1:solar-filter-bar-v2:solar-import-sync-v2"
                 if energy_type == "solar"
                 else (
                     f"{btype}:provider-table-source-v2:"

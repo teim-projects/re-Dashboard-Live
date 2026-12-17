@@ -98,7 +98,7 @@
                     {% endif %}
                     {% if predictive_visualizations.site_heatmap %}
                     <div class="table-responsive">
-                        <table class="table table-sm table-bordered align-middle predictive-heatmap mb-0">
+                        <table id="predictiveSiteHeatmapTable" class="table table-sm table-bordered align-middle predictive-heatmap mb-0">
                             <thead>
                                 <tr>
                                     <th scope="col">Site</th>
@@ -170,7 +170,7 @@ document.addEventListener("DOMContentLoaded", function () {
     };
     const makeChart = (id, config) => {
         const element = document.getElementById(id);
-        if (element) new Chart(element, config);
+        return element ? new Chart(element, config) : null;
     };
 
     if (data.risk_scored_count) {
@@ -202,13 +202,13 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const subsystems = data.subsystem_ranking || [];
     if (subsystems.length) {
-        makeChart("predictiveSubsystemRanking", {
+        const subChart = makeChart("predictiveSubsystemRanking", {
             type: "bar",
             data: {
-                labels: subsystems.map((item) => item.label),
+                labels: [],
                 datasets: [{
                     label: "Expected failures in 30 days",
-                    data: subsystems.map((item) => item.expected_failures),
+                    data: [],
                     backgroundColor: "#818cf8",
                     borderWidth: 0,
                     borderRadius: 10,
@@ -223,10 +223,30 @@ document.addEventListener("DOMContentLoaded", function () {
                     x: {
                         beginAtZero: true,
                         title: { display: true, text: "Expected repeat failures (30 days)" }
-                    }
+                    },
+                    y: { ticks: { autoSkip: false } }
                 }
             }
         });
+        if (subChart && window.initDataPagination) {
+            window.initDataPagination({
+                hostEl: document.getElementById("predictiveSubsystemRanking").parentElement,
+                items: subsystems,
+                noun: "Subsystems",
+                defaultPageSize: 10,
+                onRender: (slice) => {
+                    const frame = document.getElementById("predictiveSubsystemRanking").parentElement;
+                    if (frame) frame.style.height = Math.max(320, Math.min(680, slice.length * 30 + 100)) + "px";
+                    subChart.data.labels = slice.map((item) => item.label);
+                    subChart.data.datasets[0].data = slice.map((item) => item.expected_failures);
+                    subChart.resize();
+                    subChart.update("none");
+                }
+            });
+        }
+    }
+    if (window.initTablePagination) {
+        window.initTablePagination(document.getElementById("predictiveSiteHeatmapTable"), { noun: "Sites", defaultPageSize: 10 });
     }
 
     const downtime = data.downtime_timeline || {};

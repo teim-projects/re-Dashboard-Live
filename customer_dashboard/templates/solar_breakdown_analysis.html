@@ -944,13 +944,13 @@ function sendBreakdownEmail() {
     gradient.addColorStop(0, 'rgba(78, 168, 222, 0.8)');   // #4ea8de
     gradient.addColorStop(1, 'rgba(78, 168, 222, 0.2)');
 
-    new Chart(ctx, {
+    const breakChart = new Chart(ctx, {
         type: "bar",
         data: {
-            labels: Object.keys(chartData),
+            labels: [],
             datasets: [{
                 label: {% if btype == "extended" %}"Long breakdowns"{% elif btype == "recurrence" %}"At-risk assets"{% else %}"Repeat breakdowns"{% endif %},
-                data: Object.values(chartData),
+                data: [],
                 backgroundColor: gradient, // Use gradient
                 borderColor: "#3a8cc7",
                 borderWidth: 2,
@@ -986,6 +986,7 @@ function sendBreakdownEmail() {
                 x: { 
                     grid: { display: false },
                     ticks: {
+                        autoSkip: false,
                         color: "#6c757d"
                     }
                 }
@@ -1000,6 +1001,20 @@ function sendBreakdownEmail() {
             }
         }
     });
+    if (window.initDataPagination) {
+        const entries = Object.entries(chartData || {});
+        window.initDataPagination({
+            hostEl: document.getElementById("breakChart").parentElement,
+            items: entries,
+            noun: "Assets",
+            defaultPageSize: 10,
+            onRender: slice => {
+                breakChart.data.labels = slice.map(item => item[0]);
+                breakChart.data.datasets[0].data = slice.map(item => item[1]);
+                breakChart.update("none");
+            }
+        });
+    }
 {% endif %}
 </script>
 {% endif %}

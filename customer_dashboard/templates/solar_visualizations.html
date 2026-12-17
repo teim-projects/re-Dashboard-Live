@@ -2,6 +2,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 {% endif %}
 {{ solar_visualizations|json_script:"solar-visualizations-data" }}
+{% include "includes/chart_pagination_helper.html" %}
 
 <style>
     .solar-chart-frame {
@@ -65,7 +66,7 @@
     </div>
     <div class="card-body p-3">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
+            <table id="solarRecurrenceTable" class="table table-hover align-middle mb-0">
                 <thead>
                     <tr>
                         <th>Equipment item</th>
@@ -169,7 +170,7 @@
     </div>
     <div class="card-body p-3">
         <div class="table-responsive mb-4">
-            <table class="table table-hover align-middle">
+            <table id="solarPrescriptiveActionTable" class="table table-hover align-middle">
                 <thead>
                     <tr>
                         <th>Equipment item</th>
@@ -349,8 +350,16 @@ document.addEventListener("DOMContentLoaded", function () {
     };
     const makeChart = (id, config) => {
         const element = document.getElementById(id);
-        if (element) {
-            new Chart(element, config);
+        return element ? new Chart(element, config) : null;
+    };
+    if (window.initTablePagination) {
+        window.initTablePagination(document.getElementById("solarSummaryParetoTable"), { noun: "Components", defaultPageSize: 10 });
+    }
+    const sizeChartFrame = (canvasId, rowCount, minH = 420) => {
+        const el = document.getElementById(canvasId);
+        const frame = el && el.parentElement;
+        if (frame) {
+            frame.style.height = Math.max(minH, Math.min(820, rowCount * 28 + 130)) + "px";
         }
     };
 
@@ -389,21 +398,15 @@ document.addEventListener("DOMContentLoaded", function () {
         });
         const pareto = solar.breakdown.component_pareto || [];
         const timeline = solar.breakdown.outage_timeline || [];
-        const uniqueTimelineLabels = new Set(timeline.map((item) => item.label).filter(Boolean));
-        const tallRows = Math.max(pareto.length, uniqueTimelineLabels.size);
-        const tallHeightPx = Math.max(520, Math.min(820, tallRows * 28 + 130));
-        document.querySelectorAll(".solar-chart-frame--tall").forEach((frame) => {
-            frame.style.height = tallHeightPx + "px";
-        });
-        makeChart("solarComponentPareto", {
+        const paretoChart = makeChart("solarComponentPareto", {
             type: "bar",
             data: {
-                labels: pareto.map((item) => item.label),
+                labels: [],
                 datasets: [
                     {
                         label: "Lost energy (MWh)",
-                        data: pareto.map((item) => item.lost_mwh),
-                        backgroundColor: pareto.map((_, index) => palette[index % palette.length]),
+                        data: [],
+                        backgroundColor: [],
                         borderWidth: 0,
                         borderRadius: 999,
                         borderSkipped: false,
@@ -413,7 +416,7 @@ document.addEventListener("DOMContentLoaded", function () {
                     {
                         type: "line",
                         label: "Downtime (hours)",
-                        data: pareto.map((item) => item.equipment_downtime_hrs),
+                        data: [],
                         borderColor: "#f5b841",
                         backgroundColor: "#fef3c7",
                         pointBackgroundColor: "#ffffff",
@@ -436,6 +439,24 @@ document.addEventListener("DOMContentLoaded", function () {
                 }
             }
         });
+        if (paretoChart && window.initDataPagination) {
+            const paretoHost = document.getElementById("solarComponentPareto").parentElement;
+            window.initDataPagination({
+                hostEl: paretoHost,
+                items: pareto,
+                noun: "Equipment Items",
+                defaultPageSize: 10,
+                onRender: (slice) => {
+                    sizeChartFrame("solarComponentPareto", slice.length, 460);
+                    paretoChart.data.labels = slice.map((item) => item.label);
+                    paretoChart.data.datasets[0].data = slice.map((item) => item.lost_mwh);
+                    paretoChart.data.datasets[0].backgroundColor = slice.map((_, i) => palette[i % palette.length]);
+                    paretoChart.data.datasets[1].data = slice.map((item) => item.equipment_downtime_hrs);
+                    paretoChart.resize();
+                    paretoChart.update("none");
+                }
+            });
+        }
         const categories = ["FORCED_MAJOR", "UNSCHEDULED", "EXTERNAL_FORCE_MAJEURE", "SCHEDULED"];
         const categoryColors = {
             FORCED_MAJOR: "#ffb3ba",
@@ -443,38 +464,10 @@ document.addEventListener("DOMContentLoaded", function () {
             EXTERNAL_FORCE_MAJEURE: "#45caff",
             SCHEDULED: "#4ce3b6"
         };
-        const timelineTimestamps = timeline.flatMap((item) => [
-            new Date(item.start_date + "T00:00:00").getTime(),
-            new Date(item.end_date + "T00:00:00").getTime() + 86400000
-        ]).filter((ts) => Number.isFinite(ts));
-        const timelineMin = timelineTimestamps.length ? Math.min(...timelineTimestamps) - 3 * 86400000 : undefined;
-        const timelineMax = timelineTimestamps.length ? Math.max(...timelineTimestamps) + 3 * 86400000 : undefined;
-        const timelineData = categories.map((category) => ({
-            label: {
-                FORCED_MAJOR: "Major forced outage",
-                UNSCHEDULED: "Unscheduled outage",
-                EXTERNAL_FORCE_MAJEURE: "External event",
-                SCHEDULED: "Scheduled outage"
-            }[category],
-            backgroundColor: categoryColors[category],
-            borderWidth: 0,
-            borderRadius: 999,
-            borderSkipped: false,
-            minBarLength: 12,
-            maxBarThickness: 22,
-            data: timeline.filter((item) => item.event_category === category).map((item) => ({
-                x: [
-                    new Date(item.start_date + "T00:00:00").getTime(),
-                    new Date(item.end_date + "T00:00:00").getTime() + 86400000
-                ],
-                y: item.label,
-                startDate: item.start_date,
-                endDate: item.end_date
-            }))
-        }));
-        makeChart("solarOutageTimeline", {
+        const timelineLabels = Array.from(new Set(timeline.map((item) => item.label).filter(Boolean)));
+        const timelineChart = makeChart("solarOutageTimeline", {
             type: "bar",
-            data: { datasets: timelineData },
+            data: { datasets: [] },
             options: {
                 ...commonOptions,
                 indexAxis: "y",
@@ -484,7 +477,6 @@ document.addEventListener("DOMContentLoaded", function () {
                         type: "linear",
                         beginAtZero: false,
                         grid: gridStyle,
-                        ...(timelineMin !== undefined ? { min: timelineMin, max: timelineMax } : {}),
                         ticks: { ...tickStyle, maxTicksLimit: 6, callback: (value) => new Date(value).toLocaleDateString() }
                     },
                     y: { type: "category", grid: { display: false }, ticks: { ...tickStyle, autoSkip: false } }
@@ -503,29 +495,68 @@ document.addEventListener("DOMContentLoaded", function () {
                 }
             }
         });
+        if (timelineChart && window.initDataPagination) {
+            const timelineHost = document.getElementById("solarOutageTimeline").parentElement;
+            window.initDataPagination({
+                hostEl: timelineHost,
+                items: timelineLabels,
+                noun: "Equipment Timelines",
+                defaultPageSize: 10,
+                onRender: (labelSlice) => {
+                    const allowed = new Set(labelSlice);
+                    const subEvents = timeline.filter((item) => allowed.has(item.label));
+                    const tsList = subEvents.flatMap((item) => [
+                        new Date(item.start_date + "T00:00:00").getTime(),
+                        new Date(item.end_date + "T00:00:00").getTime() + 86400000
+                    ]).filter((ts) => Number.isFinite(ts));
+                    sizeChartFrame("solarOutageTimeline", labelSlice.length, 460);
+                    timelineChart.data.labels = labelSlice;
+                    timelineChart.data.datasets = categories.map((category) => ({
+                        label: {
+                            FORCED_MAJOR: "Major forced outage",
+                            UNSCHEDULED: "Unscheduled outage",
+                            EXTERNAL_FORCE_MAJEURE: "External event",
+                            SCHEDULED: "Scheduled outage"
+                        }[category],
+                        backgroundColor: categoryColors[category],
+                        borderWidth: 0,
+                        borderRadius: 999,
+                        borderSkipped: false,
+                        minBarLength: 12,
+                        maxBarThickness: 22,
+                        data: subEvents.filter((item) => item.event_category === category).map((item) => ({
+                            x: [
+                                new Date(item.start_date + "T00:00:00").getTime(),
+                                new Date(item.end_date + "T00:00:00").getTime() + 86400000
+                            ],
+                            y: item.label,
+                            startDate: item.start_date,
+                            endDate: item.end_date
+                        }))
+                    }));
+                    if (tsList.length) {
+                        timelineChart.options.scales.x.min = Math.min(...tsList) - 3 * 86400000;
+                        timelineChart.options.scales.x.max = Math.max(...tsList) + 3 * 86400000;
+                    } else {
+                        delete timelineChart.options.scales.x.min;
+                        delete timelineChart.options.scales.x.max;
+                    }
+                    timelineChart.resize();
+                    timelineChart.update("none");
+                }
+            });
+        }
     }
 
     if (solar.recurrence) {
         const bubbles = solar.recurrence.bubble_matrix || [];
-        makeChart("solarRecurrenceBubble", {
+        const bubbleChart = makeChart("solarRecurrenceBubble", {
             type: "bubble",
             data: {
                 datasets: [{
                     label: "Equipment items",
-                    data: bubbles.map((item) => ({
-                        x: item.mtbf_days || 0,
-                        y: item.failures_90d,
-                        r: Math.max(7, Math.sqrt(item.lost_mwh || 0) * 5.5),
-                        asset: item.asset,
-                        component: item.component,
-                        weather: item.weather,
-                        lostMwh: item.lost_mwh
-                    })),
-                    backgroundColor: bubbles.map((item) => item.weather_class === "rainy"
-                        ? "rgba(69, 202, 255, 0.85)"
-                        : item.weather_class === "dry"
-                            ? "rgba(255, 204, 77, 0.88)"
-                            : "rgba(148, 163, 255, 0.85)"),
+                    data: [],
+                    backgroundColor: [],
                     borderColor: "#ffffff",
                     borderWidth: 2
                 }]
@@ -542,6 +573,34 @@ document.addEventListener("DOMContentLoaded", function () {
                 } } } }
             }
         });
+        if (bubbleChart && window.initDataPagination) {
+            window.initDataPagination({
+                hostEl: document.getElementById("solarRecurrenceBubble").parentElement,
+                items: bubbles,
+                noun: "Components",
+                defaultPageSize: 10,
+                onRender: (slice) => {
+                    bubbleChart.data.datasets[0].data = slice.map((item) => ({
+                        x: item.mtbf_days || 0,
+                        y: item.failures_90d,
+                        r: Math.max(7, Math.sqrt(item.lost_mwh || 0) * 5.5),
+                        asset: item.asset,
+                        component: item.component,
+                        weather: item.weather,
+                        lostMwh: item.lost_mwh
+                    }));
+                    bubbleChart.data.datasets[0].backgroundColor = slice.map((item) => item.weather_class === "rainy"
+                        ? "rgba(69, 202, 255, 0.85)"
+                        : item.weather_class === "dry"
+                            ? "rgba(255, 204, 77, 0.88)"
+                            : "rgba(148, 163, 255, 0.85)");
+                    bubbleChart.update("none");
+                }
+            });
+        }
+        if (window.initTablePagination) {
+            window.initTablePagination(document.getElementById("solarRecurrenceTable"), { noun: "Recurrence Rows", defaultPageSize: 10 });
+        }
         const histogram = solar.recurrence.daylight_trip_histogram || {};
         const tripCounts = histogram.counts || [];
         makeChart("solarDaylightTrips", {
@@ -569,13 +628,15 @@ document.addEventListener("DOMContentLoaded", function () {
 
     if (solar.predictive) {
         const hazard = solar.predictive.weather_hazard_comparison || {};
-        makeChart("solarWeatherHazard", {
+        const hazardLabels = hazard.labels || [];
+        const hazardDatasets = hazard.datasets || [];
+        const hazardChart = makeChart("solarWeatherHazard", {
             type: "bar",
             data: {
-                labels: hazard.labels || [],
-                datasets: (hazard.datasets || []).map((dataset, index) => ({
+                labels: [],
+                datasets: hazardDatasets.map((dataset, index) => ({
                     label: dataset.label,
-                    data: dataset.probabilities,
+                    data: [],
                     backgroundColor: palette[index % palette.length],
                     borderWidth: 0,
                     borderRadius: 10,
@@ -586,11 +647,26 @@ document.addEventListener("DOMContentLoaded", function () {
             options: {
                 ...commonOptions,
                 scales: {
-                    x: { grid: { display: false }, ticks: tickStyle, title: { display: true, text: "Equipment item", color: "#64748b" } },
+                    x: { grid: { display: false }, ticks: { ...tickStyle, autoSkip: false }, title: { display: true, text: "Equipment item", color: "#64748b" } },
                     y: { beginAtZero: true, max: 100, grid: gridStyle, ticks: tickStyle, title: { display: true, text: "Breakdown chance in 30 days (%)", color: "#64748b" } }
                 }
             }
         });
+        if (hazardChart && window.initDataPagination) {
+            window.initDataPagination({
+                hostEl: document.getElementById("solarWeatherHazard").parentElement,
+                items: hazardLabels.map((lbl, idx) => ({ lbl, idx })),
+                noun: "Assets",
+                defaultPageSize: 10,
+                onRender: (slice) => {
+                    hazardChart.data.labels = slice.map((item) => item.lbl);
+                    hazardDatasets.forEach((ds, dsIdx) => {
+                        hazardChart.data.datasets[dsIdx].data = slice.map((item) => (ds.probabilities || [])[item.idx]);
+                    });
+                    hazardChart.update("none");
+                }
+            });
+        }
         const drivers = solar.predictive.risk_drivers || [];
         makeChart("solarRiskDrivers", {
             type: "bar",
@@ -625,35 +701,57 @@ document.addEventListener("DOMContentLoaded", function () {
 
     if (solar.prescriptive) {
         const exposure = solar.prescriptive.preventive_exposure || [];
-        makeChart("solarPreventiveExposure", {
+        const exposureChart = makeChart("solarPreventiveExposure", {
             type: "bar",
             data: {
-                labels: exposure.map((item) => item.label),
+                labels: [],
                 datasets: [{
                     label: "Potential savings in 30 days (₹)",
-                    data: exposure.map((item) => item.avoidable_loss_inr),
-                    backgroundColor: exposure.map((_, index) => palette[index % palette.length]),
+                    data: [],
+                    backgroundColor: [],
                     borderWidth: 0,
                     borderRadius: 999,
-                    borderSkipped: false
+                    borderSkipped: false,
+                    maxBarThickness: 28
                 }]
             },
             options: {
                 ...commonOptions,
                 indexAxis: "y",
-                scales: { x: { beginAtZero: true } }
+                scales: {
+                    x: { beginAtZero: true, grid: gridStyle, ticks: tickStyle },
+                    y: { grid: { display: false }, ticks: { ...tickStyle, autoSkip: false } }
+                }
             }
         });
+        if (exposureChart && window.initDataPagination) {
+            window.initDataPagination({
+                hostEl: document.getElementById("solarPreventiveExposure").parentElement,
+                items: exposure,
+                noun: "Maintenance Tasks",
+                defaultPageSize: 10,
+                onRender: (slice) => {
+                    sizeChartFrame("solarPreventiveExposure", slice.length, 340);
+                    exposureChart.data.labels = slice.map((item) => item.label);
+                    exposureChart.data.datasets[0].data = slice.map((item) => item.avoidable_loss_inr);
+                    exposureChart.data.datasets[0].backgroundColor = slice.map((_, idx) => palette[idx % palette.length]);
+                    exposureChart.resize();
+                    exposureChart.update("none");
+                }
+            });
+        }
         const workload = solar.prescriptive.workload_by_site || {};
         if ((workload.labels || []).length) {
             const actionColors = ["#ffb3ba", "#ffcc4d", "#4ce3b6", "#94a3ff", "#45caff", "#b894f6"];
-            makeChart("solarPrescriptiveWorkload", {
+            const workloadLabels = workload.labels || [];
+            const workloadDatasets = workload.datasets || [];
+            const workloadChart = makeChart("solarPrescriptiveWorkload", {
                 type: "bar",
                 data: {
-                    labels: workload.labels,
-                    datasets: (workload.datasets || []).map((dataset, index) => ({
+                    labels: [],
+                    datasets: workloadDatasets.map((dataset, index) => ({
                         label: dataset.label,
-                        data: dataset.data,
+                        data: [],
                         backgroundColor: actionColors[index % actionColors.length],
                         borderWidth: 0,
                         borderRadius: 8
@@ -662,15 +760,35 @@ document.addEventListener("DOMContentLoaded", function () {
                 options: {
                     ...commonOptions,
                     scales: {
-                        x: { stacked: true },
+                        x: { stacked: true, grid: { display: false }, ticks: { ...tickStyle, autoSkip: false } },
                         y: {
                             stacked: true,
                             beginAtZero: true,
+                            grid: gridStyle,
+                            ticks: tickStyle,
                             title: { display: true, text: "Recommended work orders" }
                         }
                     }
                 }
             });
+            if (workloadChart && window.initDataPagination) {
+                window.initDataPagination({
+                    hostEl: document.getElementById("solarPrescriptiveWorkload").parentElement,
+                    items: workloadLabels.map((lbl, idx) => ({ lbl, idx })),
+                    noun: "Sites",
+                    defaultPageSize: 10,
+                    onRender: (slice) => {
+                        workloadChart.data.labels = slice.map((item) => item.lbl);
+                        workloadDatasets.forEach((ds, dsIdx) => {
+                            workloadChart.data.datasets[dsIdx].data = slice.map((item) => (ds.data || [])[item.idx]);
+                        });
+                        workloadChart.update("none");
+                    }
+                });
+            }
+        }
+        if (window.initTablePagination) {
+            window.initTablePagination(document.getElementById("solarPrescriptiveActionTable"), { noun: "Work Orders", defaultPageSize: 10 });
         }
     }
 });

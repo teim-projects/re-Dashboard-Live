@@ -1,0 +1,172 @@
+<script>
+(function () {
+  if (window.initDataPagination) return;
+
+  function buildPageNumbers(currentPage, totalPages) {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, function (_, idx) { return idx + 1; });
+    }
+    const pages = new Set([1, totalPages, currentPage - 1, currentPage, currentPage + 1]);
+    return Array.from(pages)
+      .filter(function (p) { return p >= 1 && p <= totalPages; })
+      .sort(function (a, b) { return a - b; });
+  }
+
+  function ensureFooterContainer(hostEl) {
+    if (!hostEl || !hostEl.parentElement) return null;
+    const next = hostEl.nextElementSibling;
+    if (next && next.classList && next.classList.contains("solar-pag-footer")) {
+      return next;
+    }
+    const footer = document.createElement("div");
+    footer.className = "solar-pag-footer d-flex justify-content-between align-items-center pt-2 mt-2 border-top flex-wrap gap-2 text-muted small";
+    hostEl.parentElement.insertBefore(footer, next);
+    return footer;
+  }
+
+  window.initDataPagination = function (opts) {
+    const items = Array.isArray(opts.items) ? opts.items : [];
+    const footerEl = opts.footerEl || ensureFooterContainer(opts.hostEl);
+    if (!footerEl) return;
+
+    const noun = opts.noun || "items";
+    let pageSize = opts.defaultPageSize || 10;
+    let currentPage = 1;
+
+    function render() {
+      const total = items.length;
+      const effectiveSize = pageSize === "all" ? Math.max(total, 1) : Number(pageSize);
+      const totalPages = Math.max(1, Math.ceil(total / effectiveSize));
+      if (currentPage > totalPages) currentPage = totalPages;
+      if (currentPage < 1) currentPage = 1;
+
+      const startIdx = pageSize === "all" ? 0 : (currentPage - 1) * effectiveSize;
+      const slice = pageSize === "all" ? items : items.slice(startIdx, startIdx + effectiveSize);
+
+      if (typeof opts.onRender === "function") {
+        opts.onRender(slice, startIdx, total);
+      }
+
+      if (!total) {
+        footerEl.style.display = "none";
+        return;
+      }
+      footerEl.style.display = "";
+
+      const endIdx = Math.min(startIdx + slice.length, total);
+      const infoText = (pageSize === "all" || total <= effectiveSize)
+        ? ("Showing All " + total + " " + noun)
+        : ("Showing " + (startIdx + 1) + "\u2013" + endIdx + " of " + total + " " + noun);
+
+      footerEl.innerHTML = "";
+
+      const left = document.createElement("div");
+      left.className = "d-flex align-items-center flex-wrap gap-2";
+
+      const badge = document.createElement("span");
+      badge.className = "badge bg-light text-dark border px-2 py-1 font-monospace";
+      badge.textContent = infoText;
+      left.appendChild(badge);
+
+      if (total > 5) {
+        const sizeWrap = document.createElement("div");
+        sizeWrap.className = "d-inline-flex align-items-center gap-1";
+        const label = document.createElement("span");
+        label.className = "small text-muted fw-semibold";
+        label.textContent = "Show:";
+        const select = document.createElement("select");
+        select.className = "form-select form-select-sm";
+        select.style.width = "auto";
+        select.style.fontSize = "12px";
+        select.setAttribute("aria-label", noun + " page size");
+        [10, 15, 25, "all"].forEach(function (val) {
+          const opt = document.createElement("option");
+          opt.value = String(val);
+          opt.textContent = val === "all" ? "All" : String(val);
+          if (String(pageSize) === String(val)) opt.selected = true;
+          select.appendChild(opt);
+        });
+        select.addEventListener("change", function () {
+          pageSize = this.value === "all" ? "all" : parseInt(this.value, 10);
+          currentPage = 1;
+          render();
+        });
+        sizeWrap.appendChild(label);
+        sizeWrap.appendChild(select);
+        left.appendChild(sizeWrap);
+      }
+
+      footerEl.appendChild(left);
+
+      if (totalPages > 1) {
+        const nav = document.createElement("nav");
+        nav.setAttribute("aria-label", noun + " pagination");
+        const ul = document.createElement("ul");
+        ul.className = "pagination pagination-sm mb-0";
+
+        function addBtn(label, pageNum, disabled, active) {
+          const li = document.createElement("li");
+          li.className = "page-item" + (disabled ? " disabled" : "") + (active ? " active" : "");
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "page-link";
+          btn.textContent = label;
+          if (!disabled && !active) {
+            btn.addEventListener("click", function () {
+              currentPage = pageNum;
+              render();
+            });
+          }
+          li.appendChild(btn);
+          ul.appendChild(li);
+        }
+
+        addBtn("\u00AB", currentPage - 1, currentPage === 1, false);
+        const nums = buildPageNumbers(currentPage, totalPages);
+        let prev = 0;
+        nums.forEach(function (p) {
+          if (p - prev > 1) {
+            const dots = document.createElement("li");
+            dots.className = "page-item disabled";
+            const sp = document.createElement("span");
+            sp.className = "page-link";
+            sp.textContent = "\u2026";
+            dots.appendChild(sp);
+            ul.appendChild(dots);
+          }
+          addBtn(String(p), p, false, p === currentPage);
+          prev = p;
+        });
+        addBtn("\u00BB", currentPage + 1, currentPage === totalPages, false);
+        nav.appendChild(ul);
+        footerEl.appendChild(nav);
+      }
+    }
+
+    render();
+  };
+
+  window.initTablePagination = function (tableEl, opts) {
+    if (!tableEl) return;
+    const tbody = tableEl.querySelector("tbody");
+    if (!tbody) return;
+    const rows = Array.from(tbody.querySelectorAll("tr")).filter(function (tr) {
+      return !tr.querySelector("td[colspan]");
+    });
+    if (!rows.length) return;
+    const hostEl = tableEl.closest(".table-responsive") || tableEl;
+    window.initDataPagination({
+      hostEl: hostEl,
+      items: rows,
+      noun: (opts && opts.noun) || "rows",
+      defaultPageSize: (opts && opts.defaultPageSize) || 10,
+      onRender: function (slice) {
+        const visible = new Set(slice);
+        rows.forEach(function (row) {
+          row.style.display = visible.has(row) ? "" : "none";
+        });
+      }
+    });
+  };
+})();
+</script>

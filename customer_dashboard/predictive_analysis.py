@@ -505,7 +505,7 @@ def build_predictive_visualizations(predictions, today=None):
         for key, expected_failures in sorted(
             subsystem_totals.items(),
             key=lambda item: (-item[1], subsystem_labels[item[0]].casefold()),
-        )[:10]
+        )[:None]
     ]
 
     max_site_count = max(
@@ -531,7 +531,7 @@ def build_predictive_visualizations(predictions, today=None):
             -(item[1]["High"] + item[1]["Medium"]),
             site_labels[item[0]].casefold(),
         ),
-    )[:20]:
+    )[:None]:
         site_heatmap.append({
             "site": site_labels[site_key],
             "tiers": [
