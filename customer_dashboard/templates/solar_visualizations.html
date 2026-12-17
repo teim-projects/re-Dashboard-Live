@@ -99,27 +99,33 @@
     </div>
 </section>
 {% elif btype == "predictive" %}
-<section class="card shadow-sm mb-4">
-    <div class="card-header bg-white">
-        <h2 class="h5 mb-0">Solar component health and breakdown risk</h2>
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+    <h5 class="fw-bold text-dark mb-0">Solar component health and breakdown risk</h5>
+    <small class="text-muted">Component health index, weather sensitivity &amp; predictive risk indicators</small>
+</div>
+<section class="visual-card mb-4">
+    <div class="visual-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <h5 class="fw-bold text-dark mb-0">Asset health &amp; weather risk forecast</h5>
+            <small class="text-muted">30-day failure likelihood and driving outage indicators</small>
+        </div>
+        <span class="badge bg-primary-subtle text-primary px-3 py-1 fw-bold">Predictive Health</span>
     </div>
-    <div class="card-body">
+    <div class="card-body p-3">
         <div class="row g-3 mb-4">
             {% for card in solar_visualizations.predictive.health_cards %}
             <div class="col-sm-6 col-xl-4">
-                <div class="border rounded p-3 h-100">
-                    <div class="d-flex justify-content-between gap-2">
-                        <strong>{{ card.asset }}</strong>
+                <div class="border rounded-4 bg-light-subtle p-3 h-100">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                        <strong class="text-dark">{{ card.asset }}</strong>
+                        <span class="badge rounded-pill {% if card.health_score < 40 %}bg-danger-subtle text-danger{% elif card.health_score < 70 %}bg-warning-subtle text-warning{% else %}bg-success-subtle text-success{% endif %}">{{ card.health_score }}%</span>
                     </div>
                     <div class="small text-muted mb-2">{{ card.component }}</div>
-                    <div class="d-flex justify-content-between">
-                        <span>Health</span><strong>{{ card.health_score }}%</strong>
-                    </div>
-                    <div class="progress my-2" role="progressbar" aria-label="Asset health">
+                    <div class="progress my-2" style="height: 8px; border-radius: 999px;" role="progressbar" aria-label="Asset health">
                         <div class="progress-bar {% if card.health_score < 40 %}bg-danger{% elif card.health_score < 70 %}bg-warning{% else %}bg-success{% endif %}"
-                             style="width: {{ card.health_score }}%"></div>
+                             style="width: {{ card.health_score }}%; border-radius: 999px;"></div>
                     </div>
-                    <div class="small">Chance of breakdown in 30 days: <strong>{{ card.failure_prob_30d }}%</strong></div>
+                    <div class="small text-dark">Chance of breakdown in 30 days: <strong>{{ card.failure_prob_30d }}%</strong></div>
                     <div class="small text-muted">{{ card.probability_source }}</div>
                 </div>
             </div>
@@ -129,18 +135,18 @@
         </div>
         <div class="row g-4">
             <div class="col-xl-7">
-                <h3 class="h6 fw-bold">30-day breakdown chance by weather</h3>
+                <h6 class="fw-bold text-dark mb-1">30-day breakdown chance by weather</h6>
                 <div class="solar-chart-frame">
                     <canvas id="solarWeatherHazard" aria-label="Solar weather-conditioned risk comparison"></canvas>
                 </div>
-                <p class="small text-muted mt-2">{{ solar_visualizations.predictive.weather_hazard_comparison.basis }}</p>
+                <small class="text-muted d-block mt-2">{{ solar_visualizations.predictive.weather_hazard_comparison.basis }}</small>
             </div>
             <div class="col-xl-5">
-                <h3 class="h6 fw-bold">Factors linked to breakdown risk</h3>
+                <h6 class="fw-bold text-dark mb-1">Factors linked to breakdown risk</h6>
                 <div class="solar-chart-frame">
                     <canvas id="solarRiskDrivers" aria-label="Solar predictive risk drivers"></canvas>
                 </div>
-                <p class="small text-muted mt-2">{{ solar_visualizations.predictive.risk_driver_basis }}</p>
+                <small class="text-muted d-block mt-2">{{ solar_visualizations.predictive.risk_driver_basis }}</small>
             </div>
         </div>
     </div>
@@ -559,14 +565,16 @@ document.addEventListener("DOMContentLoaded", function () {
                     data: dataset.probabilities,
                     backgroundColor: palette[index % palette.length],
                     borderWidth: 0,
-                    borderRadius: 8
+                    borderRadius: 10,
+                    borderSkipped: false,
+                    maxBarThickness: 44
                 }))
             },
             options: {
                 ...commonOptions,
                 scales: {
-                    x: { title: { display: true, text: "Equipment item" } },
-                    y: { beginAtZero: true, max: 100, title: { display: true, text: "Breakdown chance in 30 days (%)" } }
+                    x: { grid: { display: false }, ticks: tickStyle, title: { display: true, text: "Equipment item", color: "#64748b" } },
+                    y: { beginAtZero: true, max: 100, grid: gridStyle, ticks: tickStyle, title: { display: true, text: "Breakdown chance in 30 days (%)", color: "#64748b" } }
                 }
             }
         });
@@ -586,13 +594,17 @@ document.addEventListener("DOMContentLoaded", function () {
                     borderWidth: 0,
                     borderRadius: 999,
                     borderSkipped: false,
+                    maxBarThickness: 32,
                     displayValues: drivers.map((item) => item.display_value)
                 }]
             },
             options: {
                 ...commonOptions,
                 indexAxis: "y",
-                scales: { x: { beginAtZero: true, max: 100, title: { display: true, text: "Indicator score (0-100)" } } },
+                scales: {
+                    x: { beginAtZero: true, max: 100, grid: gridStyle, ticks: tickStyle, title: { display: true, text: "Indicator score (0-100)", color: "#64748b" } },
+                    y: { grid: { display: false }, ticks: tickStyle }
+                },
                 plugins: { ...commonOptions.plugins, tooltip: { callbacks: { label: (context) => `${context.dataset.displayValues[context.dataIndex]} (score ${context.raw}/100)` } } }
             }
         });

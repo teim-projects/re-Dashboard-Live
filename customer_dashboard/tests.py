@@ -2860,3 +2860,76 @@ class BreakdownHoursDashboardDataTests(SimpleTestCase):
         self.assertEqual(context["providers"], ["provider_a"])
         self.assertEqual(context["selected_providers"], ["provider_a"])
         self.assertEqual(context["kpi_total_hrs"], 6)
+
+    def test_solar_predictive_classifies_uncategorized_breakdown_remarks_at_read_time(self):
+        breakdown_table = "test_user_provider_solar_breakdowndata"
+        breakdown_rows = pd.DataFrame([{
+            "gen_date": "2025-10-29",
+            "loc_no": "Z-15_PLANT",
+            "breakdown_remarks": "Inverter tripped due to DC ground fault",
+            "provider": "windworld",
+            "site": "Zaheerabad",
+            "parent_site": "Zaheerabad",
+            "sub_asset_id": "Z-15_PLANT",
+            "rds_code": "UNCATEGORIZED",
+            "standard_component": "Unmapped Remark",
+            "event_category": "UNSCHEDULED",
+            "duration_hrs": 1.1,
+            "capacity_weighted_hrs": 1.1,
+            "actual_equipment_hrs": 1.1,
+        }])
+        cursor_context = MagicMock()
+        cursor_context.__enter__.return_value.fetchall.return_value = [(breakdown_table,)]
+        request = RequestFactory().get("/customer/solar-predictive-analysis/")
+        request.user = SimpleNamespace(username="test_user")
+        request.session = {"selected_energy_type": "solar"}
+        matched_entry = SimpleNamespace(
+            rds_code="MSA10",
+            system_name="Electrical System",
+            subsystem_name="Inverter System",
+            standard_component="Central Inverter Unit",
+        )
+        matcher = MagicMock(return_value=(matched_entry, 0.9, "rule"))
+        rendered = object()
+
+        with patch(
+            "customer_dashboard.views.connection",
+            SimpleNamespace(cursor=MagicMock(return_value=cursor_context)),
+        ), patch(
+            "customer_dashboard.views._latest_breakdown_table",
+            return_value=breakdown_table,
+        ), patch(
+            "customer_dashboard.views._predictive_analysis_cache_key",
+            return_value="solar-live-rds-test-key",
+        ), patch(
+            "customer_dashboard.views.cache.get",
+            return_value=None,
+        ), patch(
+            "customer_dashboard.views.cache.set",
+        ), patch(
+            "customer_dashboard.views._load_breakdown_analysis_table",
+            return_value=(breakdown_rows, set()),
+        ), patch(
+            "customer_dashboard.views._load_solar_generation_history",
+            return_value=pd.DataFrame(),
+        ), patch(
+            "accounts.breakdown_classification.build_catalog_matcher",
+            return_value=matcher,
+        ), patch(
+            "customer_dashboard.views._attach_predictive_component_names",
+            side_effect=lambda df, energy_type: df,
+        ), patch(
+            "customer_dashboard.views.render",
+            return_value=rendered,
+        ) as render_mock:
+            result = _breakdown_analysis(
+                request,
+                default_btype="predictive",
+                energy_type_override="solar",
+            )
+
+        self.assertIs(result, rendered)
+        context = render_mock.call_args.args[2]
+        self.assertEqual(len(context["predictions"]), 1)
+        self.assertEqual(context["predictions"][0]["rds_code"], "MSA10")
+        self.assertEqual(context["predictions"][0]["component"], "Central Inverter Unit")

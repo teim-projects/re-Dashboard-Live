@@ -1,37 +1,204 @@
 {% extends "basesolar.html" %}
 {% block title %}Predictive Analysis{% endblock %}
 
+{% block style_css %}
+{% include "includes/solar_theme_css.html" %}
+<style>
+  .spa-hero-card {
+    background: linear-gradient(135deg, #ffffff 0%, #fff7ed 48%, #f0f9ff 100%);
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    padding: 1.35rem 1.65rem;
+    margin-bottom: 1.25rem;
+    box-shadow: 0 8px 24px -6px rgba(99, 102, 241, 0.08);
+  }
+  .spa-kpi-accent { position: relative; }
+  .spa-kpi-accent::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 4px;
+    border-radius: 16px 16px 0 0;
+  }
+  .spa-acc-rose::before { background: linear-gradient(90deg, #fda4af, #fb7185); }
+  .spa-acc-amber::before { background: linear-gradient(90deg, #fcd34d, #fbbf24); }
+  .spa-acc-indigo::before { background: linear-gradient(90deg, #a5b4fc, #818cf8); }
+  .spa-acc-mint::before { background: linear-gradient(90deg, #6ee7b7, #34d399); }
+  .spa-kpi-compact { padding: 1rem 1.15rem !important; }
+  .spa-kpi-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: #64748b;
+    line-height: 1.25;
+  }
+  .spa-kpi-value {
+    font-size: 1.35rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .spa-kpi-sub { font-size: 0.76rem; line-height: 1.3; }
+  .spa-kpi-icon {
+    width: 36px !important;
+    height: 36px !important;
+    border-radius: 10px !important;
+    font-size: 0.92rem !important;
+    flex: 0 0 36px;
+  }
+
+  /* Aligned single-row desktop filter toolbar matching sibling Solar pages */
+  .spa-filter-box {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 0.65rem 0.9rem;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+    margin-bottom: 1.25rem;
+  }
+  .spa-filter-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .spa-filter-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 auto;
+  }
+  .spa-filter-toolbar .analysis-filter-pill {
+    min-height: 36px;
+    padding: 0 11px;
+    gap: 6px;
+    background: #f8fafc;
+    border: 1px solid #dbe4ef;
+    box-shadow: none;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+  .spa-filter-toolbar .analysis-filter-pill:hover,
+  .spa-filter-toolbar .analysis-filter-pill.spa-pill-active {
+    background: #eff6ff;
+    border-color: #93c5fd;
+  }
+  .spa-filter-toolbar .analysis-filter-pill label {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #475569;
+  }
+  .spa-filter-toolbar .analysis-filter-control {
+    font-size: 0.83rem;
+    font-weight: 600;
+    color: #0f172a;
+    max-width: 215px;
+    cursor: pointer;
+  }
+  .spa-filter-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+    flex: 0 0 auto;
+  }
+  .spa-filter-actions .analysis-filter-action {
+    min-height: 36px;
+    padding: 0 14px;
+    font-size: 0.84rem;
+    font-weight: 600;
+  }
+  @media (max-width: 767.98px) {
+    .spa-filter-actions {
+      width: 100%;
+      justify-content: flex-end;
+      margin-left: 0;
+    }
+  }
+</style>
+{% endblock %}
+
 {% block content %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 {% include "analysis_filter_styles.html" %}
-<div class="container-fluid py-4" style="margin-top: 60px;">
-    <div class="mb-4">
-        <h1 class="h3 fw-bold mb-1">Predictive Analysis</h1>
-        {% if data_synced_through %}
-        <span class="badge rounded-pill text-bg-light border text-secondary">
-            Data synced through {{ data_synced_through }}
-        </span>
-        {% endif %}
-        <form method="get" action="{% url 'solar_predictive_analysis' %}" class="analysis-filter-shell analysis-filter-toolbar mt-3">
+
+<div class="container-fluid solar-page-wrap">
+    <!-- HERO HEADER -->
+    <div class="spa-hero-card">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+            <span class="badge bg-primary-subtle text-primary fw-bold px-2 py-1" style="font-size: 11px;">
+              <i class="fa-solid fa-chart-line me-1"></i> SOLAR PREDICTIVE INTELLIGENCE
+            </span>
+            {% if data_synced_through %}
+            <span class="badge rounded-pill bg-white border text-secondary fw-semibold">
+              <i class="fa-regular fa-calendar me-1 text-primary"></i> Data synced through {{ data_synced_through }}
+            </span>
+            {% endif %}
+          </div>
+          <h3 class="fw-bold text-dark mt-1 mb-1">Predictive Analysis</h3>
+          <p class="text-muted small mb-0">Component failure-window forecasts, weather-conditioned breakdown probability &amp; expected repair downtime</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{% url 'solar_breakdown_analysis' %}" class="btn btn-sm btn-outline-dark rounded-pill px-3 fw-semibold">
+            <i class="fa-solid fa-chart-pie me-1"></i> Breakdown Analysis
+          </a>
+          <a href="{% url 'solar_recurrence_risk' %}" class="btn btn-sm btn-outline-warning rounded-pill px-3 fw-semibold">
+            <i class="fa-solid fa-triangle-exclamation me-1"></i> Recurrence Risk
+          </a>
+          <a href="{% url 'solar_prescriptive_analysis' %}" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-semibold">
+            <i class="fa-solid fa-wand-magic-sparkles me-1"></i> Prescriptive
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- ALIGNED FILTER BAR -->
+    <div class="spa-filter-box">
+        <form method="get" action="{% url 'solar_predictive_analysis' %}" id="spaFiltersForm" class="spa-filter-toolbar">
             <input type="hidden" name="energy_type" value="solar">
-            <div class="analysis-filter-pill">
-                <i class="fa-solid fa-chart-line text-primary" aria-hidden="true"></i>
-                <label for="predictionTarget">Regression target</label>
-                <select id="predictionTarget" name="target" class="analysis-filter-control">
-                    <option value="next_tbf_days" {% if regression_target == "next_tbf_days" %}selected{% endif %}>
-                        Expected days to next failure
-                    </option>
-                    <option value="predicted_mttr_hrs" {% if regression_target == "predicted_mttr_hrs" %}selected{% endif %}>
-                        Expected repair downtime (hours)
-                    </option>
-                </select>
+            <div class="spa-filter-group">
+                <div class="analysis-filter-pill spa-pill-active">
+                    <i class="fa-solid fa-chart-line text-primary" aria-hidden="true"></i>
+                    <label for="predictionTarget">Target</label>
+                    <select id="predictionTarget" name="target" class="analysis-filter-control js-spa-autosubmit">
+                        <option value="next_tbf_days" {% if regression_target == "next_tbf_days" %}selected{% endif %}>
+                            Expected days to next failure
+                        </option>
+                        <option value="predicted_mttr_hrs" {% if regression_target == "predicted_mttr_hrs" %}selected{% endif %}>
+                            Expected repair downtime (hours)
+                        </option>
+                    </select>
+                </div>
+                {% for scope_filter in scope_filters %}
+                <div class="analysis-filter-pill{% if scope_filter.selected %} spa-pill-active{% endif %}">
+                    {% if scope_filter.name == "provider" %}
+                    <i class="fa-solid fa-industry text-info" aria-hidden="true"></i>
+                    {% elif scope_filter.name == "site" %}
+                    <i class="fa-solid fa-location-dot text-primary" aria-hidden="true"></i>
+                    {% elif scope_filter.name == "equipment_unit" %}
+                    <i class="fa-solid fa-solar-panel text-warning" aria-hidden="true"></i>
+                    {% else %}
+                    <i class="fa-solid fa-map text-secondary" aria-hidden="true"></i>
+                    {% endif %}
+                    <label for="scopeFilter{{ scope_filter.name }}">{{ scope_filter.label }}</label>
+                    <select class="analysis-filter-control js-spa-autosubmit" id="scopeFilter{{ scope_filter.name }}" name="{{ scope_filter.name }}">
+                        <option value="">All</option>
+                        {% for option in scope_filter.options %}
+                        <option value="{{ option.value }}" {% if scope_filter.selected == option.value %}selected{% endif %}>{{ option.label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                {% endfor %}
             </div>
-            {% include "analysis_scope_filters.html" %}
-            <div class="analysis-filter-actions">
+            <div class="spa-filter-actions">
                 <button type="submit" class="analysis-filter-action analysis-filter-apply">
-                    <i class="fa-solid fa-filter" aria-hidden="true"></i> Update
+                    <i class="fa-solid fa-filter" aria-hidden="true"></i> Apply
                 </button>
                 <a href="{% url 'solar_predictive_analysis' %}" class="analysis-filter-action analysis-filter-reset">
-                    <i class="fa-solid fa-rotate" aria-hidden="true"></i> Reset
+                    <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Reset
                 </a>
             </div>
         </form>
@@ -41,15 +208,20 @@
     <div class="row g-3 mb-4">
         {% for kpi in management_kpis %}
         <div class="col-sm-6 col-xl-3">
-            <div class="card h-100 shadow-sm border-0 border-start border-4 border-{{ kpi.border_style }}">
-                <div class="card-body">
-                    <div class="small text-muted mb-2">{{ kpi.label }}</div>
-                    <div class="fs-3 fw-bold text-{{ kpi.value_style }}">
-                        {{ kpi.value }}
-                        {% if kpi.unit %}<span class="fs-6 fw-normal">{{ kpi.unit }}</span>{% endif %}
+            <div class="kpi-card spa-kpi-accent {% if kpi.border_style == 'danger' %}spa-acc-rose{% elif kpi.border_style == 'warning' %}spa-acc-amber{% elif kpi.border_style == 'primary' %}spa-acc-indigo{% else %}spa-acc-mint{% endif %} spa-kpi-compact h-100">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <span class="spa-kpi-label">{{ kpi.label }}</span>
+                    <div class="kpi-icon-bubble spa-kpi-icon {% if kpi.border_style == 'danger' %}bg-danger-subtle text-danger{% elif kpi.border_style == 'warning' %}bg-warning-subtle text-warning{% elif kpi.border_style == 'primary' %}bg-primary-subtle text-primary{% else %}bg-success-subtle text-success{% endif %}">
+                        {% if forloop.counter == 1 %}<i class="fa-solid fa-triangle-exclamation"></i>
+                        {% elif forloop.counter == 2 %}<i class="fa-solid fa-repeat"></i>
+                        {% elif forloop.counter == 3 %}<i class="fa-solid fa-clock-rotate-left"></i>
+                        {% else %}<i class="fa-solid fa-bolt"></i>{% endif %}
                     </div>
-                    <div class="small text-muted mt-2">{{ kpi.caption }}</div>
                 </div>
+                <div class="spa-kpi-value font-monospace {% if kpi.value == 'Not available' %}text-muted fs-5{% else %}text-dark{% endif %} mb-1">
+                    {{ kpi.value }}{% if kpi.unit and kpi.value != "Not available" %} <span class="fs-6 fw-normal text-secondary">{{ kpi.unit }}</span>{% endif %}
+                </div>
+                <div class="spa-kpi-sub text-muted fw-semibold">{{ kpi.caption }}</div>
             </div>
         </div>
         {% endfor %}
@@ -57,7 +229,7 @@
     {% endif %}
 
     {% if error_msg %}
-    <div class="alert alert-warning" role="alert">{{ error_msg }}</div>
+    <div class="alert alert-warning rounded-4 border shadow-sm" role="alert">{{ error_msg }}</div>
     {% endif %}
 
     {% include "solar_analysis_summary.html" %}
@@ -66,69 +238,93 @@
 
     {% if classifier_status or regression_status %}
     {% if classifier_status != "Trained" or regression_status != "Trained" %}
-    <div class="alert alert-info" role="status">
-        {% if classifier_status != "Trained" %}<div>{{ classifier_status }}</div>{% endif %}
-        {% if regression_status != "Trained" %}<div>{{ regression_status }}</div>{% endif %}
+    <div class="alert bg-primary-subtle text-dark border border-primary-subtle rounded-4 shadow-sm d-flex align-items-start gap-2 mb-4" role="status">
+        <i class="fa-solid fa-circle-info text-primary mt-1" aria-hidden="true"></i>
+        <div class="small">
+            {% if classifier_status != "Trained" %}<div><strong>Classifier status:</strong> {{ classifier_status }}</div>{% endif %}
+            {% if regression_status != "Trained" %}<div><strong>Regression status:</strong> {{ regression_status }}</div>{% endif %}
+        </div>
     </div>
     {% endif %}
     {% endif %}
 
-    <section class="card shadow-sm">
-        <div class="card-header bg-white d-flex justify-content-between align-items-center gap-2">
-            <h2 class="h5 mb-0">Latest component-state predictions</h2>
-            <a class="btn btn-outline-primary btn-sm"
+    <section class="visual-card mb-4">
+        <div class="visual-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h5 class="fw-bold text-dark mb-0">Latest component-state predictions</h5>
+                <small class="text-muted">Recent component failure states ranked by 30-day probability and forecast horizon</small>
+            </div>
+            <a class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-semibold"
                href="{% if energy_type == 'solar' %}{% url 'solar_predictive_analysis' %}{% else %}{% url 'predictive_analysis' %}{% endif %}?{{ request.GET.urlencode }}{% if request.GET %}&{% endif %}download=csv">
                 <i class="fa-solid fa-download me-1" aria-hidden="true"></i> Download CSV
             </a>
         </div>
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead>
-                    <tr>
-                        <th>{% if energy_type == "solar" %}Solar asset{% else %}Asset / WTG{% endif %}</th>
-                        <th>Provider</th>
-                        <th>Component / system</th>
-                        <th>Latest failure</th>
-                        <th>Failures in 90 days</th>
-                        <th>30-day failure probability</th>
-                        <th>{{ regression_label|default:"Expected next-failure value" }}</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for prediction in predictions %}
-                    <tr>
-                        <td class="fw-semibold">{{ prediction.asset }}</td>
-                        <td>{{ prediction.provider }}</td>
-                        <td>{{ prediction.component }}</td>
-                        <td>{{ prediction.date }}</td>
-                        <td>{{ prediction.failures_last_90d }}</td>
-                        <td>
-                            {% if prediction.probability != None %}
-                                <span class="badge {% if prediction.probability >= high_risk_threshold %}text-bg-danger{% elif prediction.probability >= 0.4 %}text-bg-warning{% else %}text-bg-success{% endif %}">
-                                    {{ prediction.probability_percent|floatformat:0 }}%
-                                </span>
-                            {% else %}Not available{% endif %}
-                        </td>
-                        <td>
-                            {% if prediction.predicted_value != None %}
-                                {{ prediction.predicted_value }} {{ regression_unit }}
-                            {% else %}Not available{% endif %}
-                        </td>
-                    </tr>
-                    {% empty %}
-                    <tr>
-                        <td colspan="7" class="text-center text-muted py-4">
-                            No eligible, classified component histories are available.
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+        <div class="card-body p-3">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>{% if energy_type == "solar" %}Solar asset{% else %}Asset / WTG{% endif %}</th>
+                            <th>Provider</th>
+                            <th>Component / system</th>
+                            <th>Latest failure</th>
+                            <th class="text-end">Failures (90d)</th>
+                            <th class="text-end">30-day probability</th>
+                            <th class="text-end">{{ regression_label|default:"Expected next-failure value" }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for prediction in predictions %}
+                        <tr>
+                            <td class="fw-semibold text-dark">{{ prediction.asset }}</td>
+                            <td><span class="badge bg-light text-secondary border">{{ prediction.provider }}</span></td>
+                            <td>{{ prediction.component }}</td>
+                            <td class="font-monospace">{{ prediction.date }}</td>
+                            <td class="text-end font-monospace">{{ prediction.failures_last_90d }}</td>
+                            <td class="text-end">
+                                {% if prediction.probability != None %}
+                                    <span class="badge rounded-pill px-2 py-1 {% if prediction.probability >= high_risk_threshold %}bg-danger-subtle text-danger{% elif prediction.probability >= 0.4 %}bg-warning-subtle text-warning{% else %}bg-success-subtle text-success{% endif %}">
+                                        {{ prediction.probability_percent|floatformat:0 }}%
+                                    </span>
+                                {% else %}<span class="badge bg-light text-muted border">Pending (≥10 samples)</span>{% endif %}
+                            </td>
+                            <td class="text-end font-monospace fw-semibold">
+                                {% if prediction.predicted_value != None %}
+                                    {{ prediction.predicted_value }} {{ regression_unit }}
+                                {% else %}<span class="text-muted">Not available</span>{% endif %}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="7" class="text-center text-muted py-4">
+                                No eligible, classified component histories are available.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
         </div>
     </section>
 
-    <p class="small text-muted mt-3">
-        Training uses consecutive failures for the same asset and component. Events without a full 30-day observation window are excluded from classifier labels. Seasonal features include a June-September monsoon indicator. Models are retrained from the uploaded history when this page loads; predictions require sufficient examples of both outcomes. Scores are model estimates, not calibrated reliability guarantees; validate them on held-out history before using them for operational decisions.
+    <p class="small text-muted mt-2">
+        Training uses consecutive failures for the same asset and component. Events without a full 30-day observation window are excluded from classifier labels. Seasonal features include a June–September monsoon indicator. Scores are model estimates, not calibrated reliability guarantees; validate them on held-out history before operational decisions.
     </p>
 </div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const form = document.getElementById("spaFiltersForm");
+    if (!form) return;
+    form.querySelectorAll(".js-spa-autosubmit").forEach(function (selectEl) {
+        selectEl.addEventListener("change", function () {
+            if (typeof form.requestSubmit === "function") {
+                form.requestSubmit();
+            } else {
+                form.submit();
+            }
+        });
+    });
+});
+</script>
 {% endblock %}

@@ -18,36 +18,61 @@
 </style>
 
 <section class="mb-4" aria-labelledby="predictiveVisualizationsTitle">
-    <h2 id="predictiveVisualizationsTitle" class="h5 fw-bold mb-3">
-        {% if energy_type == "solar" %}Solar fleet risk and expected impact{% else %}Fleet risk and expected impact{% endif %}
-    </h2>
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+        <h5 id="predictiveVisualizationsTitle" class="fw-bold text-dark mb-0">
+            {% if energy_type == "solar" %}Solar fleet risk and expected impact{% else %}Fleet risk and expected impact{% endif %}
+        </h5>
+        <small class="text-muted">Risk distribution, subsystem exposure, site matrix &amp; downtime scenario</small>
+    </div>
     <div class="row g-4 mb-4">
         <div class="col-xl-5">
-            <div class="card shadow-sm h-100">
-                <div class="card-body">
-                    <h3 class="h6 fw-bold">{% if energy_type == "solar" %}Solar fleet risk distribution{% else %}Fleet failure-risk distribution{% endif %}</h3>
+            <div class="{% if energy_type == 'solar' %}visual-card h-100 mb-0{% else %}card shadow-sm h-100{% endif %}">
+                {% if energy_type == "solar" %}
+                <div class="visual-card-header d-flex justify-content-between align-items-center gap-2">
+                    <div>
+                        <h6 class="fw-bold text-dark mb-0">Solar fleet risk distribution</h6>
+                        <small class="text-muted">Scored component states by 30-day probability</small>
+                    </div>
+                    <span class="badge bg-danger-subtle text-danger px-2 py-1 fw-bold">Tiers</span>
+                </div>
+                {% endif %}
+                <div class="card-body p-3">
+                    {% if energy_type != "solar" %}
+                    <h3 class="h6 fw-bold">Fleet failure-risk distribution</h3>
                     <p class="small text-muted">Scored component states by estimated 30-day repeat-failure probability.</p>
+                    {% endif %}
                     {% if predictive_visualizations.risk_scored_count %}
                     <div class="predictive-chart-frame">
                         <canvas id="predictiveRiskDistribution" aria-label="Fleet failure-risk distribution"></canvas>
                     </div>
                     {% else %}
-                    <p class="text-muted mb-0">Risk distribution is unavailable until the classifier has sufficient labeled history.</p>
+                    <div class="rounded-4 bg-light-subtle border p-3 text-muted small mb-0">Risk distribution is unavailable until the classifier has sufficient labeled history.</div>
                     {% endif %}
                 </div>
             </div>
         </div>
         <div class="col-xl-7">
-            <div class="card shadow-sm h-100">
-                <div class="card-body">
-                    <h3 class="h6 fw-bold">{% if energy_type == "solar" %}30-day expected failures by subsystem{% else %}Expected repeat failures by subsystem{% endif %}</h3>
+            <div class="{% if energy_type == 'solar' %}visual-card h-100 mb-0{% else %}card shadow-sm h-100{% endif %}">
+                {% if energy_type == "solar" %}
+                <div class="visual-card-header d-flex justify-content-between align-items-center gap-2">
+                    <div>
+                        <h6 class="fw-bold text-dark mb-0">30-day expected failures by subsystem</h6>
+                        <small class="text-muted">Sum of component 30-day probabilities across subsystems</small>
+                    </div>
+                    <span class="badge bg-primary-subtle text-primary px-2 py-1 fw-bold">Subsystem</span>
+                </div>
+                {% endif %}
+                <div class="card-body p-3">
+                    {% if energy_type != "solar" %}
+                    <h3 class="h6 fw-bold">Expected repeat failures by subsystem</h3>
                     <p class="small text-muted">Sum of component 30-day probabilities; values are expected events, not whole-number counts.</p>
+                    {% endif %}
                     {% if predictive_visualizations.subsystem_ranking %}
                     <div class="predictive-chart-frame">
                         <canvas id="predictiveSubsystemRanking" aria-label="Expected 30-day repeat failures by subsystem"></canvas>
                     </div>
                     {% else %}
-                    <p class="text-muted mb-0">Subsystem ranking is unavailable until risk scores are available.</p>
+                    <div class="rounded-4 bg-light-subtle border p-3 text-muted small mb-0">Subsystem ranking is unavailable until risk scores are available.</div>
                     {% endif %}
                 </div>
             </div>
@@ -56,10 +81,21 @@
 
     <div class="row g-4">
         <div class="col-xl-7">
-            <div class="card shadow-sm h-100">
-                <div class="card-body">
+            <div class="{% if energy_type == 'solar' %}visual-card h-100 mb-0{% else %}card shadow-sm h-100{% endif %}">
+                {% if energy_type == "solar" %}
+                <div class="visual-card-header d-flex justify-content-between align-items-center gap-2">
+                    <div>
+                        <h6 class="fw-bold text-dark mb-0">Site-level risk heatmap</h6>
+                        <small class="text-muted">Scored component states per tier ranked by high-risk count</small>
+                    </div>
+                    <span class="badge bg-warning-subtle text-warning px-2 py-1 fw-bold">Site Matrix</span>
+                </div>
+                {% endif %}
+                <div class="card-body p-3">
+                    {% if energy_type != "solar" %}
                     <h3 class="h6 fw-bold">Site-level risk heatmap</h3>
                     <p class="small text-muted">Number of scored component states per probability tier. Sites are ranked by high-risk count.</p>
+                    {% endif %}
                     {% if predictive_visualizations.site_heatmap %}
                     <div class="table-responsive">
                         <table class="table table-sm table-bordered align-middle predictive-heatmap mb-0">
@@ -86,24 +122,35 @@
                         </table>
                     </div>
                     {% else %}
-                    <p class="text-muted mb-0">Site risk is unavailable until risk scores and site labels are available.</p>
+                    <div class="rounded-4 bg-light-subtle border p-3 text-muted small mb-0">Site risk is unavailable until risk scores and site labels are available.</div>
                     {% endif %}
                 </div>
             </div>
         </div>
         <div class="col-xl-5">
-            <div class="card shadow-sm h-100">
-                <div class="card-body">
+            <div class="{% if energy_type == 'solar' %}visual-card h-100 mb-0{% else %}card shadow-sm h-100{% endif %}">
+                {% if energy_type == "solar" %}
+                <div class="visual-card-header d-flex justify-content-between align-items-center gap-2">
+                    <div>
+                        <h6 class="fw-bold text-dark mb-0">Quarterly downtime run-rate scenario</h6>
+                        <small class="text-muted">Projected equipment repair downtime hours</small>
+                    </div>
+                    <span class="badge bg-info-subtle text-info px-2 py-1 fw-bold">Run-rate</span>
+                </div>
+                {% endif %}
+                <div class="card-body p-3">
+                    {% if energy_type != "solar" %}
                     <h3 class="h6 fw-bold">Quarterly downtime run-rate scenario</h3>
                     <p class="small text-muted mb-2">{{ predictive_visualizations.downtime_basis }}</p>
+                    {% endif %}
                     {% if predictive_visualizations.downtime_timeline.available %}
                     <div class="predictive-chart-frame">
                         <canvas id="predictiveDowntimeTimeline" aria-label="Quarterly expected repair downtime run-rate"></canvas>
                     </div>
                     {% else %}
-                    <p class="text-muted mb-0">Downtime estimate is unavailable because the repair-time regressor does not have enough paired history.</p>
+                    <div class="rounded-4 bg-light-subtle border p-3 text-muted small mb-0">Downtime estimate is unavailable because the repair-time regressor does not have enough paired history.</div>
                     {% endif %}
-                    <p class="small text-muted mt-2 mb-0">Hours represent estimated equipment repair downtime, not lost generation hours or energy.</p>
+                    <p class="small text-muted mt-2 mb-0">{{ predictive_visualizations.downtime_basis }} Hours represent estimated equipment repair downtime, not lost generation hours or energy.</p>
                 </div>
             </div>
         </div>
@@ -162,8 +209,11 @@ document.addEventListener("DOMContentLoaded", function () {
                 datasets: [{
                     label: "Expected failures in 30 days",
                     data: subsystems.map((item) => item.expected_failures),
-                    backgroundColor: "#3178c6",
-                    borderRadius: 5
+                    backgroundColor: "#818cf8",
+                    borderWidth: 0,
+                    borderRadius: 10,
+                    borderSkipped: false,
+                    maxBarThickness: 28
                 }]
             },
             options: {
@@ -188,8 +238,11 @@ document.addEventListener("DOMContentLoaded", function () {
                 datasets: [{
                     label: "Expected repair downtime (hours)",
                     data: downtime.values || [],
-                    backgroundColor: "#ef9b36",
-                    borderRadius: 5
+                    backgroundColor: "#fbbf24",
+                    borderWidth: 0,
+                    borderRadius: 10,
+                    borderSkipped: false,
+                    maxBarThickness: 44
                 }]
             },
             options: {

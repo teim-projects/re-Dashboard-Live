@@ -4691,7 +4691,7 @@ def _breakdown_analysis(
             username,
             cache_source_tables,
             (
-                "breakdown-dashboard-v7-provider-table-source",
+                "breakdown-dashboard-v7-provider-table-source-solar-live-rds-v1",
                 energy_type,
                 btype,
                 tuple(sorted(
@@ -4755,7 +4755,7 @@ def _breakdown_analysis(
                 "management-visualizations-v1:component-display-v1:"
                 "scope-filters-v1:dual-regression-v1:"
                 "prescriptive-visualizations-v1:provider-history-v1:"
-                "solar-live-risk-30d-v1:solar-equipment-unit-v1"
+                "solar-live-risk-30d-v1:solar-equipment-unit-v1:solar-live-rds-v1"
                 if energy_type == "solar"
                 else (
                     f"{btype}:provider-table-source-v2:"
@@ -4932,6 +4932,43 @@ def _breakdown_analysis(
                         table_df["system_name"] = [m.system_name for m in matched]
                         table_df["subsystem_name"] = [m.subsystem_name for m in matched]
                         table_df["standard_component"] = [m.standard_component for m in matched]
+                    except Exception:
+                        pass
+            if (
+                energy_type == "solar"
+                and not table_df.empty
+                and "breakdown_remarks" in table_df.columns
+            ):
+                rds_series = (
+                    table_df["rds_code"].fillna("").astype(str).str.strip().str.lower()
+                    if "rds_code" in table_df.columns
+                    else pd.Series("", index=table_df.index)
+                )
+                needs_rds_mask = rds_series.isin({
+                    "", "uncategorized", "uncategorised", "unknown",
+                    "unmapped", "unclassified", "none", "nan",
+                })
+                remarks_series = table_df["breakdown_remarks"].fillna("").astype(str).str.strip()
+                match_mask = needs_rds_mask & (remarks_series != "")
+                if match_mask.any():
+                    try:
+                        from accounts.breakdown_classification import build_catalog_matcher
+                        matcher = build_catalog_matcher(None, energy_type="solar")
+                        matched_rows = [
+                            matcher(remark)[0]
+                            for remark in remarks_series.loc[match_mask]
+                        ]
+                        for col_name, attr_name in (
+                            ("rds_code", "rds_code"),
+                            ("system_name", "system_name"),
+                            ("subsystem_name", "subsystem_name"),
+                            ("standard_component", "standard_component"),
+                        ):
+                            if col_name not in table_df.columns:
+                                table_df[col_name] = pd.NA
+                            table_df.loc[match_mask, col_name] = [
+                                getattr(m, attr_name) for m in matched_rows
+                            ]
                     except Exception:
                         pass
             if table_df.empty:
