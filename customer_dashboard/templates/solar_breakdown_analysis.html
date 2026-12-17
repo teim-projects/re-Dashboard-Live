@@ -2,6 +2,38 @@
 {% load custom_filters %}
 {% block title %}{% if request.resolver_match.url_name == "recurrence_risk" %}Recurrence Risk{% else %}Smart Breakdown Intelligence{% endif %}{% endblock %}
 
+{% block style_css %}
+{% include "includes/solar_theme_css.html" %}
+<style>
+  .sba-hero-card {
+    background: linear-gradient(135deg, #ffffff 0%, #fff7ed 48%, #f0f9ff 100%);
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    padding: 1.35rem 1.65rem;
+    margin-bottom: 1.25rem;
+    box-shadow: 0 8px 24px -6px rgba(99, 102, 241, 0.08);
+  }
+  .sba-kpi-accent { position: relative; }
+  .sba-kpi-accent::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 4px; border-radius: 16px 16px 0 0; }
+  .sba-acc-rose::before { background: linear-gradient(90deg, #fda4af, #fb7185); }
+  .sba-acc-amber::before { background: linear-gradient(90deg, #fcd34d, #fbbf24); }
+  .sba-acc-indigo::before { background: linear-gradient(90deg, #a5b4fc, #818cf8); }
+  .sba-acc-mint::before { background: linear-gradient(90deg, #6ee7b7, #34d399); }
+  .sba-stat-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    font-size: 0.85rem;
+    color: #475569;
+  }
+  .sba-stat-pill strong { color: #0f172a; font-weight: 700; }
+</style>
+{% endblock %}
+
 {% block content %}
 
 <!-- Load FontAwesome for icons -->
@@ -10,17 +42,38 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 {% include "analysis_filter_styles.html" %}
 
-<div class="container-fluid py-4" style="font-family: 'Inter', sans-serif; margin-top: 60px;" >
+<div class="container-fluid solar-page-wrap">
+
+    <!-- HERO HEADER -->
+    <div class="sba-hero-card">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <div class="d-flex align-items-center gap-2 mb-1">
+            <span class="badge bg-primary-subtle text-primary fw-bold px-2 py-1" style="font-size: 11px;">
+              <i class="fa-solid fa-solar-panel me-1"></i> SOLAR BREAKDOWN INTELLIGENCE
+            </span>
+            <span class="text-muted small">Diagnostics &amp; Outage Exposure</span>
+          </div>
+          <h3 class="fw-bold text-dark mt-1 mb-1">Breakdown Analysis</h3>
+          <p class="text-muted small mb-0">Component outage impact, weather breakdown patterns, energy loss &amp; equipment timeline</p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{% url 'solar_recurrence_risk' %}" class="btn btn-sm btn-outline-dark rounded-pill px-3 fw-semibold">
+            <i class="fa-solid fa-triangle-exclamation me-1"></i> Recurrence Risk
+          </a>
+          <a href="{% url 'solar_predictive_analysis' %}" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+            <i class="fa-solid fa-chart-line me-1"></i> Predictive
+          </a>
+          <a href="{% url 'solar_prescriptive_analysis' %}" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-semibold">
+            <i class="fa-solid fa-wand-magic-sparkles me-1"></i> Prescriptive
+          </a>
+        </div>
+      </div>
+    </div>
 
     {% if error_msg %}
-    <div class="alert alert-warning" role="alert">{{ error_msg }}</div>
+    <div class="alert alert-warning rounded-4 border shadow-sm" role="alert">{{ error_msg }}</div>
     {% endif %}
-
-    <!-- PAGE TITLE -->
-    <!-- <h1 class="fw-bold text-center mb-2 page-title" style="color:#2c3e50;">Smart Breakdown Intelligence</h1>
-    <p class="text-center text-muted mb-5 page-subtitle">
-        ML-powered repetitive breakdown detection & severity classification
-    </p> -->
 
 <!-- ============================
      MODERN FILTER SECTION
@@ -131,23 +184,37 @@ document.addEventListener("DOMContentLoaded", function () {
 </script>
 
 {% if btype != "recurrence" %}
-<div class="row g-4 mb-4">
+<div class="row g-3 mb-4">
     <div class="col-md-6">
-        <div class="kpi-card">
-            <div class="icon-wrapper" style="background:#f59e0b;">
-                <i class="fa-solid fa-screwdriver-wrench"></i>
+        <div class="kpi-card sba-kpi-accent sba-acc-amber">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="text-muted small fw-bold text-uppercase d-block mb-1">Mean Time to Repair (MTTR)</span>
+                    <h3 class="fw-bold text-dark mb-0 font-monospace">
+                        {{ management_kpis.mean_time_to_repair_hours|default_if_none:"N/A" }}{% if management_kpis.mean_time_to_repair_hours != None %} hrs{% endif %}
+                    </h3>
+                    <small class="text-muted fw-semibold mt-1 d-block">Average outage recovery duration</small>
+                </div>
+                <div class="kpi-icon-bubble bg-warning-subtle text-warning">
+                    <i class="fa-solid fa-screwdriver-wrench"></i>
+                </div>
             </div>
-            <h3>{{ management_kpis.mean_time_to_repair_hours|default_if_none:"N/A" }}{% if management_kpis.mean_time_to_repair_hours != None %} hrs{% endif %}</h3>
-            <p>Mean Time to Repair (MTTR)</p>
         </div>
     </div>
     <div class="col-md-6">
-        <div class="kpi-card">
-            <div class="icon-wrapper purple">
-                <i class="fa-solid fa-clock-rotate-left"></i>
+        <div class="kpi-card sba-kpi-accent sba-acc-indigo">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <span class="text-muted small fw-bold text-uppercase d-block mb-1">Mean Time Between Failures (MTBF)</span>
+                    <h3 class="fw-bold text-dark mb-0 font-monospace">
+                        {{ management_kpis.mean_time_between_failures_days|default_if_none:"N/A" }}{% if management_kpis.mean_time_between_failures_days != None %} days{% endif %}
+                    </h3>
+                    <small class="text-muted fw-semibold mt-1 d-block">Average interval between breakdown episodes</small>
+                </div>
+                <div class="kpi-icon-bubble bg-primary-subtle text-primary">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                </div>
             </div>
-            <h3>{{ management_kpis.mean_time_between_failures_days|default_if_none:"N/A" }}{% if management_kpis.mean_time_between_failures_days != None %} days{% endif %}</h3>
-            <p>Mean Time Between Failures (MTBF)</p>
         </div>
     </div>
 </div>

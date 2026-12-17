@@ -7,11 +7,11 @@
     .solar-chart-frame {
         position: relative;
         width: 100%;
-        height: 320px;
+        height: 330px;
     }
 
     .solar-chart-frame--tall {
-        height: 380px;
+        height: 350px;
     }
 </style>
 
@@ -215,35 +215,81 @@
     </div>
 </section>
 {% else %}
-<section class="card shadow-sm mb-4">
-    <div class="card-header bg-white">
-        <h2 class="h5 mb-0">Solar breakdown details</h2>
-    </div>
-    <div class="card-body">
-        <div class="row g-4 mb-4">
-            <div class="col-xl-6">
-                <h3 class="h6 fw-bold">Breakdowns by weather and component</h3>
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+    <h5 class="fw-bold text-dark mb-0">Solar breakdown details</h5>
+    <small class="text-muted">Weather patterns, energy loss, equipment impact &amp; outage timeline</small>
+</div>
+<!-- CHARTS ROW 1: WEATHER & COMPONENT BREAKDOWNS + LOST ENERGY -->
+<div class="row g-4 mb-4">
+    <div class="col-xl-6">
+        <div class="visual-card h-100 mb-0">
+            <div class="visual-card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="fw-bold text-dark mb-0">Breakdowns by Weather &amp; Component</h5>
+                    <small class="text-muted">Event counts grouped across recorded weather conditions</small>
+                </div>
+                <span class="badge bg-primary-subtle text-primary px-3 py-1 fw-bold">Counts</span>
+            </div>
+            <div class="card-body p-3">
                 <div class="solar-chart-frame">
                     <canvas id="solarWeatherFaultCount" aria-label="Solar breakdown count by weather and component"></canvas>
                 </div>
             </div>
-            <div class="col-xl-6">
-                <h3 class="h6 fw-bold">Lost energy by weather and component</h3>
+        </div>
+    </div>
+    <div class="col-xl-6">
+        <div class="visual-card h-100 mb-0">
+            <div class="visual-card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="fw-bold text-dark mb-0">Lost Energy by Weather &amp; Component</h5>
+                    <small class="text-muted">Estimated MWh loss across recorded weather conditions</small>
+                </div>
+                <span class="badge bg-success-subtle text-success px-3 py-1 fw-bold">MWh Loss</span>
+            </div>
+            <div class="card-body p-3">
                 <div class="solar-chart-frame">
                     <canvas id="solarWeatherLostMwh" aria-label="Solar lost energy by weather and component"></canvas>
                 </div>
             </div>
         </div>
-        <h3 class="h6 fw-bold">Lost energy and downtime by equipment</h3>
-        <div class="solar-chart-frame solar-chart-frame--tall">
-            <canvas id="solarComponentPareto" aria-label="Solar lost energy and downtime by equipment"></canvas>
-        </div>
-        <h3 class="h6 fw-bold mt-4">Outage timeline</h3>
-        <div class="solar-chart-frame solar-chart-frame--tall">
-            <canvas id="solarOutageTimeline" aria-label="Solar outage timeline"></canvas>
+    </div>
+</div>
+
+<!-- CHARTS ROW 2: EQUIPMENT PARETO + OUTAGE TIMELINE -->
+<div class="row g-4 mb-0">
+    <div class="col-xl-6">
+        <div class="visual-card h-100 mb-0">
+            <div class="visual-card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="fw-bold text-dark mb-0">Lost Energy &amp; Downtime by Equipment</h5>
+                    <small class="text-muted">Combined MWh lost (bar) and downtime hours (line)</small>
+                </div>
+                <span class="badge bg-warning-subtle text-warning px-3 py-1 fw-bold">Equipment Impact</span>
+            </div>
+            <div class="card-body p-3">
+                <div class="solar-chart-frame solar-chart-frame--tall">
+                    <canvas id="solarComponentPareto" aria-label="Solar lost energy and downtime by equipment"></canvas>
+                </div>
+            </div>
         </div>
     </div>
-</section>
+    <div class="col-xl-6">
+        <div class="visual-card h-100 mb-0">
+            <div class="visual-card-header d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="fw-bold text-dark mb-0">Outage Timeline</h5>
+                    <small class="text-muted">Chronological outage occurrences by category</small>
+                </div>
+                <span class="badge bg-danger-subtle text-danger px-3 py-1 fw-bold">Timeline</span>
+            </div>
+            <div class="card-body p-3">
+                <div class="solar-chart-frame solar-chart-frame--tall">
+                    <canvas id="solarOutageTimeline" aria-label="Solar outage timeline"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
 {% endif %}
 
 <script>
@@ -251,12 +297,19 @@ document.addEventListener("DOMContentLoaded", function () {
     const dataElement = document.getElementById("solar-visualizations-data");
     if (!dataElement || typeof Chart === "undefined") return;
     const solar = JSON.parse(dataElement.textContent || "{}");
-    const palette = ["#3178c6", "#ef9b36", "#39a875", "#8a70c4"];
+    const palette = ["#818cf8", "#fbbf24", "#34d399", "#fda4af", "#38bdf8", "#a78bfa"];
+    const gridStyle = { color: "#f1f5f9" };
+    const tickStyle = { color: "#64748b", font: { size: 11, weight: "600" } };
     const commonOptions = {
         responsive: true,
         maintainAspectRatio: false,
         animation: false,
-        plugins: { legend: { position: "bottom" } }
+        plugins: {
+            legend: {
+                position: "bottom",
+                labels: { usePointStyle: true, boxWidth: 10, padding: 14, color: "#475569", font: { size: 11, weight: "600" } }
+            }
+        }
     };
     const makeChart = (id, config) => {
         const element = document.getElementById(id);
@@ -271,7 +324,9 @@ document.addEventListener("DOMContentLoaded", function () {
         const stackedDatasets = (field) => systems.map((system, index) => ({
             label: system.label,
             data: system[field],
-            backgroundColor: palette[index % palette.length]
+            backgroundColor: palette[index % palette.length],
+            borderRadius: 6,
+            maxBarThickness: 46
         }));
         makeChart("solarWeatherFaultCount", {
             type: "bar",
@@ -279,8 +334,8 @@ document.addEventListener("DOMContentLoaded", function () {
             options: {
                 ...commonOptions,
                 scales: {
-                    x: { stacked: true, title: { display: true, text: "Weather condition" } },
-                    y: { stacked: true, beginAtZero: true, title: { display: true, text: "Breakdowns" } }
+                    x: { stacked: true, grid: { display: false }, ticks: tickStyle, title: { display: true, text: "Weather condition", color: "#64748b" } },
+                    y: { stacked: true, beginAtZero: true, grid: gridStyle, ticks: { ...tickStyle, precision: 0 }, title: { display: true, text: "Breakdowns", color: "#64748b" } }
                 }
             }
         });
@@ -290,8 +345,8 @@ document.addEventListener("DOMContentLoaded", function () {
             options: {
                 ...commonOptions,
                 scales: {
-                    x: { stacked: true, title: { display: true, text: "Weather condition" } },
-                    y: { stacked: true, beginAtZero: true, title: { display: true, text: "Lost energy (MWh)" } }
+                    x: { stacked: true, grid: { display: false }, ticks: tickStyle, title: { display: true, text: "Weather condition", color: "#64748b" } },
+                    y: { stacked: true, beginAtZero: true, grid: gridStyle, ticks: tickStyle, title: { display: true, text: "Lost energy (MWh)", color: "#64748b" } }
                 }
             }
         });
@@ -301,26 +356,49 @@ document.addEventListener("DOMContentLoaded", function () {
             data: {
                 labels: pareto.map((item) => item.label),
                 datasets: [
-                    { label: "Lost energy (MWh)", data: pareto.map((item) => item.lost_mwh), backgroundColor: "#3178c6", xAxisID: "x" },
-                    { type: "line", label: "Downtime (hours)", data: pareto.map((item) => item.equipment_downtime_hrs), borderColor: "#ef9b36", backgroundColor: "#ef9b36", xAxisID: "xDowntime" }
+                    {
+                        label: "Lost energy (MWh)",
+                        data: pareto.map((item) => item.lost_mwh),
+                        backgroundColor: "rgba(129, 140, 248, 0.78)",
+                        borderColor: "#818cf8",
+                        borderWidth: 1,
+                        borderRadius: 8,
+                        maxBarThickness: 36,
+                        xAxisID: "x"
+                    },
+                    {
+                        type: "line",
+                        label: "Downtime (hours)",
+                        data: pareto.map((item) => item.equipment_downtime_hrs),
+                        borderColor: "#fbbf24",
+                        backgroundColor: "#fef3c7",
+                        pointBackgroundColor: "#ffffff",
+                        pointBorderColor: "#f59e0b",
+                        pointBorderWidth: 2,
+                        pointRadius: 5,
+                        borderWidth: 2.5,
+                        tension: 0.3,
+                        xAxisID: "xDowntime"
+                    }
                 ]
             },
             options: {
                 ...commonOptions,
                 indexAxis: "y",
                 scales: {
-                    x: { beginAtZero: true, title: { display: true, text: "Lost energy (MWh)" } },
-                    xDowntime: { type: "linear", position: "top", beginAtZero: true, title: { display: true, text: "Downtime (hours)" }, grid: { drawOnChartArea: false } }
+                    x: { beginAtZero: true, grid: gridStyle, ticks: tickStyle, title: { display: true, text: "Lost energy (MWh)", color: "#64748b" } },
+                    y: { grid: { display: false }, ticks: tickStyle },
+                    xDowntime: { type: "linear", position: "top", beginAtZero: true, ticks: tickStyle, title: { display: true, text: "Downtime (hours)", color: "#64748b" }, grid: { drawOnChartArea: false } }
                 }
             }
         });
         const timeline = solar.breakdown.outage_timeline || [];
         const categories = ["FORCED_MAJOR", "UNSCHEDULED", "EXTERNAL_FORCE_MAJEURE", "SCHEDULED"];
         const categoryColors = {
-            FORCED_MAJOR: "#dc3545",
-            UNSCHEDULED: "#ef9b36",
-            EXTERNAL_FORCE_MAJEURE: "#6c8ebf",
-            SCHEDULED: "#39a875"
+            FORCED_MAJOR: "#fda4af",
+            UNSCHEDULED: "#fcd34d",
+            EXTERNAL_FORCE_MAJEURE: "#93c5fd",
+            SCHEDULED: "#6ee7b7"
         };
         const timelineTimestamps = timeline.flatMap((item) => [
             new Date(item.start_date + "T00:00:00").getTime(),
@@ -336,8 +414,9 @@ document.addEventListener("DOMContentLoaded", function () {
                 SCHEDULED: "Scheduled outage"
             }[category],
             backgroundColor: categoryColors[category],
-            minBarLength: 8,
-            maxBarThickness: 28,
+            borderRadius: 6,
+            minBarLength: 10,
+            maxBarThickness: 24,
             data: timeline.filter((item) => item.event_category === category).map((item) => ({
                 x: [
                     new Date(item.start_date + "T00:00:00").getTime(),
@@ -359,10 +438,11 @@ document.addEventListener("DOMContentLoaded", function () {
                     x: {
                         type: "linear",
                         beginAtZero: false,
+                        grid: gridStyle,
                         ...(timelineMin !== undefined ? { min: timelineMin, max: timelineMax } : {}),
-                        ticks: { callback: (value) => new Date(value).toLocaleDateString() }
+                        ticks: { ...tickStyle, maxTicksLimit: 6, callback: (value) => new Date(value).toLocaleDateString() }
                     },
-                    y: { type: "category" }
+                    y: { type: "category", grid: { display: false }, ticks: tickStyle }
                 },
                 plugins: {
                     ...commonOptions.plugins,
