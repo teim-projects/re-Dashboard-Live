@@ -11,7 +11,7 @@
     }
 
     .solar-chart-frame--tall {
-        height: 350px;
+        height: 520px;
     }
 </style>
 
@@ -388,6 +388,13 @@ document.addEventListener("DOMContentLoaded", function () {
             }
         });
         const pareto = solar.breakdown.component_pareto || [];
+        const timeline = solar.breakdown.outage_timeline || [];
+        const uniqueTimelineLabels = new Set(timeline.map((item) => item.label).filter(Boolean));
+        const tallRows = Math.max(pareto.length, uniqueTimelineLabels.size);
+        const tallHeightPx = Math.max(520, Math.min(820, tallRows * 28 + 130));
+        document.querySelectorAll(".solar-chart-frame--tall").forEach((frame) => {
+            frame.style.height = tallHeightPx + "px";
+        });
         makeChart("solarComponentPareto", {
             type: "bar",
             data: {
@@ -424,12 +431,11 @@ document.addEventListener("DOMContentLoaded", function () {
                 indexAxis: "y",
                 scales: {
                     x: { beginAtZero: true, grid: gridStyle, ticks: tickStyle, title: { display: true, text: "Lost energy (MWh)", color: "#64748b" } },
-                    y: { grid: { display: false }, ticks: tickStyle },
+                    y: { grid: { display: false }, ticks: { ...tickStyle, autoSkip: false } },
                     xDowntime: { type: "linear", position: "top", beginAtZero: true, ticks: tickStyle, title: { display: true, text: "Downtime (hours)", color: "#64748b" }, grid: { drawOnChartArea: false } }
                 }
             }
         });
-        const timeline = solar.breakdown.outage_timeline || [];
         const categories = ["FORCED_MAJOR", "UNSCHEDULED", "EXTERNAL_FORCE_MAJEURE", "SCHEDULED"];
         const categoryColors = {
             FORCED_MAJOR: "#ffb3ba",
@@ -481,7 +487,7 @@ document.addEventListener("DOMContentLoaded", function () {
                         ...(timelineMin !== undefined ? { min: timelineMin, max: timelineMax } : {}),
                         ticks: { ...tickStyle, maxTicksLimit: 6, callback: (value) => new Date(value).toLocaleDateString() }
                     },
-                    y: { type: "category", grid: { display: false }, ticks: tickStyle }
+                    y: { type: "category", grid: { display: false }, ticks: { ...tickStyle, autoSkip: false } }
                 },
                 plugins: {
                     ...commonOptions.plugins,
