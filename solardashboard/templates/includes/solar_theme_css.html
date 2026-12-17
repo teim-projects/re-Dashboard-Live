@@ -86,6 +86,60 @@
     color: #ffffff;
     border-color: #0f172a;
   }
+  /* Unified Chart Segmented Switcher across all Solar charts */
+  .solar-seg-switch,
+  .dt-mode-switch,
+  .ob-mode-switch,
+  .pivot-pill-group {
+    display: inline-flex;
+    align-items: center;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    padding: 3px;
+    border-radius: 10px;
+    gap: 2px;
+  }
+  .solar-seg-btn,
+  .dt-mode-btn,
+  .ob-mode-btn,
+  .pivot-pill-btn {
+    border: none !important;
+    background: transparent !important;
+    color: #64748b !important;
+    font-size: 0.76rem !important;
+    font-weight: 700 !important;
+    line-height: 1.25;
+    padding: 5px 11px !important;
+    border-radius: 8px !important;
+    cursor: pointer;
+    box-shadow: none !important;
+    outline: none !important;
+    transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    white-space: nowrap;
+  }
+  .solar-seg-btn:hover,
+  .dt-mode-btn:hover,
+  .ob-mode-btn:hover,
+  .pivot-pill-btn:hover {
+    color: #1e293b !important;
+    background: rgba(255, 255, 255, 0.55) !important;
+  }
+  .solar-seg-btn:focus,
+  .solar-seg-btn:focus-visible,
+  .dt-mode-btn:focus,
+  .ob-mode-btn:focus,
+  .pivot-pill-btn:focus {
+    outline: none !important;
+    box-shadow: 0 0 0 2px rgba(148, 163, 255, 0.35) !important;
+  }
+  .solar-seg-btn.active,
+  .dt-mode-btn.active,
+  .ob-mode-btn.active,
+  .pivot-pill-btn.active {
+    background: #ffffff !important;
+    color: #4f46e5 !important;
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1) !important;
+  }
   .quick-link-card {
     background: #ffffff;
     border: 1px solid #e2e8f0;
