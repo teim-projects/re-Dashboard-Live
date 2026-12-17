@@ -36,6 +36,33 @@
     border-color: #93c5fd !important;
     color: #1d4ed8 !important;
   }
+  .sba-kpi-compact {
+    padding: 0.95rem 1rem !important;
+  }
+  .sba-kpi-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: #64748b;
+    line-height: 1.25;
+  }
+  .sba-kpi-value {
+    font-size: 1.32rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .sba-kpi-sub {
+    font-size: 0.76rem;
+    line-height: 1.25;
+  }
+  .sba-kpi-icon {
+    width: 34px !important;
+    height: 34px !important;
+    border-radius: 10px !important;
+    font-size: 0.9rem !important;
+    flex: 0 0 34px;
+  }
 </style>
 {% endblock %}
 
@@ -410,6 +437,7 @@ document.addEventListener("DOMContentLoaded", function () {
 </script>
 
 {% if btype != "recurrence" %}
+{% if energy_type != "solar" or not solar_summary %}
 <div class="row g-3 mb-4">
     <div class="col-md-6">
         <div class="kpi-card sba-kpi-accent sba-acc-amber">
@@ -444,6 +472,7 @@ document.addEventListener("DOMContentLoaded", function () {
         </div>
     </div>
 </div>
+{% endif %}
 {% endif %}
 
 

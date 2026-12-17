@@ -3,54 +3,78 @@
     <h5 class="fw-bold text-dark mb-0">Solar breakdown summary</h5>
     <small class="text-muted">Fleet downtime, energy loss &amp; component impact overview</small>
 </div>
-<!-- 4-CARD KPI DECK -->
+<!-- 6-CARD TOP KPI DECK (Summary + MTTR & MTBF) -->
 <div class="row g-3 mb-4">
-    <div class="col-sm-6 col-xl-3">
-        <div class="kpi-card sba-kpi-accent sba-acc-indigo">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="text-muted small fw-bold text-uppercase">Equipment Downtime</span>
-                <div class="kpi-icon-bubble bg-primary-subtle text-primary"><i class="fa-solid fa-clock"></i></div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card sba-kpi-accent sba-acc-indigo sba-kpi-compact h-100">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <span class="sba-kpi-label">Equipment Downtime</span>
+                <div class="kpi-icon-bubble sba-kpi-icon bg-primary-subtle text-primary"><i class="fa-solid fa-clock"></i></div>
             </div>
-            <h3 class="fw-bold text-dark mb-0 font-monospace">
-                {% if solar_summary.kpis.actual_equipment_hrs != None %}{{ solar_summary.kpis.actual_equipment_hrs|floatformat:2 }} hrs{% else %}Unavailable{% endif %}
-            </h3>
-            <small class="text-muted fw-semibold mt-1 d-block">Actual equipment outage hours</small>
+            <h4 class="sba-kpi-value text-dark mb-1 font-monospace">
+                {% if solar_summary.kpis.actual_equipment_hrs != None %}{{ solar_summary.kpis.actual_equipment_hrs|floatformat:2 }} hrs{% else %}N/A{% endif %}
+            </h4>
+            <small class="text-muted fw-semibold d-block sba-kpi-sub">Actual outage hours</small>
         </div>
     </div>
-    <div class="col-sm-6 col-xl-3">
-        <div class="kpi-card sba-kpi-accent sba-acc-amber">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="text-muted small fw-bold text-uppercase">Plant Capacity Downtime</span>
-                <div class="kpi-icon-bubble bg-warning-subtle text-warning"><i class="fa-solid fa-hourglass-half"></i></div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card sba-kpi-accent sba-acc-amber sba-kpi-compact h-100">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <span class="sba-kpi-label">Plant Capacity Downtime</span>
+                <div class="kpi-icon-bubble sba-kpi-icon bg-warning-subtle text-warning"><i class="fa-solid fa-hourglass-half"></i></div>
             </div>
-            <h3 class="fw-bold text-dark mb-0 font-monospace">
-                {% if solar_summary.kpis.capacity_weighted_hrs != None %}{{ solar_summary.kpis.capacity_weighted_hrs|floatformat:2 }} hrs{% else %}Unavailable{% endif %}
-            </h3>
-            <small class="text-muted fw-semibold mt-1 d-block">Capacity-weighted plant hours</small>
+            <h4 class="sba-kpi-value text-dark mb-1 font-monospace">
+                {% if solar_summary.kpis.capacity_weighted_hrs != None %}{{ solar_summary.kpis.capacity_weighted_hrs|floatformat:2 }} hrs{% else %}N/A{% endif %}
+            </h4>
+            <small class="text-muted fw-semibold d-block sba-kpi-sub">Capacity-weighted hours</small>
         </div>
     </div>
-    <div class="col-sm-6 col-xl-3">
-        <div class="kpi-card sba-kpi-accent sba-acc-mint">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="text-muted small fw-bold text-uppercase">Est. Energy Lost</span>
-                <div class="kpi-icon-bubble bg-success-subtle text-success"><i class="fa-solid fa-bolt-lightning"></i></div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card sba-kpi-accent sba-acc-mint sba-kpi-compact h-100">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <span class="sba-kpi-label">Est. Energy Lost</span>
+                <div class="kpi-icon-bubble sba-kpi-icon bg-success-subtle text-success"><i class="fa-solid fa-bolt-lightning"></i></div>
             </div>
-            <h3 class="fw-bold text-dark mb-0 font-monospace">
-                {% if solar_summary.kpis.estimated_gen_loss_mwh != None %}{{ solar_summary.kpis.estimated_gen_loss_mwh|floatformat:2 }} MWh{% else %}Unavailable{% endif %}
-            </h3>
-            <small class="text-muted fw-semibold mt-1 d-block">{% if solar_summary.kpis.estimated_gen_loss_kwh != None %}{{ solar_summary.kpis.estimated_gen_loss_kwh|floatformat:1 }} kWh{% else %}Unavailable{% endif %} generation impact</small>
+            <h4 class="sba-kpi-value text-dark mb-1 font-monospace">
+                {% if solar_summary.kpis.estimated_gen_loss_mwh != None %}{{ solar_summary.kpis.estimated_gen_loss_mwh|floatformat:2 }} MWh{% else %}N/A{% endif %}
+            </h4>
+            <small class="text-muted fw-semibold d-block sba-kpi-sub">{% if solar_summary.kpis.estimated_gen_loss_kwh != None %}{{ solar_summary.kpis.estimated_gen_loss_kwh|floatformat:1 }} kWh{% else %}N/A{% endif %} impact</small>
         </div>
     </div>
-    <div class="col-sm-6 col-xl-3">
-        <div class="kpi-card sba-kpi-accent sba-acc-rose">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="text-muted small fw-bold text-uppercase">Financial Exposure</span>
-                <div class="kpi-icon-bubble bg-danger-subtle text-danger"><i class="fa-solid fa-indian-rupee-sign"></i></div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card sba-kpi-accent sba-acc-rose sba-kpi-compact h-100">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <span class="sba-kpi-label">Financial Exposure</span>
+                <div class="kpi-icon-bubble sba-kpi-icon bg-danger-subtle text-danger"><i class="fa-solid fa-indian-rupee-sign"></i></div>
             </div>
-            <h3 class="fw-bold text-danger mb-0 font-monospace">
-                {% if solar_summary.kpis.net_billable_exposure_inr != None %}₹{{ solar_summary.kpis.net_billable_exposure_inr|floatformat:0 }}{% else %}Unavailable{% endif %}
-            </h3>
-            <small class="text-muted fw-semibold mt-1 d-block">Net revenue &amp; DSM exposure</small>
+            <h4 class="sba-kpi-value text-danger mb-1 font-monospace">
+                {% if solar_summary.kpis.net_billable_exposure_inr != None %}₹{{ solar_summary.kpis.net_billable_exposure_inr|floatformat:0 }}{% else %}N/A{% endif %}
+            </h4>
+            <small class="text-muted fw-semibold d-block sba-kpi-sub">Revenue &amp; DSM exposure</small>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card sba-kpi-accent sba-acc-amber sba-kpi-compact h-100">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <span class="sba-kpi-label">Mean Time to Repair (MTTR)</span>
+                <div class="kpi-icon-bubble sba-kpi-icon bg-warning-subtle text-warning"><i class="fa-solid fa-screwdriver-wrench"></i></div>
+            </div>
+            <h4 class="sba-kpi-value text-dark mb-1 font-monospace">
+                {{ management_kpis.mean_time_to_repair_hours|default_if_none:"N/A" }}{% if management_kpis.mean_time_to_repair_hours != None %} hrs{% endif %}
+            </h4>
+            <small class="text-muted fw-semibold d-block sba-kpi-sub">Avg. outage recovery</small>
+        </div>
+    </div>
+    <div class="col-6 col-md-4 col-xl-2">
+        <div class="kpi-card sba-kpi-accent sba-acc-indigo sba-kpi-compact h-100">
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <span class="sba-kpi-label">Mean Time Between Failures</span>
+                <div class="kpi-icon-bubble sba-kpi-icon bg-primary-subtle text-primary"><i class="fa-solid fa-clock-rotate-left"></i></div>
+            </div>
+            <h4 class="sba-kpi-value text-dark mb-1 font-monospace">
+                {{ management_kpis.mean_time_between_failures_days|default_if_none:"N/A" }}{% if management_kpis.mean_time_between_failures_days != None %} days{% endif %}
+            </h4>
+            <small class="text-muted fw-semibold d-block sba-kpi-sub">Avg. MTBF episode interval</small>
         </div>
     </div>
 </div>
