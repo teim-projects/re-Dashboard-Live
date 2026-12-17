@@ -322,6 +322,12 @@ document.addEventListener("DOMContentLoaded", function () {
             EXTERNAL_FORCE_MAJEURE: "#6c8ebf",
             SCHEDULED: "#39a875"
         };
+        const timelineTimestamps = timeline.flatMap((item) => [
+            new Date(item.start_date + "T00:00:00").getTime(),
+            new Date(item.end_date + "T00:00:00").getTime() + 86400000
+        ]).filter((ts) => Number.isFinite(ts));
+        const timelineMin = timelineTimestamps.length ? Math.min(...timelineTimestamps) - 3 * 86400000 : undefined;
+        const timelineMax = timelineTimestamps.length ? Math.max(...timelineTimestamps) + 3 * 86400000 : undefined;
         const timelineData = categories.map((category) => ({
             label: {
                 FORCED_MAJOR: "Major forced outage",
@@ -330,12 +336,16 @@ document.addEventListener("DOMContentLoaded", function () {
                 SCHEDULED: "Scheduled outage"
             }[category],
             backgroundColor: categoryColors[category],
+            minBarLength: 8,
+            maxBarThickness: 28,
             data: timeline.filter((item) => item.event_category === category).map((item) => ({
                 x: [
                     new Date(item.start_date + "T00:00:00").getTime(),
                     new Date(item.end_date + "T00:00:00").getTime() + 86400000
                 ],
-                y: item.label
+                y: item.label,
+                startDate: item.start_date,
+                endDate: item.end_date
             }))
         }));
         makeChart("solarOutageTimeline", {
@@ -346,10 +356,26 @@ document.addEventListener("DOMContentLoaded", function () {
                 indexAxis: "y",
                 parsing: { xAxisKey: "x", yAxisKey: "y" },
                 scales: {
-                    x: { type: "linear", ticks: { callback: (value) => new Date(value).toLocaleDateString() } },
+                    x: {
+                        type: "linear",
+                        beginAtZero: false,
+                        ...(timelineMin !== undefined ? { min: timelineMin, max: timelineMax } : {}),
+                        ticks: { callback: (value) => new Date(value).toLocaleDateString() }
+                    },
                     y: { type: "category" }
                 },
-                plugins: { ...commonOptions.plugins, tooltip: { callbacks: { label: (context) => `${context.dataset.label}: ${context.raw.y}` } } }
+                plugins: {
+                    ...commonOptions.plugins,
+                    tooltip: {
+                        callbacks: {
+                            label: (context) => {
+                                const raw = context.raw || {};
+                                const range = raw.startDate === raw.endDate ? raw.startDate : `${raw.startDate} to ${raw.endDate}`;
+                                return `${context.dataset.label}: ${raw.y} (${range})`;
+                            }
+                        }
+                    }
+                }
             }
         });
     }
