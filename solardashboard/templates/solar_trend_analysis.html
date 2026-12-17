@@ -45,7 +45,7 @@
   {% include "includes/solar_filter_bar.html" %}
 
   <!-- 2x2 TREND CHARTS GRID -->
-  <div class="row g-4">
+  <div class="row g-4 mb-4">
     <div class="col-xl-6">
       <div class="visual-card h-100 mb-0">
         <div class="visual-card-header"><h5 class="fw-bold text-dark mb-0">Monthly Generation Trend by Year</h5><small class="text-muted">Average daily kWh by month</small></div>
@@ -74,9 +74,25 @@
       </div>
     </div>
   </div>
+
+  <!-- SITE & LOCATION PERFORMANCE BENCHMARK -->
+  <div class="visual-card mb-0">
+    <div class="visual-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <h5 class="fw-bold text-dark mb-0" id="trendScopeTitle">Site-wise Trend Benchmark</h5>
+        <small class="text-muted" id="trendScopeSub">Average daily availability (%) &amp; PLF (%) by site</small>
+      </div>
+      <div class="btn-group btn-group-sm" role="group" aria-label="Trend scope grouping">
+        <button type="button" class="btn btn-outline-primary active" id="trendScopeBtnSite">Site-wise</button>
+        <button type="button" class="btn btn-outline-primary" id="trendScopeBtnLoc">Location-wise</button>
+      </div>
+    </div>
+    <div class="card-body p-3"><div id="trendScopeChart" style="min-height: 280px;"></div></div>
+  </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+{% include "includes/solar_scope_chart_js.html" %}
 <script>
 const API = "{% url 'api_trend_analysis' %}";
 let chartYearly = null, chartAvail = null, chartRad = null, chartPlf = null;
@@ -95,7 +111,8 @@ async function loadTrend() {
   chartYearly = new ApexCharts(document.querySelector("#chart-yearly"), {
     chart: { type: "line", height: 310, toolbar: { show: false } },
     series: genSeries, xaxis: { categories: data.month_names || [] },
-    stroke: { curve: "smooth", width: 3 }, colors: ["#818cf8", "#34d399", "#fbbf24", "#38bdf8"],
+    stroke: { curve: "smooth", width: 3 }, colors: ["#94a3ff", "#4ce3b6", "#ffcc4d", "#45caff"],
+    grid: { borderColor: "#f1f5f9" },
     noData: { text: "No generation trend data" }
   });
   chartYearly.render();
@@ -105,7 +122,8 @@ async function loadTrend() {
     series: [{ name: "Availability (%)", data: data.availability || [] }],
     xaxis: { categories: (data.years || []).map(String) },
     plotOptions: { bar: { borderRadius: 8, columnWidth: "40%", distributed: true } },
-    colors: ["#34d399", "#38bdf8", "#a78bfa"], legend: { show: false },
+    colors: ["#4ce3b6", "#45caff", "#b894f6", "#ffcc4d"], legend: { show: false },
+    grid: { borderColor: "#f1f5f9" },
     noData: { text: "No availability data uploaded" }
   });
   chartAvail.render();
@@ -116,7 +134,8 @@ async function loadTrend() {
     series: [{ name: "Daily Gen vs Radiation", data: radPts }],
     xaxis: { title: { text: "Radiation (kWh/m²)" } },
     yaxis: { title: { text: "Generation (kWh)" } },
-    colors: ["#fbbf24"],
+    colors: ["#ffcc4d"],
+    grid: { borderColor: "#f1f5f9" },
     noData: { text: "No radiation data uploaded" }
   });
   chartRad.render();
@@ -125,11 +144,33 @@ async function loadTrend() {
   chartPlf = new ApexCharts(document.querySelector("#chart-plf"), {
     chart: { type: "area", height: 310, toolbar: { show: false } },
     series: plfSeries, xaxis: { categories: data.month_names || [] },
-    stroke: { curve: "smooth", width: 3 }, colors: ["#a78bfa", "#38bdf8", "#34d399"],
-    fill: { type: "gradient", gradient: { shadeIntensity: 1, opacityFrom: 0.35, opacityTo: 0.05 } },
+    stroke: { curve: "smooth", width: 3 }, colors: ["#b894f6", "#45caff", "#4ce3b6"],
+    fill: { type: "gradient", gradient: { shadeIntensity: 1, opacityFrom: 0.32, opacityTo: 0.04 } },
+    grid: { borderColor: "#f1f5f9" },
     noData: { text: "No PLF trend data" }
   });
   chartPlf.render();
+
+  SolarScopeChart.mount({
+    selector: "#trendScopeChart",
+    btnSiteId: "trendScopeBtnSite",
+    btnLocId: "trendScopeBtnLoc",
+    titleElId: "trendScopeTitle",
+    subElId: "trendScopeSub",
+    siteTitle: "Site-wise Trend Benchmark",
+    locTitle: "Location-wise Trend Benchmark",
+    siteSubtitle: "Average Availability (%) and PLF (%) across solar sites",
+    locSubtitle: "Average Availability (%) and PLF (%) across Solar Locations",
+    siteSummary: data.site_summary,
+    locationSummary: data.location_summary,
+    series: [
+      { name: "Avg Availability %", field: "avg_avail" },
+      { name: "Avg PLF %", field: "avg_plf" },
+    ],
+    colors: ["#4ce3b6", "#94a3ff"],
+    valueFormatter: (v) => Number(v || 0).toFixed(1) + "%",
+    dataLabels: false,
+  });
 }
 
 loadTrend();

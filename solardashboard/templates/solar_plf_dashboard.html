@@ -182,10 +182,10 @@
     <div class="col-xl-5">
       <div class="visual-card h-100 mb-0">
         <div class="visual-card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <div><h5 class="fw-bold text-dark mb-0" id="plfRankTitle">Location-wise PLF Benchmark</h5><small class="text-muted" id="plfRankSub">Top Solar Locations by Avg Daily vs Monthly PLF</small></div>
+          <div><h5 class="fw-bold text-dark mb-0" id="plfRankTitle">Site-wise PLF Benchmark</h5><small class="text-muted" id="plfRankSub">Top sites by Avg Daily vs Monthly PLF</small></div>
           <div class="btn-group btn-group-sm" role="group" aria-label="PLF benchmark grouping">
-            <button type="button" class="btn btn-outline-primary active" id="plfBtnLoc">Locations</button>
-            <button type="button" class="btn btn-outline-primary" id="plfBtnSite">Sites</button>
+            <button type="button" class="btn btn-outline-primary active" id="plfBtnSite">Site-wise</button>
+            <button type="button" class="btn btn-outline-primary" id="plfBtnLoc">Location-wise</button>
           </div>
         </div>
         <div class="card-body p-3"><div id="plfSiteChart" style="min-height: 330px;"></div></div>
@@ -245,7 +245,7 @@
 const apiURL = "{% url 'api_solar_plf' %}";
 let qChart = null, yChart = null, mChart = null, sChart = null;
 let cachedPlfData = null;
-let plfGroupMode = "location";
+let plfGroupMode = "site";
 
 const plfPaginator = SolarTablePaginator.create({
   rows: [],

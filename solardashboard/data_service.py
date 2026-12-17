@@ -997,6 +997,21 @@ def get_solar_installation_summary2_data(
 
 # ================= DASHBOARD APIs =================
 
+def _finalize_scope_summaries(site_acc, loc_acc, finalize_fn, sort_key):
+    """Build sorted site_summary and location_summary lists from accumulator dicts."""
+    site_summary = [
+        {"site": name, **finalize_fn(vals)}
+        for name, vals in site_acc.items()
+    ]
+    location_summary = [
+        {"location": name, "site": vals["site"], **finalize_fn(vals)}
+        for name, vals in loc_acc.items()
+    ]
+    site_summary.sort(key=lambda x: x.get(sort_key, 0), reverse=True)
+    location_summary.sort(key=lambda x: x.get(sort_key, 0), reverse=True)
+    return site_summary, location_summary
+
+
 def get_solar_generation_data(
     user,
     site=None,
@@ -1008,7 +1023,7 @@ def get_solar_generation_data(
 ) -> dict:
     rows = _fetch_solar_rows(
         user,
-        ["site", "daily_gen", "monthly_gen", "yearly_gen"],
+        ["site", "location", "daily_gen", "monthly_gen", "yearly_gen"],
         site=site,
         year=year,
         month=month,
@@ -1018,16 +1033,20 @@ def get_solar_generation_data(
         **filter_kwargs,
     )
 
-    distinct_sites = set()
+    distinct_sites, distinct_locations = set(), set()
     treemap_sum = defaultdict(float)
     monthly_sum = defaultdict(float)
+    site_acc = defaultdict(lambda: {"total": 0.0, "days": 0})
+    loc_acc = defaultdict(lambda: {"site": "", "total": 0.0, "days": 0})
     kpi_daily = kpi_monthly = kpi_yearly = 0.0
     rows_out = []
 
     for r in rows:
         dt = r["dt"]
-        site_val = r["site_clean"]
+        site_val = r.get("site_clean") or "Unknown"
+        loc_val = r.get("location_clean") or site_val
         distinct_sites.add(site_val)
+        distinct_locations.add(loc_val)
 
         dval = clean_num(r.get("daily_gen"), default=0.0)
         mval = clean_num(r.get("monthly_gen"), default=0.0)
@@ -1039,13 +1058,31 @@ def get_solar_generation_data(
         treemap_sum[str(dt.year)] += dval
         monthly_sum[dt.strftime("%B")] += dval
 
+        site_acc[site_val]["total"] += dval
+        site_acc[site_val]["days"] += 1
+        loc_acc[loc_val]["site"] = site_val
+        loc_acc[loc_val]["total"] += dval
+        loc_acc[loc_val]["days"] += 1
+
         rows_out.append({
             "date": dt.strftime("%Y-%m-%d"),
             "site": site_val,
+            "location": loc_val,
             "daily_generation": round(dval, 2),
             "monthly_generation": round(mval, 2),
             "yearly_generation": round(yval, 2),
         })
+
+    site_summary, location_summary = _finalize_scope_summaries(
+        site_acc,
+        loc_acc,
+        lambda v: {
+            "total_gen": round(v["total"], 2),
+            "avg_daily": round(v["total"] / v["days"], 2) if v["days"] else 0.0,
+            "days": v["days"],
+        },
+        "total_gen",
+    )
 
     treemap_list = sorted(
         [{"name": k, "value": v} for k, v in treemap_sum.items()],
@@ -1060,6 +1097,7 @@ def get_solar_generation_data(
 
     return {
         "sites": sorted(distinct_sites),
+        "locations": sorted(distinct_locations),
         "years": years_list,
         "kpis": {
             "daily": round(kpi_daily, 2),
@@ -1068,6 +1106,8 @@ def get_solar_generation_data(
         },
         "treemap": treemap_list,
         "monthly": monthly_list,
+        "site_summary": site_summary,
+        "location_summary": location_summary,
         "table_rows": rows_out,
     }
 
@@ -1443,7 +1483,7 @@ def get_solar_generation_operating_data(user, site=None, year=None, month=None, 
 def get_solar_weather_breakdown_data(user, site=None, year=None, month=None, day=None, **filter_kwargs) -> dict:
     rows = _fetch_solar_rows(
         user,
-        ["site", "gen_hours", "daily_gen", "weather", "breakdown", "gf", "fm", "s", "u"],
+        ["site", "location", "gen_hours", "daily_gen", "weather", "breakdown", "gf", "fm", "s", "u"],
         site=site,
         year=year,
         month=month,
@@ -1451,16 +1491,21 @@ def get_solar_weather_breakdown_data(user, site=None, year=None, month=None, day
         **filter_kwargs,
     )
 
-    all_sites = set()
+    all_sites, all_locations = set(), set()
     all_years = set()
     all_months = set()
     weather_sum = defaultdict(float)
     breakdown_count = defaultdict(int)
+    site_acc = defaultdict(lambda: {"gen": 0.0, "dt": 0.0, "events": 0, "days": 0})
+    loc_acc = defaultdict(lambda: {"site": "", "gen": 0.0, "dt": 0.0, "events": 0, "days": 0})
     gf_total = fm_total = s_total = u_total = 0.0
 
     for r in rows:
         dt = r["dt"]
-        all_sites.add(r["site_clean"])
+        s_val = r.get("site_clean") or "Unknown"
+        l_val = r.get("location_clean") or s_val
+        all_sites.add(s_val)
+        all_locations.add(l_val)
         all_years.add(dt.year)
         all_months.add(dt.month)
 
@@ -1471,13 +1516,42 @@ def get_solar_weather_breakdown_data(user, site=None, year=None, month=None, day
         w = normalize_text(r.get("weather")) or "Unknown"
         b = normalize_text(r.get("breakdown"))
         weather_sum[w] += gen_val
-        if b and b.lower() not in {"nil", "none", "na", "no"}:
+        has_bd = bool(b and b.lower() not in {"nil", "none", "na", "no"})
+        if has_bd:
             breakdown_count[b] += 1
 
-        gf_total += to_hours(r.get("gf"))
-        fm_total += to_hours(r.get("fm"))
-        s_total += to_hours(r.get("s"))
-        u_total += to_hours(r.get("u"))
+        r_gf = to_hours(r.get("gf"))
+        r_fm = to_hours(r.get("fm"))
+        r_s = to_hours(r.get("s"))
+        r_u = to_hours(r.get("u"))
+        r_dt = r_gf + r_fm + r_s + r_u
+        gf_total += r_gf
+        fm_total += r_fm
+        s_total += r_s
+        u_total += r_u
+
+        site_acc[s_val]["gen"] += gen_val
+        site_acc[s_val]["dt"] += r_dt
+        site_acc[s_val]["events"] += 1 if has_bd else 0
+        site_acc[s_val]["days"] += 1
+
+        loc_acc[l_val]["site"] = s_val
+        loc_acc[l_val]["gen"] += gen_val
+        loc_acc[l_val]["dt"] += r_dt
+        loc_acc[l_val]["events"] += 1 if has_bd else 0
+        loc_acc[l_val]["days"] += 1
+
+    site_summary, location_summary = _finalize_scope_summaries(
+        site_acc,
+        loc_acc,
+        lambda v: {
+            "downtime_hrs": round(v["dt"], 2),
+            "gen_total": round(v["gen"], 2),
+            "events": v["events"],
+            "days": v["days"],
+        },
+        "downtime_hrs",
+    )
 
     weather_list = sorted(
         [{"label": k, "value": round(v, 2)} for k, v in weather_sum.items()],
@@ -1492,10 +1566,13 @@ def get_solar_weather_breakdown_data(user, site=None, year=None, month=None, day
 
     return {
         "sites": sorted(all_sites),
+        "locations": sorted(all_locations),
         "years": sorted(all_years),
         "months": sorted(all_months),
         "weather_data": weather_list,
         "breakdown_data": breakdown_list,
+        "site_summary": site_summary,
+        "location_summary": location_summary,
         "kpis": {
             "gf": round(gf_total, 2),
             "fm": round(fm_total, 2),
@@ -1508,7 +1585,7 @@ def get_solar_weather_breakdown_data(user, site=None, year=None, month=None, day
 def get_solar_breakdown_generation_weather_data(user, year=None, month=None, day=None, **filter_kwargs) -> dict:
     rows = _fetch_solar_rows(
         user,
-        ["daily_gen", "gen_hours", "weather"],
+        ["site", "location", "daily_gen", "gen_hours", "weather"],
         year=year,
         month=month,
         day=day,
@@ -1521,8 +1598,12 @@ def get_solar_breakdown_generation_weather_data(user, year=None, month=None, day
 
     line_data = []
     weather_map = defaultdict(float)
+    site_acc = defaultdict(lambda: {"gen": 0.0, "gh": 0.0, "days": 0})
+    loc_acc = defaultdict(lambda: {"site": "", "gen": 0.0, "gh": 0.0, "days": 0})
 
     for r in rows:
+        s_val = r.get("site_clean") or "Unknown"
+        l_val = r.get("location_clean") or s_val
         gen_v = clean_num(r.get("daily_gen"), default=0.0)
         gh_v = clean_num(r.get("gen_hours"), default=0.0)
         w = str(r.get("weather") or "Unknown").strip() or "Unknown"
@@ -1532,11 +1613,32 @@ def get_solar_breakdown_generation_weather_data(user, year=None, month=None, day
             "gh": gh_v,
         })
         weather_map[w] += gen_v
+        site_acc[s_val]["gen"] += gen_v
+        site_acc[s_val]["gh"] += gh_v
+        site_acc[s_val]["days"] += 1
+        loc_acc[l_val]["site"] = s_val
+        loc_acc[l_val]["gen"] += gen_v
+        loc_acc[l_val]["gh"] += gh_v
+        loc_acc[l_val]["days"] += 1
+
+    site_summary, location_summary = _finalize_scope_summaries(
+        site_acc,
+        loc_acc,
+        lambda v: {
+            "total_gen": round(v["gen"], 2),
+            "avg_gen": round(v["gen"] / v["days"], 2) if v["days"] else 0.0,
+            "avg_gh": round(v["gh"] / v["days"], 2) if v["days"] else 0.0,
+            "days": v["days"],
+        },
+        "total_gen",
+    )
 
     return {
         "status": "ok",
         "line": line_data,
         "weather": [{"weather": k, "generation": v} for k, v in weather_map.items()],
+        "site_summary": site_summary,
+        "location_summary": location_summary,
         "kpi": {
             "avg_gen": round(sum(r["gen"] for r in line_data) / len(line_data), 2),
             "avg_gh": round(sum(r["gh"] for r in line_data) / len(line_data), 2),
@@ -1601,7 +1703,7 @@ def get_solar_generation_by_day_data(user, year=None, month=None, day=None, fore
     h = int(forecast_days or 10)
     rows = _fetch_solar_rows(
         user,
-        ["daily_gen", "gen_hours"],
+        ["site", "location", "daily_gen", "gen_hours"],
         year=year,
         month=month,
         day=day,
@@ -1610,8 +1712,12 @@ def get_solar_generation_by_day_data(user, year=None, month=None, day=None, fore
     )
 
     agg_by_day = {}
+    site_acc = defaultdict(lambda: {"gen": 0.0, "gh": 0.0, "days": 0})
+    loc_acc = defaultdict(lambda: {"site": "", "gen": 0.0, "gh": 0.0, "days": 0})
     for r in rows:
         d = r["dt"].day
+        s_val = r.get("site_clean") or "Unknown"
+        l_val = r.get("location_clean") or s_val
         gen_v = clean_num(r.get("daily_gen"), default=0.0)
         gh_v = clean_num(r.get("gen_hours"), default=0.0)
         if d not in agg_by_day:
@@ -1619,9 +1725,28 @@ def get_solar_generation_by_day_data(user, year=None, month=None, day=None, fore
         agg_by_day[d]["gen"] += gen_v
         agg_by_day[d]["gh"] += gh_v
         agg_by_day[d]["count"] += 1
+        site_acc[s_val]["gen"] += gen_v
+        site_acc[s_val]["gh"] += gh_v
+        site_acc[s_val]["days"] += 1
+        loc_acc[l_val]["site"] = s_val
+        loc_acc[l_val]["gen"] += gen_v
+        loc_acc[l_val]["gh"] += gh_v
+        loc_acc[l_val]["days"] += 1
 
     if not agg_by_day:
-        return {"status": "no_data", "rows": []}
+        return {"status": "no_data", "rows": [], "site_summary": [], "location_summary": []}
+
+    site_summary, location_summary = _finalize_scope_summaries(
+        site_acc,
+        loc_acc,
+        lambda v: {
+            "avg_gen": round(v["gen"] / v["days"], 2) if v["days"] else 0.0,
+            "avg_gh": round(v["gh"] / v["days"], 2) if v["days"] else 0.0,
+            "total_gen": round(v["gen"], 2),
+            "days": v["days"],
+        },
+        "avg_gen",
+    )
 
     max_day = max(agg_by_day.keys())
     days, gen_series, gh_series = [], [], []
@@ -1650,6 +1775,8 @@ def get_solar_generation_by_day_data(user, year=None, month=None, day=None, fore
         "forecast_days": h,
         "forecast_gen": f_gen,
         "forecast_gh": f_gh,
+        "site_summary": site_summary,
+        "location_summary": location_summary,
         "kpis": {
             "avg_daily_gen": round(sum(pos_gen) / len(pos_gen), 2) if pos_gen else 0.0,
             "peak_gen": round(peak_gen, 2),
@@ -1665,7 +1792,7 @@ def get_solar_generation_by_day_data(user, year=None, month=None, day=None, fore
 def get_solar_trend_analysis_data(user, site=None, year=None, month=None, day=None, **filter_kwargs) -> dict:
     rows = _fetch_solar_rows(
         user,
-        ["site", "daily_gen", "avail", "grid_ok", "daily_plf", "monthly_plf", "yearly_plf", "radiation"],
+        ["site", "location", "daily_gen", "avail", "grid_ok", "daily_plf", "monthly_plf", "yearly_plf", "radiation"],
         site=site,
         year=year,
         month=month,
@@ -1677,12 +1804,17 @@ def get_solar_trend_analysis_data(user, site=None, year=None, month=None, day=No
     availability_year = defaultdict(list)
     plf_month_year = defaultdict(lambda: defaultdict(list))
     radiation_points = []
-    all_sites = set()
+    all_sites, all_locations = set(), set()
+    site_acc = defaultdict(lambda: {"gen": [], "avail": [], "plf": [], "days": 0})
+    loc_acc = defaultdict(lambda: {"site": "", "gen": [], "avail": [], "plf": [], "days": 0})
 
     for r in rows:
         dt = r["dt"]
         y, m = dt.year, dt.month
-        all_sites.add(r["site_clean"])
+        s_val = r.get("site_clean") or "Unknown"
+        l_val = r.get("location_clean") or s_val
+        all_sites.add(s_val)
+        all_locations.add(l_val)
 
         gen = clean_num(r.get("daily_gen"), default=None)
         avail = clean_num(r.get("avail"), default=None)
@@ -1697,14 +1829,35 @@ def get_solar_trend_analysis_data(user, site=None, year=None, month=None, day=No
 
         rad = clean_num(r.get("radiation"), default=None)
 
+        site_acc[s_val]["days"] += 1
+        loc_acc[l_val]["site"] = s_val
+        loc_acc[l_val]["days"] += 1
         if gen is not None:
             gen_month_year[y][m].append(gen)
+            site_acc[s_val]["gen"].append(gen)
+            loc_acc[l_val]["gen"].append(gen)
         if avail is not None:
             availability_year[y].append(avail)
+            site_acc[s_val]["avail"].append(avail)
+            loc_acc[l_val]["avail"].append(avail)
         if rad is not None and gen is not None:
             radiation_points.append({"radiation": rad, "generation": gen})
         if plf is not None:
             plf_month_year[y][m].append(plf)
+            site_acc[s_val]["plf"].append(plf)
+            loc_acc[l_val]["plf"].append(plf)
+
+    site_summary, location_summary = _finalize_scope_summaries(
+        site_acc,
+        loc_acc,
+        lambda v: {
+            "avg_gen": round(sum(v["gen"]) / len(v["gen"]), 2) if v["gen"] else 0.0,
+            "avg_avail": round(sum(v["avail"]) / len(v["avail"]), 2) if v["avail"] else 0.0,
+            "avg_plf": round(sum(v["plf"]) / len(v["plf"]), 2) if v["plf"] else 0.0,
+            "days": v["days"],
+        },
+        "avg_gen",
+    )
 
     years = sorted(set(gen_month_year.keys()) | set(availability_year.keys()) | set(plf_month_year.keys()))
 
@@ -1740,6 +1893,9 @@ def get_solar_trend_analysis_data(user, site=None, year=None, month=None, day=No
         "radiation_points": radiation_points,
         "years_ordered": years,
         "sites": sorted(all_sites),
+        "locations": sorted(all_locations),
+        "site_summary": site_summary,
+        "location_summary": location_summary,
     }
 
 
@@ -1922,7 +2078,7 @@ def get_solar_summary_dashboard_data(user, site=None, year=None, quarter=None, m
 def get_solar_generation_report_data(user, site=None, year=None, quarter=None, month=None, day=None, **filter_kwargs) -> dict:
     rows = _fetch_solar_rows(
         user,
-        ["site", "daily_gen", "yearly_gen", "gf", "fm", "s", "u"],
+        ["site", "location", "daily_gen", "yearly_gen", "gf", "fm", "s", "u"],
         site=site,
         year=year,
         quarter=quarter,
@@ -1936,7 +2092,7 @@ def get_solar_generation_report_data(user, site=None, year=None, quarter=None, m
     if month:
         allowed_months = [int(month)]
 
-    distinct_sites = set()
+    distinct_sites, distinct_locations = set(), set()
     years_set = set()
     monthly_by_year = defaultdict(lambda: defaultdict(float))
     yearly_sum = defaultdict(float)
@@ -1944,12 +2100,17 @@ def get_solar_generation_report_data(user, site=None, year=None, quarter=None, m
     all_daily_vals = []
     plf_yearly_generation = defaultdict(float)
     plf_total_day_generation = defaultdict(float)
+    site_acc = defaultdict(lambda: {"total": 0.0, "days": 0})
+    loc_acc = defaultdict(lambda: {"site": "", "total": 0.0, "days": 0})
 
     for r in rows:
         dt = r["dt"]
         y, m = dt.year, dt.month
+        s_val = r.get("site_clean") or "Unknown"
+        l_val = r.get("location_clean") or s_val
         years_set.add(y)
-        distinct_sites.add(r["site_clean"])
+        distinct_sites.add(s_val)
+        distinct_locations.add(l_val)
 
         daily_v = clean_num(r.get("daily_gen"), default=0.0)
         yearly_v = clean_num(r.get("yearly_gen"), default=0.0)
@@ -1960,6 +2121,22 @@ def get_solar_generation_report_data(user, site=None, year=None, quarter=None, m
         yearly_sum[y] += daily_v
         pivot_map[y][((m - 1) // 3) + 1][m] += daily_v
         all_daily_vals.append(daily_v)
+        site_acc[s_val]["total"] += daily_v
+        site_acc[s_val]["days"] += 1
+        loc_acc[l_val]["site"] = s_val
+        loc_acc[l_val]["total"] += daily_v
+        loc_acc[l_val]["days"] += 1
+
+    site_summary, location_summary = _finalize_scope_summaries(
+        site_acc,
+        loc_acc,
+        lambda v: {
+            "total_gen": round(v["total"], 2),
+            "avg_daily": round(v["total"] / v["days"], 2) if v["days"] else 0.0,
+            "days": v["days"],
+        },
+        "total_gen",
+    )
 
     monthly_out = {}
     for y in sorted(monthly_by_year.keys()):
@@ -2013,24 +2190,28 @@ def get_solar_generation_report_data(user, site=None, year=None, quarter=None, m
         "status": "ok",
         "years": sorted(years_set),
         "sites": sorted(distinct_sites),
+        "locations": sorted(distinct_locations),
         "kpis": {
             "daily_avg": round(sum(all_daily_vals) / len(all_daily_vals), 2) if all_daily_vals else 0,
             "monthly_avg": round(sum(yearly_sum.values()) / 12, 2) if yearly_sum else 0,
             "yearly_avg": round(sum(yearly_sum.values()) / len(yearly_sum), 2) if yearly_sum else 0,
             "total_generation": round(sum(yearly_sum.values()), 2) if yearly_sum else 0,
             "site_count": len(distinct_sites),
+            "location_count": len(distinct_locations),
             "total_records": len(all_daily_vals),
         },
         "pivot_rows": pivot_rows,
         "monthly_by_year": monthly_out,
         "yearly_trend": yearly_trend,
+        "site_summary": site_summary,
+        "location_summary": location_summary,
     }
 
 
 def get_solar_overall_breakdown_data(user, year=None, quarter=None, month=None, day=None, **filter_kwargs) -> dict:
     rows = _fetch_solar_rows(
         user,
-        ["gen_hours", "gf", "fm", "s", "u", "weather", "breakdown"],
+        ["site", "location", "gen_hours", "gf", "fm", "s", "u", "weather", "breakdown"],
         year=year,
         quarter=quarter,
         month=month,
@@ -2042,23 +2223,59 @@ def get_solar_overall_breakdown_data(user, year=None, quarter=None, month=None, 
     breakdown_counter = defaultdict(int)
     weather_counter = defaultdict(int)
     years_set = set()
+    site_acc = defaultdict(lambda: {"dt": 0.0, "gh": 0.0, "events": 0, "days": 0})
+    loc_acc = defaultdict(lambda: {"site": "", "dt": 0.0, "gh": 0.0, "events": 0, "days": 0})
 
     for r in rows:
         years_set.add(r["dt"].year)
-        gf_total += to_hours(r.get("gf"))
-        fm_total += to_hours(r.get("fm"))
-        s_total += to_hours(r.get("s"))
-        u_total += to_hours(r.get("u"))
-        generation_hours_total += to_hours(r.get("gen_hours"))
+        s_val = r.get("site_clean") or "Unknown"
+        l_val = r.get("location_clean") or s_val
+        r_gf = to_hours(r.get("gf"))
+        r_fm = to_hours(r.get("fm"))
+        r_s = to_hours(r.get("s"))
+        r_u = to_hours(r.get("u"))
+        r_dt = r_gf + r_fm + r_s + r_u
+        r_gh = to_hours(r.get("gen_hours"))
 
+        gf_total += r_gf
+        fm_total += r_fm
+        s_total += r_s
+        u_total += r_u
+        generation_hours_total += r_gh
+
+        has_bd = False
         if r.get("breakdown"):
             b = " ".join(str(r["breakdown"]).strip().lower().split())
             if b and b not in {"nil", "none", "na"}:
                 breakdown_counter[b] += 1
+                has_bd = True
         if r.get("weather"):
             w = " ".join(str(r["weather"]).strip().lower().split())
             if w and w not in {"nil", "none", "na"}:
                 weather_counter[w] += 1
+
+        site_acc[s_val]["dt"] += r_dt
+        site_acc[s_val]["gh"] += r_gh
+        site_acc[s_val]["events"] += 1 if has_bd else 0
+        site_acc[s_val]["days"] += 1
+        loc_acc[l_val]["site"] = s_val
+        loc_acc[l_val]["dt"] += r_dt
+        loc_acc[l_val]["gh"] += r_gh
+        loc_acc[l_val]["events"] += 1 if has_bd else 0
+        loc_acc[l_val]["days"] += 1
+
+    site_summary, location_summary = _finalize_scope_summaries(
+        site_acc,
+        loc_acc,
+        lambda v: {
+            "breakdown_hrs": round(v["dt"], 2),
+            "gen_hrs": round(v["gh"], 2),
+            "breakdown_pct": round((v["dt"] / v["gh"] * 100) if v["gh"] else 0.0, 2),
+            "events": v["events"],
+            "days": v["days"],
+        },
+        "breakdown_hrs",
+    )
 
     breakdown_hours = gf_total + fm_total + s_total + u_total
     gt_breakdown_percentage = round(
@@ -2087,6 +2304,8 @@ def get_solar_overall_breakdown_data(user, year=None, quarter=None, month=None, 
         "filters": {
             "years": sorted(years_set),
         },
+        "site_summary": site_summary,
+        "location_summary": location_summary,
         "breakdown_table": [
             {"label": k.title(), "count": v}
             for k, v in sorted(breakdown_counter.items(), key=lambda x: -x[1])

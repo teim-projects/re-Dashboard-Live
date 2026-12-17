@@ -300,6 +300,21 @@
     </div>
   </div>
 
+  <!-- SITE & LOCATION GENERATION SUMMARY -->
+  <div class="visual-card mb-4">
+    <div class="visual-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div>
+        <h5 class="fw-bold text-dark mb-0" id="repScopeTitle">Site-wise Generation Report Summary</h5>
+        <small class="text-muted" id="repScopeSub">Total energy yield across solar sites</small>
+      </div>
+      <div class="btn-group btn-group-sm" role="group" aria-label="Report scope grouping">
+        <button type="button" class="btn btn-outline-primary active" id="repScopeBtnSite">Site-wise</button>
+        <button type="button" class="btn btn-outline-primary" id="repScopeBtnLoc">Location-wise</button>
+      </div>
+    </div>
+    <div class="card-body p-3"><div id="repScopeChart" style="min-height: 280px;"></div></div>
+  </div>
+
   <!-- PIVOT TABLE -->
   <div class="visual-card mb-0">
     <div class="visual-card-header d-flex flex-wrap justify-content-between align-items-center gap-3">
@@ -364,6 +379,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+{% include "includes/solar_scope_chart_js.html" %}
 <script>
 const API = "{% url 'api_generation_report' %}";
 let monthlyChart = null, yearlyChart = null, lastReportData = null, monthlyChartMode = "area";
@@ -517,10 +533,10 @@ function renderReportCharts() {
     stroke: isBar ? { show: true, width: 1 } : { curve: "smooth", width: 3 },
     plotOptions: isBar ? { bar: { borderRadius: 6, columnWidth: "56%" } } : {},
     markers: isBar ? {} : { size: 0, hover: { size: 5 } },
-    colors: ["#6366f1", "#10b981", "#f59e0b", "#0ea5e9"],
+    colors: ["#94a3ff", "#4ce3b6", "#ffcc4d", "#45caff"],
     fill: isBar ? { opacity: 0.92 } : { type: "gradient", gradient: { shadeIntensity: 1, opacityFrom: 0.28, opacityTo: 0.02 } },
     dataLabels: { enabled: false },
-    grid: { borderColor: "#e2e8f0", strokeDashArray: 4 },
+    grid: { borderColor: "#f1f5f9", strokeDashArray: 4 },
     legend: { position: "top", horizontalAlign: "right", fontWeight: 600, fontSize: "12px" },
     tooltip: { shared: true, intersect: false, y: { formatter: v => Number(v || 0).toLocaleString() + " kWh" } },
     noData: { text: "No monthly report data" }
@@ -547,14 +563,31 @@ function renderReportCharts() {
     xaxis: { categories: yt.map(x => String(x.year)), labels: { style: { colors: "#475569", fontWeight: 600 } } },
     yaxis: { labels: { formatter: v => fmtNumber(v), style: { colors: "#64748b" } } },
     plotOptions: { bar: { borderRadius: 10, columnWidth: "44%", distributed: true, dataLabels: { position: "top" } } },
-    colors: ["#10b981", "#38bdf8", "#6366f1", "#f59e0b"],
+    colors: ["#4ce3b6", "#45caff", "#94a3ff", "#ffcc4d"],
     dataLabels: { enabled: true, formatter: v => fmtNumber(v), offsetY: -20, style: { colors: ["#0f172a"], fontWeight: 700, fontSize: "12px" } },
-    grid: { borderColor: "#e2e8f0", strokeDashArray: 4 },
+    grid: { borderColor: "#f1f5f9", strokeDashArray: 4 },
     legend: { show: false },
     tooltip: { y: { formatter: v => Number(v || 0).toLocaleString() + " kWh" } },
     noData: { text: "No yearly data" }
   });
   yearlyChart.render();
+
+  SolarScopeChart.mount({
+    selector: "#repScopeChart",
+    btnSiteId: "repScopeBtnSite",
+    btnLocId: "repScopeBtnLoc",
+    titleElId: "repScopeTitle",
+    subElId: "repScopeSub",
+    siteTitle: "Site-wise Generation Report Summary",
+    locTitle: "Location-wise Generation Report Summary",
+    siteSubtitle: "Total cumulative generation across solar sites",
+    locSubtitle: "Total cumulative generation across Solar Locations",
+    siteSummary: data.site_summary,
+    locationSummary: data.location_summary,
+    series: [{ name: "Total Generation (kWh)", field: "total_gen" }],
+    valueFormatter: (v) => fmtNumber(v) + " kWh",
+    dataLabelsFormatter: (v) => fmtNumber(v),
+  });
 }
 
 document.querySelectorAll("[data-monthly-mode]").forEach(btn => {

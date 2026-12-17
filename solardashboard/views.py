@@ -220,6 +220,8 @@ def api_weather_breakdown(request):
     all_sites, all_years, all_months = set(), set(), set()
     weather_sum = defaultdict(float)
     breakdown_count = defaultdict(int)
+    site_dt_totals = defaultdict(float)
+    loc_dt_totals = defaultdict(lambda: {"site": "", "dt": 0.0})
     gf_total = fm_total = s_total = u_total = 0.0
 
     def read_table_rows(table, is_breakdown):
@@ -235,6 +237,10 @@ def api_weather_breakdown(request):
         site_sql = _first_nonempty_sql(
             col_map, "site", "site_name", "sitename", "location",
             "parent_site", "loc_no",
+        )
+        loc_sql = _first_nonempty_sql(
+            col_map, "loc_no", "location", "solar_location_no", "site",
+            "site_name", "parent_site",
         )
         weather_site_sql = _first_nonempty_sql(
             col_map, "parent_site", "loc_no", "location", "site",
@@ -295,6 +301,7 @@ def api_weather_breakdown(request):
         select_cols = [
             f"`{date_col}` AS dt",
             f"{site_sql} AS site",
+            f"{loc_sql} AS loc_name",
             f"{weather_site_sql} AS weather_site",
             f"{_safe(gen_col)} AS gen",
             f"{_safe(weather_col)} AS weather",
@@ -412,6 +419,12 @@ def api_weather_breakdown(request):
 
     breakdown_source_rows = breakdown_rows or generation_rows
     for row in breakdown_source_rows:
+        date_val = _parse_date(row.get("dt"))
+        if not date_val:
+            continue
+        s_name = str(row.get("site") or row.get("weather_site") or "Unknown").strip() or "Unknown"
+        l_name = str(row.get("loc_name") or row.get("weather_site") or s_name).strip() or s_name
+
         breakdown = _norm(row.get("breakdown"))
         if breakdown:
             breakdown_count[breakdown] += 1
@@ -420,29 +433,48 @@ def api_weather_breakdown(request):
             category: _to_hours(row.get(category))
             for category in ("gf", "fm", "s", "u")
         }
+        row_dt = 0.0
         if any(hours > 0 for hours in raw_category_hours.values()):
             gf_total += raw_category_hours["gf"]
             fm_total += raw_category_hours["fm"]
             s_total += raw_category_hours["s"]
             u_total += raw_category_hours["u"]
-            continue
+            row_dt = sum(raw_category_hours.values())
+        else:
+            category_source = str(row.get("event_category_source") or "").upper()
+            category = str(row.get("event_category") or "").upper()
+            duration = _to_hours(row.get("event_duration"))
+            if category_source == "GF":
+                gf_total += duration
+                row_dt = duration
+            elif category_source == "FM":
+                fm_total += duration
+                row_dt = duration
+            elif category_source == "S" or category == "SCHEDULED":
+                s_total += duration
+                row_dt = duration
+            elif category_source == "U" or category in {
+                "UNSCHEDULED",
+                "FORCED_MAJOR",
+            }:
+                u_total += duration
+                row_dt = duration
+            elif category == "EXTERNAL_FORCE_MAJEURE":
+                fm_total += duration
+                row_dt = duration
 
-        category_source = str(row.get("event_category_source") or "").upper()
-        category = str(row.get("event_category") or "").upper()
-        duration = _to_hours(row.get("event_duration"))
-        if category_source == "GF":
-            gf_total += duration
-        elif category_source == "FM":
-            fm_total += duration
-        elif category_source == "S" or category == "SCHEDULED":
-            s_total += duration
-        elif category_source == "U" or category in {
-            "UNSCHEDULED",
-            "FORCED_MAJOR",
-        }:
-            u_total += duration
-        elif category == "EXTERNAL_FORCE_MAJEURE":
-            fm_total += duration
+        site_dt_totals[s_name] += row_dt
+        loc_dt_totals[l_name]["site"] = s_name
+        loc_dt_totals[l_name]["dt"] += row_dt
+
+    site_summary = sorted(
+        [{"site": k, "downtime_hrs": round(v, 2)} for k, v in site_dt_totals.items()],
+        key=lambda x: x["downtime_hrs"], reverse=True
+    )
+    location_summary = sorted(
+        [{"location": k, "site": v["site"], "downtime_hrs": round(v["dt"], 2)} for k, v in loc_dt_totals.items()],
+        key=lambda x: x["downtime_hrs"], reverse=True
+    )
 
     weather_list = sorted(
         [{"label": k, "value": round(v, 2)} for k, v in weather_sum.items()],
@@ -456,11 +488,13 @@ def api_weather_breakdown(request):
 
     return JsonResponse({
         "sites": sorted(all_sites),
-        "years": sorted(all_years),
-        "months": sorted(all_months),
         "weather_data": weather_list,
         "weather_metric": weather_metric,
         "breakdown_data": breakdown_list,
+        "site_summary": site_summary,
+        "location_summary": location_summary,
+        "years": sorted(all_years),
+        "months": sorted(all_months),
         "kpis": {
             "gf": round(gf_total, 2),
             "fm": round(fm_total, 2),
@@ -616,6 +650,8 @@ def api_overall_breakdown_analysis(request):
     weather_counter = defaultdict(int)
     weather_seen = set()
     years_set = set()
+    ob_site_dt = defaultdict(float)
+    ob_loc_dt = defaultdict(lambda: {"site": "", "dt": 0.0})
 
     # ---- process each user's solar table ----
     for table in solar_tables:
@@ -652,6 +688,12 @@ def api_overall_breakdown_analysis(request):
         )
         site_col = _pick(
             col_map, "parent_site", "location", "site", "site_name", "loc_no",
+        )
+        parent_site_col = _pick(
+            col_map, "site", "site_name", "sitename", "parent_site", "location", "loc_no",
+        )
+        loc_col = _pick(
+            col_map, "loc_no", "location", "solar_location_no", "site", "site_name", "parent_site",
         )
         bd_col = _pick(
             col_map, "breakdown details", "breakdown_details",
@@ -705,6 +747,10 @@ def api_overall_breakdown_analysis(request):
         select_cols = [
             f"`{date_col}` AS dt",
         ]
+        if parent_site_col:
+            select_cols.append(f"`{parent_site_col}` AS scope_site")
+        if loc_col:
+            select_cols.append(f"`{loc_col}` AS scope_loc")
 
         if is_breakdown_source:
             if gf_col:
@@ -770,6 +816,9 @@ def api_overall_breakdown_analysis(request):
                     weather_counter[w] += 1
 
             if is_breakdown_source:
+                s_val = str(row.get("scope_site") or row.get("weather_site") or "Unknown").strip() or "Unknown"
+                l_val = str(row.get("scope_loc") or row.get("weather_site") or s_val).strip() or s_val
+                row_dt = 0.0
                 category_source = str(
                     row.get("event_category_source") or ""
                 ).strip().upper()
@@ -784,6 +833,7 @@ def api_overall_breakdown_analysis(request):
                         s_total += duration
                     else:
                         u_total += duration
+                    row_dt = duration
                 else:
                     raw_category_hours = {
                         "gf": _to_hours(row.get("gf")),
@@ -800,6 +850,7 @@ def api_overall_breakdown_analysis(request):
                         fm_total += raw_category_hours["fm"]
                         s_total += raw_category_hours["s"]
                         u_total += raw_category_hours["u"]
+                        row_dt = sum(raw_category_hours.values())
                     elif any(
                         hours > 0 for hours in mapped_category_hours.values()
                     ):
@@ -807,23 +858,41 @@ def api_overall_breakdown_analysis(request):
                         fm_total += mapped_category_hours["fm"]
                         s_total += mapped_category_hours["s"]
                         u_total += mapped_category_hours["u"]
+                        row_dt = sum(mapped_category_hours.values())
                     else:
                         if category_source == "GF":
                             gf_total += duration
+                            row_dt = duration
                         elif category_source == "FM" or category in {
                             "EXTERNAL_FORCE_MAJEURE",
                             "FORCED_MAJOR",
                         }:
                             fm_total += duration
+                            row_dt = duration
                         elif category_source == "S" or category == "SCHEDULED":
                             s_total += duration
+                            row_dt = duration
                         elif category_source == "U" or category == "UNSCHEDULED":
                             u_total += duration
+                            row_dt = duration
+
+                ob_site_dt[s_val] += row_dt
+                ob_loc_dt[l_val]["site"] = s_val
+                ob_loc_dt[l_val]["dt"] += row_dt
 
                 if row.get("bd"):
                     b = str(row["bd"]).strip().lower()
                     b = " ".join(b.split())
                     breakdown_counter[b] += 1
+
+    ob_site_summary = sorted(
+        [{"site": k, "breakdown_hrs": round(v, 2)} for k, v in ob_site_dt.items()],
+        key=lambda x: x["breakdown_hrs"], reverse=True
+    )
+    ob_loc_summary = sorted(
+        [{"location": k, "site": v["site"], "breakdown_hrs": round(v["dt"], 2)} for k, v in ob_loc_dt.items()],
+        key=lambda x: x["breakdown_hrs"], reverse=True
+    )
 
     # ================= KPI =================
     breakdown_hours = gf_total + fm_total + s_total + u_total
@@ -855,6 +924,8 @@ def api_overall_breakdown_analysis(request):
         "filters": {
             "years": sorted(years_set),
         },
+        "site_summary": ob_site_summary,
+        "location_summary": ob_loc_summary,
         "breakdown_table": [
             {"label": k.title(), "count": v}
             for k, v in sorted(breakdown_counter.items(), key=lambda x: -x[1])
