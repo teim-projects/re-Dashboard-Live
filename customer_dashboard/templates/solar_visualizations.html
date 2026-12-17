@@ -297,7 +297,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const dataElement = document.getElementById("solar-visualizations-data");
     if (!dataElement || typeof Chart === "undefined") return;
     const solar = JSON.parse(dataElement.textContent || "{}");
-    const palette = ["#818cf8", "#fbbf24", "#34d399", "#fda4af", "#38bdf8", "#a78bfa"];
+    const palette = ["#94a3ff", "#4ce3b6", "#ffcc4d", "#45caff", "#ffb3ba", "#b894f6"];
     const gridStyle = { color: "#f1f5f9" };
     const tickStyle = { color: "#64748b", font: { size: 11, weight: "600" } };
     const commonOptions = {
@@ -325,8 +325,9 @@ document.addEventListener("DOMContentLoaded", function () {
             label: system.label,
             data: system[field],
             backgroundColor: palette[index % palette.length],
-            borderRadius: 6,
-            maxBarThickness: 46
+            borderWidth: 0,
+            borderRadius: 10,
+            maxBarThickness: 42
         }));
         makeChart("solarWeatherFaultCount", {
             type: "bar",
@@ -359,21 +360,21 @@ document.addEventListener("DOMContentLoaded", function () {
                     {
                         label: "Lost energy (MWh)",
                         data: pareto.map((item) => item.lost_mwh),
-                        backgroundColor: "rgba(129, 140, 248, 0.78)",
-                        borderColor: "#818cf8",
-                        borderWidth: 1,
-                        borderRadius: 8,
-                        maxBarThickness: 36,
+                        backgroundColor: pareto.map((_, index) => palette[index % palette.length]),
+                        borderWidth: 0,
+                        borderRadius: 999,
+                        borderSkipped: false,
+                        maxBarThickness: 28,
                         xAxisID: "x"
                     },
                     {
                         type: "line",
                         label: "Downtime (hours)",
                         data: pareto.map((item) => item.equipment_downtime_hrs),
-                        borderColor: "#fbbf24",
+                        borderColor: "#f5b841",
                         backgroundColor: "#fef3c7",
                         pointBackgroundColor: "#ffffff",
-                        pointBorderColor: "#f59e0b",
+                        pointBorderColor: "#f5b841",
                         pointBorderWidth: 2,
                         pointRadius: 5,
                         borderWidth: 2.5,
@@ -395,10 +396,10 @@ document.addEventListener("DOMContentLoaded", function () {
         const timeline = solar.breakdown.outage_timeline || [];
         const categories = ["FORCED_MAJOR", "UNSCHEDULED", "EXTERNAL_FORCE_MAJEURE", "SCHEDULED"];
         const categoryColors = {
-            FORCED_MAJOR: "#fda4af",
-            UNSCHEDULED: "#fcd34d",
-            EXTERNAL_FORCE_MAJEURE: "#93c5fd",
-            SCHEDULED: "#6ee7b7"
+            FORCED_MAJOR: "#ffb3ba",
+            UNSCHEDULED: "#ffcc4d",
+            EXTERNAL_FORCE_MAJEURE: "#45caff",
+            SCHEDULED: "#4ce3b6"
         };
         const timelineTimestamps = timeline.flatMap((item) => [
             new Date(item.start_date + "T00:00:00").getTime(),
@@ -414,9 +415,11 @@ document.addEventListener("DOMContentLoaded", function () {
                 SCHEDULED: "Scheduled outage"
             }[category],
             backgroundColor: categoryColors[category],
-            borderRadius: 6,
-            minBarLength: 10,
-            maxBarThickness: 24,
+            borderWidth: 0,
+            borderRadius: 999,
+            borderSkipped: false,
+            minBarLength: 12,
+            maxBarThickness: 22,
             data: timeline.filter((item) => item.event_category === category).map((item) => ({
                 x: [
                     new Date(item.start_date + "T00:00:00").getTime(),
@@ -521,7 +524,9 @@ document.addEventListener("DOMContentLoaded", function () {
                 datasets: (hazard.datasets || []).map((dataset, index) => ({
                     label: dataset.label,
                     data: dataset.probabilities,
-                    backgroundColor: palette[index]
+                    backgroundColor: palette[index % palette.length],
+                    borderWidth: 0,
+                    borderRadius: 8
                 }))
             },
             options: {
@@ -544,7 +549,10 @@ document.addEventListener("DOMContentLoaded", function () {
                 datasets: [{
                     label: "Risk indicator",
                     data: drivers.map((item) => item.score),
-                    backgroundColor: "#3178c6",
+                    backgroundColor: drivers.map((_, index) => palette[index % palette.length]),
+                    borderWidth: 0,
+                    borderRadius: 999,
+                    borderSkipped: false,
                     displayValues: drivers.map((item) => item.display_value)
                 }]
             },
@@ -566,7 +574,10 @@ document.addEventListener("DOMContentLoaded", function () {
                 datasets: [{
                     label: "Potential savings in 30 days (₹)",
                     data: exposure.map((item) => item.avoidable_loss_inr),
-                    backgroundColor: "#39a875"
+                    backgroundColor: exposure.map((_, index) => palette[index % palette.length]),
+                    borderWidth: 0,
+                    borderRadius: 999,
+                    borderSkipped: false
                 }]
             },
             options: {
@@ -577,7 +588,7 @@ document.addEventListener("DOMContentLoaded", function () {
         });
         const workload = solar.prescriptive.workload_by_site || {};
         if ((workload.labels || []).length) {
-            const actionColors = ["#dc3545", "#f0ad00", "#198754", "#3178c6"];
+            const actionColors = ["#ffb3ba", "#ffcc4d", "#4ce3b6", "#94a3ff", "#45caff", "#b894f6"];
             makeChart("solarPrescriptiveWorkload", {
                 type: "bar",
                 data: {
@@ -585,7 +596,9 @@ document.addEventListener("DOMContentLoaded", function () {
                     datasets: (workload.datasets || []).map((dataset, index) => ({
                         label: dataset.label,
                         data: dataset.data,
-                        backgroundColor: actionColors[index % actionColors.length]
+                        backgroundColor: actionColors[index % actionColors.length],
+                        borderWidth: 0,
+                        borderRadius: 8
                     }))
                 },
                 options: {
