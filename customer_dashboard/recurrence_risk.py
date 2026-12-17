@@ -25,25 +25,65 @@ def natural_sort_key(value):
     )
 
 
+def _normalize_scope_token(value):
+    return re.sub(r"[^a-z0-9]+", "", str(value).strip().casefold())
+
+
+def _match_series_against_values(series, values, normalized=False):
+    clean_series = series.fillna("").astype(str).str.strip()
+    is_missing = series.isna() | (clean_series == "")
+    wants_missing = "__missing__" in values
+    non_missing_vals = [v for v in values if v != "__missing__"]
+
+    mask = pd.Series(False, index=series.index)
+    if wants_missing:
+        mask |= is_missing
+    if non_missing_vals:
+        if normalized:
+            targets = {_normalize_scope_token(v) for v in non_missing_vals}
+            mask |= (~is_missing) & clean_series.map(_normalize_scope_token).isin(targets)
+        else:
+            targets = {str(v).strip().casefold() for v in non_missing_vals}
+            mask |= (~is_missing) & clean_series.str.casefold().isin(targets)
+    return mask
+
+
 def filter_recurrence_events(events, selected_filters):
     filtered = events
     for field, selected_value in selected_filters.items():
-        if not selected_value:
+        if isinstance(selected_value, (list, tuple, set)):
+            values = [str(v).strip() for v in selected_value if str(v).strip()]
+        else:
+            single = "" if selected_value is None else str(selected_value).strip()
+            values = [single] if single else []
+
+        if not values:
             continue
-        if selected_value == "__missing__":
-            if field not in filtered.columns:
+
+        # Solar breakdown tables store plant site in `plant_site` and location in
+        # `solar_location`/`parent_site`; match either seamlessly.
+        candidate_cols = []
+        normalized = False
+        if field == "location":
+            normalized = True
+            candidate_cols = [c for c in ("solar_location", "parent_site", "location") if c in filtered.columns]
+        elif field == "site":
+            candidate_cols = [c for c in ("plant_site", "site") if c in filtered.columns]
+        elif field in filtered.columns:
+            candidate_cols = [field]
+
+        if not candidate_cols:
+            if values == ["__missing__"]:
                 continue
-            missing = filtered[field].isna() | (
-                filtered[field].astype(str).str.strip() == ""
-            )
-            filtered = filtered[missing]
-            continue
-        if field not in filtered.columns:
             filtered = filtered.iloc[0:0]
             continue
-        filtered = filtered[
-            filtered[field].astype(str).str.strip() == selected_value
-        ]
+
+        combined_mask = pd.Series(False, index=filtered.index)
+        for col in candidate_cols:
+            combined_mask |= _match_series_against_values(
+                filtered[col], values, normalized=normalized
+            )
+        filtered = filtered[combined_mask]
     return filtered
 
 

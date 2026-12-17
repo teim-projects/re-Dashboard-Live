@@ -1,64 +1,115 @@
 {% extends "basesolar.html" %}
 {% block title %}Prescriptive Analysis{% endblock %}
 
+{% block style_css %}
+{% include "includes/solar_theme_css.html" %}
+<style>
+  .spr-hero-card {
+    background: linear-gradient(135deg, #ffffff 0%, #fff7ed 48%, #f0f9ff 100%);
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    padding: 1.35rem 1.65rem;
+    margin-bottom: 1.25rem;
+    box-shadow: 0 8px 24px -6px rgba(99, 102, 241, 0.08);
+  }
+  .spr-kpi-accent { position: relative; }
+  .spr-kpi-accent::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 4px;
+    border-radius: 16px 16px 0 0;
+  }
+  .spr-acc-rose::before { background: linear-gradient(90deg, #fda4af, #fb7185); }
+  .spr-acc-amber::before { background: linear-gradient(90deg, #fcd34d, #fbbf24); }
+  .spr-acc-indigo::before { background: linear-gradient(90deg, #a5b4fc, #818cf8); }
+  .spr-acc-mint::before { background: linear-gradient(90deg, #6ee7b7, #34d399); }
+  .spr-kpi-compact { padding: 1rem 1.15rem !important; }
+  .spr-kpi-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: #64748b;
+    line-height: 1.25;
+  }
+  .spr-kpi-value {
+    font-size: 1.35rem;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .spr-kpi-icon {
+    width: 36px !important;
+    height: 36px !important;
+    border-radius: 10px !important;
+    font-size: 0.92rem !important;
+    flex: 0 0 36px;
+  }
+</style>
+{% endblock %}
+
 {% block content %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 {% include "analysis_filter_styles.html" %}
-<div class="container-fluid py-4" style="margin-top: 60px;">
-    <div class="mb-4">
+
+<div class="container-fluid solar-page-wrap">
+    <!-- HERO HEADER -->
+    <div class="spr-hero-card">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
-            <h1 class="h3 fw-bold mb-1">Prescriptive Analysis</h1>
-            <p class="text-muted mb-0">
-                Recommended maintenance actions based on predicted failure and downtime risk.
-            </p>
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+            <span class="badge bg-success-subtle text-success fw-bold px-2 py-1" style="font-size: 11px;">
+              <i class="fa-solid fa-wand-magic-sparkles me-1"></i> SOLAR PRESCRIPTIVE INTELLIGENCE
+            </span>
             {% if data_synced_through %}
-            <span class="badge rounded-pill text-bg-light border text-secondary mt-2">
-                Data synced through {{ data_synced_through }}
+            <span class="badge rounded-pill bg-white border text-secondary fw-semibold">
+              <i class="fa-regular fa-calendar me-1 text-primary"></i> Data synced through {{ data_synced_through }}
             </span>
             {% endif %}
+          </div>
+          <h3 class="fw-bold text-dark mt-1 mb-1">Prescriptive Analysis</h3>
+          <p class="text-muted small mb-0">Recommended O&amp;M actions, avoidable generation loss &amp; weather-triggered work orders</p>
         </div>
-        <form method="get" action="{% url 'solar_prescriptive_analysis' %}" class="analysis-filter-shell analysis-filter-toolbar mt-3">
-            <input type="hidden" name="energy_type" value="solar">
-            <div class="analysis-filter-pill">
-                <i class="fa-solid fa-bullseye text-primary" aria-hidden="true"></i>
-                <label for="predictionTarget">Decision target</label>
-                <select id="predictionTarget" name="target" class="analysis-filter-control">
-                    <option value="next_tbf_days" {% if regression_target == "next_tbf_days" %}selected{% endif %}>
-                        Time to next failure
-                    </option>
-                    <option value="predicted_mttr_hrs" {% if regression_target == "predicted_mttr_hrs" %}selected{% endif %}>
-                        Repair downtime
-                    </option>
-                </select>
-            </div>
-            {% include "analysis_scope_filters.html" %}
-            <div class="analysis-filter-actions">
-                <button type="submit" class="analysis-filter-action analysis-filter-apply">
-                    <i class="fa-solid fa-filter" aria-hidden="true"></i> Update
-                </button>
-                <a href="{% url 'solar_prescriptive_analysis' %}" class="analysis-filter-action analysis-filter-reset">
-                    <i class="fa-solid fa-rotate" aria-hidden="true"></i> Reset
-                </a>
-            </div>
-        </form>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{% url 'solar_breakdown_analysis' %}" class="btn btn-sm btn-outline-dark rounded-pill px-3 fw-semibold">
+            <i class="fa-solid fa-chart-pie me-1"></i> Breakdown Analysis
+          </a>
+          <a href="{% url 'solar_recurrence_risk' %}" class="btn btn-sm btn-outline-warning rounded-pill px-3 fw-semibold">
+            <i class="fa-solid fa-triangle-exclamation me-1"></i> Recurrence Risk
+          </a>
+          <a href="{% url 'solar_predictive_analysis' %}" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
+            <i class="fa-solid fa-chart-line me-1"></i> Predictive
+          </a>
+        </div>
+      </div>
     </div>
 
+    <!-- UNIFIED SOLAR FILTER BAR (Matches other Solar pages) -->
+    {% url 'solar_prescriptive_analysis' as prescriptive_base_url %}
+    {% include "includes/solar_breakdown_filter_bar.html" with form_action=prescriptive_base_url reset_url=prescriptive_base_url %}
+
     {% if error_msg %}
-    <div class="alert alert-warning" role="alert">{{ error_msg }}</div>
+    <div class="alert alert-warning rounded-4 border shadow-sm" role="alert">{{ error_msg }}</div>
     {% endif %}
 
     {% if management_kpis %}
     <div class="row g-3 mb-4">
         {% for kpi in management_kpis %}
         <div class="col-sm-6 col-xl-3">
-            <div class="card h-100 shadow-sm border-0 border-start border-4 border-{{ kpi.border_style }}">
-                <div class="card-body">
-                    <div class="small text-muted mb-2">{{ kpi.label }}</div>
-                    <div class="fs-3 fw-bold text-{{ kpi.value_style }}">
-                        {{ kpi.value }}
-                        {% if kpi.unit %}<span class="fs-6 fw-normal">{{ kpi.unit }}</span>{% endif %}
+            <div class="kpi-card spr-kpi-accent {% if kpi.border_style == 'danger' %}spr-acc-rose{% elif kpi.border_style == 'warning' %}spr-acc-amber{% elif kpi.border_style == 'primary' %}spr-acc-indigo{% else %}spr-acc-mint{% endif %} spr-kpi-compact h-100">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <span class="spr-kpi-label">{{ kpi.label }}</span>
+                    <div class="kpi-icon-bubble spr-kpi-icon {% if kpi.border_style == 'danger' %}bg-danger-subtle text-danger{% elif kpi.border_style == 'warning' %}bg-warning-subtle text-warning{% elif kpi.border_style == 'primary' %}bg-primary-subtle text-primary{% else %}bg-success-subtle text-success{% endif %}">
+                        {% if forloop.counter == 1 %}<i class="fa-solid fa-triangle-exclamation"></i>
+                        {% elif forloop.counter == 2 %}<i class="fa-solid fa-repeat"></i>
+                        {% elif forloop.counter == 3 %}<i class="fa-solid fa-clock-rotate-left"></i>
+                        {% else %}<i class="fa-solid fa-bolt"></i>{% endif %}
                     </div>
-                    <div class="small text-muted mt-2">{{ kpi.caption }}</div>
                 </div>
+                <div class="spr-kpi-value font-monospace {% if kpi.value == 'Not available' %}text-muted fs-5{% else %}text-dark{% endif %} mb-1">
+                    {{ kpi.value }}{% if kpi.unit and kpi.value != "Not available" %} <span class="fs-6 fw-normal text-secondary">{{ kpi.unit }}</span>{% endif %}
+                </div>
+                <div class="small text-muted fw-semibold">{{ kpi.caption }}</div>
             </div>
         </div>
         {% endfor %}
@@ -70,9 +121,12 @@
 
     {% if classifier_status or regression_status %}
     {% if classifier_status != "Trained" or regression_status != "Trained" %}
-    <div class="alert alert-info" role="status">
-        {% if classifier_status != "Trained" %}<div>{{ classifier_status }}</div>{% endif %}
-        {% if regression_status != "Trained" %}<div>{{ regression_status }}</div>{% endif %}
+    <div class="alert bg-primary-subtle text-dark border border-primary-subtle rounded-4 shadow-sm d-flex align-items-start gap-2 mb-4" role="status">
+        <i class="fa-solid fa-circle-info text-primary mt-1" aria-hidden="true"></i>
+        <div class="small">
+            {% if classifier_status != "Trained" %}<div><strong>Classifier status:</strong> {{ classifier_status }}</div>{% endif %}
+            {% if regression_status != "Trained" %}<div><strong>Regression status:</strong> {{ regression_status }}</div>{% endif %}
+        </div>
     </div>
     {% endif %}
     {% endif %}

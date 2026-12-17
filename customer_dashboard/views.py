@@ -4273,7 +4273,7 @@ def _recurrence_analysis_cache_key(
 ):
     analysis_variant = (
         (
-            "recurrence_provider_table_source_v2_solar_visualizations_v1",
+            "recurrence_provider_table_source_v2_solar_visualizations_v1_solar_filter_bar_v1",
             tuple(sorted(selected_filters.items())),
         )
         if energy_type == "solar"
@@ -4288,6 +4288,103 @@ def _recurrence_analysis_cache_key(
         analysis_variant,
         "recurrence-analysis",
     )
+
+
+def _merge_solar_filter_values(
+    primary_vals,
+    secondary_vals=None,
+    normalize_token=False,
+):
+    seen = {}
+    for seq in (primary_vals or [], secondary_vals or []):
+        for raw in seq:
+            if raw is None or pd.isna(raw):
+                continue
+            val = str(raw).strip()
+            if not val or val.casefold() in {"none", "null", "nan", "nat", "-"}:
+                continue
+            key = (
+                re.sub(r"[^a-z0-9]+", "", val.casefold())
+                if normalize_token
+                else val.casefold()
+            )
+            if key not in seen:
+                seen[key] = val
+    return sorted(seen.values(), key=natural_sort_key)
+
+
+def _solar_filter_options_for_request(request):
+    """Fetch unified Solar filter options safely without touching DB in SimpleTestCase mocks."""
+    user = getattr(request, "user", None)
+    if not getattr(user, "is_authenticated", False):
+        return {}
+    try:
+        from solardashboard.data_service import get_solar_filter_options
+        return get_solar_filter_options(user) or {}
+    except Exception:
+        return {}
+
+
+def _solar_state_lookup_for_request(request):
+    """Fetch site/location/customer -> state lookup safely when authenticated."""
+    user = getattr(request, "user", None)
+    if not getattr(user, "is_authenticated", False):
+        return {}, {}
+    try:
+        from solardashboard.data_service import _load_solar_state_lookup
+        by_loc, by_customer, _ = _load_solar_state_lookup(user)
+        return by_loc or {}, by_customer or {}
+    except Exception:
+        return {}, {}
+
+
+def _build_solar_breakdown_filters(
+    request,
+    df,
+    generation_history,
+    selected_multi_filters,
+):
+    solar_opts = _solar_filter_options_for_request(request)
+    gen_sites = (
+        generation_history["site"].tolist()
+        if isinstance(generation_history, pd.DataFrame) and "site" in generation_history
+        else []
+    )
+    gen_locs = (
+        generation_history["location"].tolist()
+        if isinstance(generation_history, pd.DataFrame) and "location" in generation_history
+        else []
+    )
+    df_providers = df["provider"].tolist() if "provider" in df else []
+    df_customers = df["customer"].tolist() if "customer" in df else []
+    df_states = df["state"].tolist() if "state" in df else []
+    df_sites = (
+        df["plant_site"].tolist()
+        if "plant_site" in df
+        else (df["site"].tolist() if "site" in df else [])
+    )
+    df_locs = (
+        df["solar_location"].tolist()
+        if "solar_location" in df
+        else (df["parent_site"].tolist() if "parent_site" in df else [])
+    )
+
+    return {
+        "providers": _merge_solar_filter_values(solar_opts.get("providers"), df_providers),
+        "customers": _merge_solar_filter_values(solar_opts.get("customers"), df_customers),
+        "states": _merge_solar_filter_values(solar_opts.get("states"), df_states),
+        "sites": _merge_solar_filter_values(solar_opts.get("sites"), [*gen_sites, *df_sites]),
+        "locations": _merge_solar_filter_values(
+            solar_opts.get("locations"),
+            [*gen_locs, *df_locs],
+            normalize_token=True,
+        ),
+        "selected_providers": selected_multi_filters.get("provider", []),
+        "selected_customers": selected_multi_filters.get("customer", []),
+        "selected_states": selected_multi_filters.get("state", []),
+        "selected_sites": selected_multi_filters.get("site", []),
+        "selected_locations": selected_multi_filters.get("location", []),
+    }
 
 
 def _display_recurrence_filter_value(value):
@@ -4721,10 +4818,18 @@ def _breakdown_analysis(
         for field in recurrence_filter_fields
     }
     if btype == "recurrence":
+        recurrence_variant_filters = (
+            {
+                key: tuple(values)
+                for key, values in request.GET.lists()
+            }
+            if energy_type == "solar"
+            else selected_recurrence_filters
+        )
         recurrence_cache_key = _recurrence_analysis_cache_key(
             username,
             cache_source_tables,
-            selected_recurrence_filters,
+            recurrence_variant_filters,
             energy_type=energy_type,
         )
         cached_context = _safe_view_cache_get(recurrence_cache_key)
@@ -4755,7 +4860,8 @@ def _breakdown_analysis(
                 "management-visualizations-v1:component-display-v1:"
                 "scope-filters-v1:dual-regression-v1:"
                 "prescriptive-visualizations-v1:provider-history-v1:"
-                "solar-live-risk-30d-v1:solar-equipment-unit-v1:solar-live-rds-v1"
+                "solar-live-risk-30d-v1:solar-equipment-unit-v1:"
+                "solar-live-rds-v1:solar-filter-bar-v1"
                 if energy_type == "solar"
                 else (
                     f"{btype}:provider-table-source-v2:"
@@ -4765,7 +4871,11 @@ def _breakdown_analysis(
                     "prescriptive-visualizations-v1:provider-history-v1"
                 )
             ),
-            selected_filters=selected_scope_filters,
+            selected_filters=(
+                {key: tuple(values) for key, values in request.GET.lists()}
+                if energy_type == "solar"
+                else selected_scope_filters
+            ),
         )
         cached_analysis = _safe_view_cache_get(predictive_cache_key)
         if cached_analysis is not None:
@@ -5047,6 +5157,7 @@ def _breakdown_analysis(
     data_synced_through = None
     if energy_type == "solar":
         parent_fallback = df["site"] if "site" in df else df["loc_no"]
+        df["plant_site"] = df["site"] if "site" in df else pd.NA
         _fill_missing_solar_scope_column(
             df,
             "parent_site",
@@ -5054,8 +5165,59 @@ def _breakdown_analysis(
         )
         _fill_missing_solar_scope_column(df, "sub_asset_id", df["loc_no"])
         df["loc_no"] = df["sub_asset_id"]
+        df["solar_location"] = df["parent_site"]
         df["site"] = df["parent_site"]
         df["equipment_unit"] = df.apply(solar_equipment_unit, axis=1)
+        customer_label = (
+            username.title()
+            if username and username.islower()
+            else (username or "Customer")
+        )
+        if "source_table" in df.columns:
+            df["customer"] = df["source_table"].map(
+                lambda tbl: (
+                    str(tbl).split("_", 1)[0].strip().title()
+                    if tbl and "_" in str(tbl)
+                    else customer_label
+                )
+            )
+        else:
+            df["customer"] = customer_label
+
+        state_by_loc, state_by_customer = _solar_state_lookup_for_request(request)
+        if state_by_loc or state_by_customer:
+            if "state" not in df.columns:
+                df["state"] = pd.NA
+            missing_state = df["state"].isna() | (
+                df["state"].astype(str).str.strip().isin({"", "None", "nan", "None"})
+            )
+            if missing_state.any():
+                df.loc[missing_state, "state"] = [
+                    state_by_loc.get(re.sub(r"[^a-z0-9]+", "", str(loc or "").casefold()))
+                    or state_by_customer.get(str(cust or "").strip().casefold())
+                    or pd.NA
+                    for loc, cust in zip(
+                        df.loc[missing_state, "solar_location"],
+                        df.loc[missing_state, "customer"],
+                    )
+                ]
+
+        generation_history = _load_solar_generation_history(
+            analysis_tables,
+            all_tables,
+        )
+        multi_scope_filters = {
+            field: [val.strip() for val in request.GET.getlist(field) if val.strip()]
+            for field in ("provider", "customer", "state", "site", "location", "equipment_unit")
+        }
+        solar_date_from = (
+            request.GET.get("from", "").strip()
+            or request.GET.get("date_from", "").strip()
+        )
+        solar_date_to = (
+            request.GET.get("to", "").strip()
+            or request.GET.get("date_to", "").strip()
+        )
         provider_options = [
             _breakdown_provider_from_table(
                 source_table,
@@ -5064,15 +5226,34 @@ def _breakdown_analysis(
             )
             for source_table in analysis_tables
         ]
+        solar_breakdown_filters = _build_solar_breakdown_filters(
+            request,
+            df,
+            generation_history,
+            multi_scope_filters,
+        )
         scope_filter_context = {
             "scope_filters": _build_analysis_scope_filters(
                 df,
                 selected_scope_filters,
                 provider_options=provider_options,
             ),
+            "solar_breakdown_filters": solar_breakdown_filters,
+            "date_from": solar_date_from,
+            "date_to": solar_date_to,
+            "severity_filter": request.GET.get("severity", "").strip(),
+            **threshold_context,
         }
-        if btype != "recurrence":
-            df = _apply_analysis_scope_filters(df, selected_scope_filters)
+        df = filter_recurrence_events(df, multi_scope_filters)
+        if solar_date_from:
+            parsed_solar_from = pd.to_datetime(solar_date_from, errors="coerce")
+            if not pd.isna(parsed_solar_from):
+                df = df[df["gen_date"] >= parsed_solar_from.normalize()]
+        if solar_date_to:
+            parsed_solar_to = pd.to_datetime(solar_date_to, errors="coerce")
+            if not pd.isna(parsed_solar_to):
+                df = df[df["gen_date"] < parsed_solar_to.normalize() + pd.Timedelta(days=1)]
+
         if "capacity_weighted_hrs" not in df:
             df["capacity_weighted_hrs"] = df["duration_hours"]
         else:
@@ -5090,10 +5271,6 @@ def _breakdown_analysis(
         df["duration_hours"] = df["actual_equipment_hrs"]
         solar_source_events = df.copy()
         df = build_solar_breakdown_episodes(df)
-        generation_history = _load_solar_generation_history(
-            analysis_tables,
-            all_tables,
-        )
         solar_dataset_end_date = solar_dataset_end_dates(generation_history)
         if not solar_dataset_end_date and not df.empty:
             solar_dataset_end_date = solar_dataset_end_dates(pd.DataFrame({
@@ -5102,7 +5279,8 @@ def _breakdown_analysis(
             }))
         synced_date = solar_dataset_end_date_for(
             solar_dataset_end_date,
-            selected_scope_filters.get("site"),
+            (multi_scope_filters.get("location") or [None])[0]
+            or selected_scope_filters.get("site"),
         )
         if synced_date is not None:
             data_synced_through = pd.Timestamp(synced_date).strftime(
@@ -5318,19 +5496,25 @@ def _breakdown_analysis(
     else:
         severity_filter = request.GET.get("severity", "")
         wtg_filter = request.GET.get("wtg", "")
-        date_from = request.GET.get("from", "")
-        date_to = request.GET.get("to", "")
+        date_from = (
+            request.GET.get("from", "").strip()
+            or request.GET.get("date_from", "").strip()
+        )
+        date_to = (
+            request.GET.get("to", "").strip()
+            or request.GET.get("date_to", "").strip()
+        )
 
     # -----------------------------------------------
     # 5️⃣ APPLY FILTERS
     # -----------------------------------------------
-    if btype == "recurrence":
+    if btype == "recurrence" and energy_type != "solar":
         df = filter_recurrence_events(df, selected_recurrence_filters)
 
     if btype != "recurrence" and wtg_filter:
         df = df[df["loc_no"].astype(str) == wtg_filter]
 
-    if btype != "recurrence" and date_from:
+    if energy_type != "solar" and btype != "recurrence" and date_from:
         parsed_date_from = pd.to_datetime(date_from, errors="coerce")
         if pd.isna(parsed_date_from):
             return render(request, template_name, {
@@ -5349,7 +5533,7 @@ def _breakdown_analysis(
         else:
             df = df[df["gen_date"] >= parsed_date_from.normalize()]
 
-    if btype != "recurrence" and date_to:
+    if energy_type != "solar" and btype != "recurrence" and date_to:
         parsed_date_to = pd.to_datetime(date_to, errors="coerce")
         if pd.isna(parsed_date_to):
             return render(request, template_name, {
@@ -5373,33 +5557,13 @@ def _breakdown_analysis(
     if energy_type == "solar":
         solar_summary = summarize_solar_episodes(df)
         solar_events_for_visualizations = solar_source_events.copy()
-        if btype == "recurrence":
-            solar_events_for_visualizations = filter_recurrence_events(
-                solar_events_for_visualizations,
-                selected_recurrence_filters,
+        if wtg_filter:
+            solar_events_for_visualizations = (
+                solar_events_for_visualizations[
+                    solar_events_for_visualizations["loc_no"].astype(str)
+                    == wtg_filter
+                ]
             )
-        else:
-            if wtg_filter:
-                solar_events_for_visualizations = (
-                    solar_events_for_visualizations[
-                        solar_events_for_visualizations["loc_no"].astype(str)
-                        == wtg_filter
-                    ]
-                )
-            if date_from:
-                solar_events_for_visualizations = (
-                    solar_events_for_visualizations[
-                        solar_events_for_visualizations["gen_date"]
-                        >= parsed_date_from.normalize()
-                    ]
-                )
-            if date_to:
-                solar_events_for_visualizations = (
-                    solar_events_for_visualizations[
-                        solar_events_for_visualizations["gen_date"]
-                        < parsed_date_to.normalize() + pd.Timedelta(days=1)
-                    ]
-                )
         solar_visualizations = build_solar_visualization_context(
             solar_events_for_visualizations,
             df,
@@ -5559,8 +5723,8 @@ def _breakdown_analysis(
             "error_msg": None,
             "severity_filter": severity_filter,
             "wtg_filter": wtg_filter,
-            "date_from": "",
-            "date_to": "",
+            "date_from": solar_date_from if energy_type == "solar" else "",
+            "date_to": solar_date_to if energy_type == "solar" else "",
             "total_alerts": len(alerts),
             "affected_wtgs": affected_wtgs,
             "repetition_rate": 0,
@@ -5586,6 +5750,7 @@ def _breakdown_analysis(
             ),
             "energy_type": energy_type,
             "solar_summary": solar_summary,
+            **scope_filter_context,
             **(
                 {"solar_visualizations": solar_visualizations}
                 if solar_visualizations is not None

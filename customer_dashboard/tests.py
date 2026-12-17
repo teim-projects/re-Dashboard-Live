@@ -2933,3 +2933,22 @@ class BreakdownHoursDashboardDataTests(SimpleTestCase):
         self.assertEqual(len(context["predictions"]), 1)
         self.assertEqual(context["predictions"][0]["rds_code"], "MSA10")
         self.assertEqual(context["predictions"][0]["component"], "Central Inverter Unit")
+
+    def test_multi_select_solar_location_and_provider_filtering(self):
+        from customer_dashboard.recurrence_risk import filter_recurrence_events
+
+        events = pd.DataFrame([
+            {"provider": "windworld", "plant_site": "Zaheerabad", "solar_location": "Z-15", "site": "Z-15"},
+            {"provider": "Suzlon", "plant_site": "Zaheerabad", "solar_location": "Z-17", "site": "Z-17"},
+        ])
+
+        filtered_z15 = filter_recurrence_events(events, {
+            "provider": ["Suzlon", "Windworld"],
+            "site": ["Zaheerabad"],
+            "location": ["Z15"],
+        })
+        self.assertEqual(len(filtered_z15), 1)
+        self.assertEqual(filtered_z15.iloc[0]["solar_location"], "Z-15")
+
+        filtered_none = filter_recurrence_events(events, {"provider": ["Suzlon"], "location": ["Z15"]})
+        self.assertTrue(filtered_none.empty)

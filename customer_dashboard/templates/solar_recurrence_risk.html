@@ -65,124 +65,14 @@
 <!-- ============================
      UNIFIED SOLAR FILTER BAR (Matches other Solar pages)
 ============================= -->
-<div class="solar-filter-container mb-3">
-  <form method="GET" id="filtersForm">
-    <input type="hidden" name="energy_type" value="{{ energy_type }}">
-    {% for field in recurrence_filter_fields %}
-    <input type="hidden" id="srrInput_{{ field }}" name="{{ field }}" value="{{ selected_recurrence_filters|get_item:field }}">
-    {% endfor %}
-
-    <div class="d-flex flex-wrap align-items-center justify-content-end gap-2 p-2 bg-white rounded-4 border shadow-sm">
-      {% for field in recurrence_filter_fields %}
-      {% with selected_val=selected_recurrence_filters|get_item:field %}
-      <button type="button"
-        class="btn btn-outline-secondary btn-sm rounded-pill px-3 py-1 shadow-sm bg-white{% if selected_val %} srr-pill-active{% endif %}"
-        data-bs-toggle="modal" data-bs-target="#srrScopeModal_{{ field }}" data-toggle="modal" data-target="#srrScopeModal_{{ field }}">
-        {% if field == "provider" %}<i class="fa-solid fa-industry text-info me-1" aria-hidden="true"></i> OEM Provider
-        {% elif field == "state" %}<i class="fa-solid fa-map-location-dot text-warning me-1" aria-hidden="true"></i> State
-        {% elif field == "site" %}<i class="fa-solid fa-map-pin text-danger me-1" aria-hidden="true"></i> Site
-        {% elif field == "equipment_unit" %}<i class="fa-solid fa-solar-panel text-secondary me-1" aria-hidden="true"></i> {% if energy_type == "solar" %}Solar Location{% else %}Equipment Unit{% endif %}
-        {% else %}<i class="fa-solid fa-fan text-success me-1" aria-hidden="true"></i> WTG
-        {% endif %}
-      </button>
-      {% endwith %}
-      {% endfor %}
-
-      <a href="{% url 'solar_recurrence_risk' %}" class="btn btn-outline-danger btn-sm rounded-pill px-3 py-1 shadow-sm bg-white" title="Reset All Filters">
-        <i class="fa-solid fa-rotate-left me-1" aria-hidden="true"></i> Reset Filters
-      </a>
-    </div>
-  </form>
-
-  <div id="srrActiveChips" class="d-flex flex-wrap align-items-center justify-content-end gap-2 pt-2 px-2 mt-1" style="display: none !important;">
-    {% for field in recurrence_filter_fields %}
-      {% with selected_val=selected_recurrence_filters|get_item:field %}
-      {% if selected_val %}
-      <span class="badge rounded-pill bg-light text-secondary border px-3 py-1 srr-active-chip">
-        {{ recurrence_filter_labels|get_item:field }}: {% if selected_val == "__missing__" %}Unknown{% else %}{{ selected_val }}{% endif %}
-      </span>
-      {% endif %}
-      {% endwith %}
-    {% endfor %}
-  </div>
-</div>
-
-<!-- Recurrence Scope Filter Modals -->
-{% for field in recurrence_filter_fields %}
-{% with selected_val=selected_recurrence_filters|get_item:field %}
-<div class="modal fade" id="srrScopeModal_{{ field }}" tabindex="-1" role="dialog" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered" role="document">
-    <div class="modal-content shadow-lg border-0" style="border-radius: 16px;">
-      <div class="modal-header bg-light">
-        <h5 class="modal-title fw-bold">
-          {% if field == "provider" %}<i class="fa-solid fa-industry text-info me-2"></i>Select OEM Provider
-          {% elif field == "state" %}<i class="fa-solid fa-map-location-dot text-warning me-2"></i>Select State
-          {% elif field == "site" %}<i class="fa-solid fa-map-pin text-danger me-2"></i>Select Site
-          {% elif field == "equipment_unit" %}<i class="fa-solid fa-solar-panel text-secondary me-2"></i>Select {% if energy_type == "solar" %}Solar Location{% else %}Equipment Unit{% endif %}
-          {% else %}<i class="fa-solid fa-fan text-success me-2"></i>Select WTG
-          {% endif %}
-        </h5>
-        <button type="button" class="btn-close close" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Close"></button>
-      </div>
-      <div class="modal-body p-4" style="max-height: 380px; overflow-y: auto;">
-        <div class="form-check mb-2">
-          <input class="form-check-input" type="radio" name="srr_radio_{{ field }}" value="" id="srr_opt_{{ field }}_all" {% if not selected_val %}checked{% endif %}>
-          <label class="form-check-label fw-semibold" for="srr_opt_{{ field }}_all">All</label>
-        </div>
-        {% for value in recurrence_filter_options|get_item:field %}
-        <div class="form-check mb-2">
-          <input class="form-check-input" type="radio" name="srr_radio_{{ field }}" value="{{ value }}" id="srr_opt_{{ field }}_{{ forloop.counter }}" {% if selected_val == value %}checked{% endif %}>
-          <label class="form-check-label fw-semibold" for="srr_opt_{{ field }}_{{ forloop.counter }}">
-            {% if value == "__missing__" %}Unknown / Not provided{% else %}{{ value }}{% endif %}
-          </label>
-        </div>
-        {% endfor %}
-      </div>
-      <div class="modal-footer bg-light">
-        <button type="button" class="btn btn-secondary btn-sm px-3" data-bs-dismiss="modal" data-dismiss="modal">Cancel</button>
-        <button type="button" class="btn btn-primary btn-sm px-4 srr-scope-apply" data-scope-field="{{ field }}">Apply Filter</button>
-      </div>
-    </div>
-  </div>
-</div>
-{% endwith %}
-{% endfor %}
+{% url 'solar_recurrence_risk' as recurrence_base_url %}
+{% include "includes/solar_breakdown_filter_bar.html" with form_action=recurrence_base_url reset_url=recurrence_base_url %}
 
 {% if energy_type == "solar" %}
 {% include "recurrence_analysis_kpi_cards.html" %}
 {% endif %}
 
 {% include "solar_analysis_summary.html" %}
-
-<script>
-document.addEventListener("DOMContentLoaded", function () {
-    const filtersForm = document.getElementById("filtersForm");
-    if (!filtersForm) return;
-
-    const chipsWrap = document.getElementById("srrActiveChips");
-    if (chipsWrap && chipsWrap.querySelector(".srr-active-chip")) {
-        chipsWrap.style.removeProperty("display");
-    }
-
-    document.querySelectorAll(".auto-submit").forEach(el => {
-        el.addEventListener("change", function () {
-            filtersForm.submit();
-        });
-    });
-
-    document.querySelectorAll(".srr-scope-apply").forEach(btn => {
-        btn.addEventListener("click", function () {
-            const field = this.dataset.scopeField;
-            const checked = document.querySelector('input[name="srr_radio_' + field + '"]:checked');
-            const target = document.getElementById("srrInput_" + field);
-            if (target && checked) {
-                target.value = checked.value;
-            }
-            filtersForm.submit();
-        });
-    });
-});
-</script>
 
 
 

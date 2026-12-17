@@ -155,54 +155,9 @@
       </div>
     </div>
 
-    <!-- ALIGNED FILTER BAR -->
-    <div class="spa-filter-box">
-        <form method="get" action="{% url 'solar_predictive_analysis' %}" id="spaFiltersForm" class="spa-filter-toolbar">
-            <input type="hidden" name="energy_type" value="solar">
-            <div class="spa-filter-group">
-                <div class="analysis-filter-pill spa-pill-active">
-                    <i class="fa-solid fa-chart-line text-primary" aria-hidden="true"></i>
-                    <label for="predictionTarget">Target</label>
-                    <select id="predictionTarget" name="target" class="analysis-filter-control js-spa-autosubmit">
-                        <option value="next_tbf_days" {% if regression_target == "next_tbf_days" %}selected{% endif %}>
-                            Expected days to next failure
-                        </option>
-                        <option value="predicted_mttr_hrs" {% if regression_target == "predicted_mttr_hrs" %}selected{% endif %}>
-                            Expected repair downtime (hours)
-                        </option>
-                    </select>
-                </div>
-                {% for scope_filter in scope_filters %}
-                <div class="analysis-filter-pill{% if scope_filter.selected %} spa-pill-active{% endif %}">
-                    {% if scope_filter.name == "provider" %}
-                    <i class="fa-solid fa-industry text-info" aria-hidden="true"></i>
-                    {% elif scope_filter.name == "site" %}
-                    <i class="fa-solid fa-location-dot text-primary" aria-hidden="true"></i>
-                    {% elif scope_filter.name == "equipment_unit" %}
-                    <i class="fa-solid fa-solar-panel text-warning" aria-hidden="true"></i>
-                    {% else %}
-                    <i class="fa-solid fa-map text-secondary" aria-hidden="true"></i>
-                    {% endif %}
-                    <label for="scopeFilter{{ scope_filter.name }}">{{ scope_filter.label }}</label>
-                    <select class="analysis-filter-control js-spa-autosubmit" id="scopeFilter{{ scope_filter.name }}" name="{{ scope_filter.name }}">
-                        <option value="">All</option>
-                        {% for option in scope_filter.options %}
-                        <option value="{{ option.value }}" {% if scope_filter.selected == option.value %}selected{% endif %}>{{ option.label }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                {% endfor %}
-            </div>
-            <div class="spa-filter-actions">
-                <button type="submit" class="analysis-filter-action analysis-filter-apply">
-                    <i class="fa-solid fa-filter" aria-hidden="true"></i> Apply
-                </button>
-                <a href="{% url 'solar_predictive_analysis' %}" class="analysis-filter-action analysis-filter-reset">
-                    <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Reset
-                </a>
-            </div>
-        </form>
-    </div>
+    <!-- UNIFIED SOLAR FILTER BAR (Matches other Solar pages) -->
+    {% url 'solar_predictive_analysis' as predictive_base_url %}
+    {% include "includes/solar_breakdown_filter_bar.html" with form_action=predictive_base_url reset_url=predictive_base_url %}
 
     {% if classifier_status %}
     <div class="row g-3 mb-4">
@@ -311,20 +266,4 @@
         Training uses consecutive failures for the same asset and component. Events without a full 30-day observation window are excluded from classifier labels. Seasonal features include a June–September monsoon indicator. Scores are model estimates, not calibrated reliability guarantees; validate them on held-out history before operational decisions.
     </p>
 </div>
-
-<script>
-document.addEventListener("DOMContentLoaded", function () {
-    const form = document.getElementById("spaFiltersForm");
-    if (!form) return;
-    form.querySelectorAll(".js-spa-autosubmit").forEach(function (selectEl) {
-        selectEl.addEventListener("change", function () {
-            if (typeof form.requestSubmit === "function") {
-                form.requestSubmit();
-            } else {
-                form.submit();
-            }
-        });
-    });
-});
-</script>
 {% endblock %}

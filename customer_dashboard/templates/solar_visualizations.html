@@ -152,15 +152,22 @@
     </div>
 </section>
 {% elif btype == "prescriptive" %}
-<section class="card shadow-sm mb-4">
-    <div class="card-header bg-white d-flex justify-content-between align-items-center gap-2">
-        <h2 class="h5 mb-0">Prioritized solar maintenance tasks</h2>
-        <a class="btn btn-outline-primary btn-sm"
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+    <h5 class="fw-bold text-dark mb-0">Prioritized solar maintenance tasks</h5>
+    <small class="text-muted">Recommended O&amp;M actions, spare parts bottlenecks &amp; 30-day savings exposure</small>
+</div>
+<section class="visual-card mb-4">
+    <div class="visual-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+            <h5 class="fw-bold text-dark mb-0">Recommended Solar Work Orders</h5>
+            <small class="text-muted">Ranked by risk index, weather trigger &amp; avoidable loss</small>
+        </div>
+        <a class="btn btn-outline-primary btn-sm rounded-pill px-3 fw-semibold"
            href="{% url 'solar_prescriptive_analysis' %}?{{ request.GET.urlencode }}{% if request.GET %}&{% endif %}download=csv">
             <i class="fa-solid fa-download me-1" aria-hidden="true"></i> Download CSV
         </a>
     </div>
-    <div class="card-body">
+    <div class="card-body p-3">
         <div class="table-responsive mb-4">
             <table class="table table-hover align-middle">
                 <thead>
