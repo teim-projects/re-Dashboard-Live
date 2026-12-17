@@ -687,7 +687,10 @@ def upload_files(request):
             if uploaded_sheets:
                 try:
                     from accounts.breakdown_classification import process_classification_batch
-                    process_classification_batch(batch_size=500)
+                    for _ in range(20):
+                        batch_result = process_classification_batch(batch_size=500)
+                        if not batch_result.get("claimed"):
+                            break
                 except Exception:
                     pass
                 invalidate_solar_metadata_cache()
