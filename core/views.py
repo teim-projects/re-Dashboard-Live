@@ -372,18 +372,17 @@ def upload_files(request):
 
                     # Date column
                     if any(k in col_l for k in ["date", "gen_date", "dt"]):
-                        df[col] = df[col].apply(normalize_date)
-                        df[col] = df[col].apply(lambda x: x.strftime("%Y-%m-%d") if isinstance(x, (datetime, date)) else x)
+                        df[col] = _normalize_date_series(df[col])
                         continue
 
                     # Percentage fields (PLF, Availability, Grid OK)
                     if any(k in col_l for k in ["plf", "percentage", "%", "availability", "avail", "grid_ok", "grid_okay"]):
-                        df[col] = df[col].apply(normalize_percentage)
+                        df[col] = _map_unique(df[col], normalize_percentage)
                         continue
 
                     # Time fields
                     if any(k in col_l for k in ["hrs", "hour", "time", "duration"]):
-                        df[col] = df[col].apply(normalize_hours)
+                        df[col] = _map_unique(df[col], normalize_hours)
                         continue
 
                 # Remove invalids
@@ -899,17 +898,102 @@ PM_WTG_TABLE = "preventive_maintenance_with_wtg"
 def clean_col(col: str) -> str:
     return re.sub(r"\W+", "_", str(col).strip()).lower().strip("_")
 
-def normalize_date(val):
-    if val is None or str(val).strip().lower() in ["", "nan", "nat"]:
-        return None
+def _map_unique(series, func):
     try:
+        uniques = series.unique()
+    except TypeError:
+        return series.apply(func)
+    null_result = func(None)
+    lookup = {}
+    for val in uniques:
+        if val is None or pd.isna(val):
+            continue
+        try:
+            lookup[val] = func(val)
+        except TypeError:
+            return series.apply(func)
+    values = [
+        null_result if (val is None or pd.isna(val)) else lookup.get(val)
+        for val in series.tolist()
+    ]
+    return pd.Series(values, index=series.index)
+
+
+def _normalize_date_series(series):
+    try:
+        uniques = series.unique()
+    except TypeError:
+        return series.apply(
+            lambda x: (
+                d.strftime("%Y-%m-%d")
+                if isinstance((d := normalize_date(x)), (datetime, date))
+                else d
+            )
+        )
+    lookup = {}
+    str_vals = []
+    str_raws = []
+    for val in uniques:
+        if val is None or pd.isna(val):
+            continue
+        try:
+            hash(val)
+        except TypeError:
+            return series.apply(
+                lambda x: (
+                    d.strftime("%Y-%m-%d")
+                    if isinstance((d := normalize_date(x)), (datetime, date))
+                    else d
+                )
+            )
         if isinstance(val, (datetime, pd.Timestamp)):
-            return val.date()
-        if isinstance(val, date):
-            return val
+            lookup[val] = val.date().strftime("%Y-%m-%d")
+        elif isinstance(val, date):
+            lookup[val] = val.strftime("%Y-%m-%d")
+        elif isinstance(val, (int, float)):
+            try:
+                lookup[val] = (
+                    datetime(1899, 12, 30) + pd.to_timedelta(val, unit="D")
+                ).date().strftime("%Y-%m-%d")
+            except Exception:
+                lookup[val] = None
+        else:
+            s = str(val).strip()
+            if not s or s.lower() in {"nan", "nat", "none"}:
+                lookup[val] = None
+            else:
+                str_raws.append(val)
+                str_vals.append(s)
+
+    if str_vals:
+        try:
+            parsed = pd.to_datetime(str_vals, errors="coerce", format="mixed")
+        except (TypeError, ValueError):
+            parsed = pd.to_datetime(str_vals, errors="coerce")
+        for raw, ts in zip(str_raws, parsed):
+            lookup[raw] = ts.strftime("%Y-%m-%d") if pd.notna(ts) else None
+
+    values = [
+        None if (val is None or pd.isna(val)) else lookup.get(val)
+        for val in series.tolist()
+    ]
+    return pd.Series(values, index=series.index)
+
+
+def normalize_date(val):
+    if val is None or pd.isna(val):
+        return None
+    if isinstance(val, (datetime, pd.Timestamp)):
+        return val.date()
+    if isinstance(val, date):
+        return val
+    try:
         if isinstance(val, (int, float)):
             return (datetime(1899, 12, 30) + pd.to_timedelta(val, unit='D')).date()
-        parsed = pd.to_datetime(str(val), errors='coerce')
+        s = str(val).strip()
+        if not s or s.lower() in {"nan", "nat", "none"}:
+            return None
+        parsed = pd.to_datetime(s, errors='coerce')
         if pd.notna(parsed):
             return parsed.date()
         return None
