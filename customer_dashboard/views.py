@@ -5157,7 +5157,27 @@ def _breakdown_analysis(
                     try:
                         from accounts.breakdown_classification import build_catalog_matcher
                         matcher = build_catalog_matcher(None, energy_type=energy_type)
-                        matched = [matcher(r)[0] for r in table_df["breakdown_remarks"].fillna("").astype(str)]
+                        remarks = table_df["breakdown_remarks"].fillna("").astype(str)
+                        unique_remarks = remarks.unique().tolist()
+                        batch_match = (
+                            matcher.__dict__.get("match_many")
+                            if hasattr(matcher, "__dict__")
+                            else None
+                        )
+                        if callable(batch_match):
+                            matched_by_remark = {
+                                remark: res[0]
+                                for remark, res in zip(
+                                    unique_remarks,
+                                    batch_match(unique_remarks),
+                                )
+                            }
+                        else:
+                            matched_by_remark = {
+                                remark: matcher(remark)[0]
+                                for remark in unique_remarks
+                            }
+                        matched = [matched_by_remark[r] for r in remarks]
                         table_df["rds_code"] = [m.rds_code for m in matched]
                         table_df["system_name"] = [m.system_name for m in matched]
                         table_df["subsystem_name"] = [m.subsystem_name for m in matched]
@@ -5184,9 +5204,29 @@ def _breakdown_analysis(
                     try:
                         from accounts.breakdown_classification import build_catalog_matcher
                         matcher = build_catalog_matcher(None, energy_type="solar")
+                        target_remarks = remarks_series.loc[match_mask]
+                        unique_remarks = target_remarks.unique().tolist()
+                        batch_match = (
+                            matcher.__dict__.get("match_many")
+                            if hasattr(matcher, "__dict__")
+                            else None
+                        )
+                        if callable(batch_match):
+                            matched_by_remark = {
+                                remark: res[0]
+                                for remark, res in zip(
+                                    unique_remarks,
+                                    batch_match(unique_remarks),
+                                )
+                            }
+                        else:
+                            matched_by_remark = {
+                                remark: matcher(remark)[0]
+                                for remark in unique_remarks
+                            }
                         matched_rows = [
-                            matcher(remark)[0]
-                            for remark in remarks_series.loc[match_mask]
+                            matched_by_remark[remark]
+                            for remark in target_remarks
                         ]
                         for col_name, attr_name in (
                             ("rds_code", "rds_code"),

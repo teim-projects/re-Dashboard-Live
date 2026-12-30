@@ -97,33 +97,66 @@ def _catalog_text(entry):
     )
 
 
+_ABBREVIATION_PATTERN = re.compile(
+    r"(?<!\w)(?:"
+    + "|".join(
+        re.escape(abbr)
+        for abbr in sorted(ABBREVIATION_EXPANSIONS, key=len, reverse=True)
+    )
+    + r")(?!\w)"
+)
+_NON_ALNUM_RE = re.compile(r"[^a-z0-9\s]")
+_KEYWORD_SPLIT_RE = re.compile(r"[,;\n|]+")
+_COMPILED_RULE_BASED_MATCHES = tuple(
+    (re.compile(pattern), rds_code)
+    for pattern, rds_code in RULE_BASED_MATCHES
+)
+_COMPILED_SOLAR_RULE_BASED_MATCHES = tuple(
+    (re.compile(pattern), rds_code)
+    for pattern, rds_code in SOLAR_RULE_BASED_MATCHES
+)
+
+
+def _replace_abbreviation(match):
+    return f" {ABBREVIATION_EXPANSIONS[match.group(0)]} "
+
+
 def _preprocess_text(value):
     text = unicodedata.normalize("NFKC", str(value or "")).casefold().strip()
     if not text or text in {"none", "nan", "null"}:
         return ""
-    for abbreviation, expansion in ABBREVIATION_EXPANSIONS.items():
-        text = re.sub(
-            rf"(?<!\w){re.escape(abbreviation)}(?!\w)",
-            f" {expansion} ",
-            text,
-        )
-    text = re.sub(r"[^a-z0-9\s]", " ", text)
+    text = _ABBREVIATION_PATTERN.sub(_replace_abbreviation, text)
+    text = _NON_ALNUM_RE.sub(" ", text)
     return " ".join(text.split())
 
 
-def _entry_keyword_match_score(entry, text):
+def _compile_entry_keywords(entry):
     keywords = getattr(entry, "canonical_keywords", "") or ""
-    matched_token_counts = []
-    for keyword in re.split(r"[,;\n|]+", keywords):
+    compiled = []
+    seen = set()
+    for keyword in _KEYWORD_SPLIT_RE.split(keywords):
         normalized_keyword = _preprocess_text(keyword)
-        if not normalized_keyword:
+        if not normalized_keyword or normalized_keyword in seen:
             continue
-        if re.search(rf"(?<!\w){re.escape(normalized_keyword)}(?!\w)", text):
-            matched_token_counts.append(len(normalized_keyword.split()))
-    if not matched_token_counts:
-        return 0.0
-    specificity = min(max(matched_token_counts), 5)
-    return min(0.82, 0.67 + specificity * 0.03)
+        seen.add(normalized_keyword)
+        specificity = min(len(normalized_keyword.split()), 5)
+        score = min(0.82, 0.67 + specificity * 0.03)
+        compiled.append((
+            normalized_keyword,
+            re.compile(rf"(?<!\w){re.escape(normalized_keyword)}(?!\w)"),
+            score,
+        ))
+    return tuple(compiled)
+
+
+def _entry_keyword_match_score(entry, text):
+    best_score = 0.0
+    for normalized_keyword, pattern, score in _compile_entry_keywords(entry):
+        if score <= best_score:
+            continue
+        if normalized_keyword in text and pattern.search(text):
+            best_score = score
+    return best_score
 
 
 def build_catalog_matcher(catalog_entries, energy_type="wind"):
@@ -157,21 +190,70 @@ def build_catalog_matcher(catalog_entries, energy_type="wind"):
         entry.rds_code.upper(): entry
         for entry in catalog_entries
     }
+    compiled_rules = tuple(
+        (pattern, catalog_by_code[rds_code])
+        for pattern, rds_code in (
+            _COMPILED_SOLAR_RULE_BASED_MATCHES
+            if energy_type == "solar"
+            else _COMPILED_RULE_BASED_MATCHES
+        )
+        if rds_code in catalog_by_code
+    )
+    precompiled_keywords = tuple(
+        (
+            index,
+            tuple(
+                sorted(
+                    _compile_entry_keywords(entry),
+                    key=lambda item: item[2],
+                    reverse=True,
+                )
+            ),
+        )
+        for index, entry in enumerate(catalog_entries)
+    )
+    precompiled_keywords = tuple(
+        (index, items) for index, items in precompiled_keywords if items
+    )
+    result_cache = {}
+    max_cache_size = 50000
+
+    def _apply_keyword_scores(scores, text):
+        for index, keyword_items in precompiled_keywords:
+            current_best = scores[index]
+            for normalized_keyword, pattern, score in keyword_items:
+                if score <= current_best:
+                    break
+                if normalized_keyword in text and pattern.search(text):
+                    scores[index] = score
+                    break
 
     def match(remark):
-        text = _preprocess_text(remark)
-        if not text:
-            return catalog_entries[0], 0.0
+        raw_key = remark if isinstance(remark, str) else str(remark or "")
+        cached = result_cache.get(raw_key)
+        if cached is not None:
+            return cached
 
-        rule_matches = (
-            SOLAR_RULE_BASED_MATCHES
-            if energy_type == "solar"
-            else RULE_BASED_MATCHES
-        )
-        for pattern, rds_code in rule_matches:
-            entry = catalog_by_code.get(rds_code)
-            if entry is not None and re.search(pattern, text):
-                return entry, 0.95
+        text = _preprocess_text(raw_key)
+        if not text:
+            result = (catalog_entries[0], 0.0)
+            if len(result_cache) < max_cache_size:
+                result_cache[raw_key] = result
+            return result
+
+        cached = result_cache.get(text)
+        if cached is not None:
+            if len(result_cache) < max_cache_size:
+                result_cache[raw_key] = cached
+            return cached
+
+        for pattern, entry in compiled_rules:
+            if pattern.search(text):
+                result = (entry, 0.95)
+                if len(result_cache) < max_cache_size:
+                    result_cache[text] = result
+                    result_cache[raw_key] = result
+                return result
 
         word_scores = cosine_similarity(
             word_vectorizer.transform([text]),
@@ -185,16 +267,92 @@ def build_catalog_matcher(catalog_entries, energy_type="wind"):
             WORD_SIMILARITY_WEIGHT * word_scores
             + CHAR_SIMILARITY_WEIGHT * char_scores
         )
-        for index, entry in enumerate(catalog_entries):
-            combined_scores[index] = max(
-                combined_scores[index],
-                _entry_keyword_match_score(entry, text),
-            )
+        _apply_keyword_scores(combined_scores, text)
 
         best_index = int(combined_scores.argmax())
         confidence = float(combined_scores[best_index])
-        return catalog_entries[best_index], confidence
+        result = (catalog_entries[best_index], confidence)
+        if len(result_cache) < max_cache_size:
+            result_cache[text] = result
+            result_cache[raw_key] = result
+        return result
 
+    def match_many(remarks):
+        results = [None] * len(remarks)
+        pending_positions = []
+        pending_texts = []
+        seen_pending = {}
+
+        for pos, remark in enumerate(remarks):
+            raw_key = remark if isinstance(remark, str) else str(remark or "")
+            cached = result_cache.get(raw_key)
+            if cached is not None:
+                results[pos] = cached
+                continue
+
+            text = _preprocess_text(raw_key)
+            if not text:
+                result = (catalog_entries[0], 0.0)
+                if len(result_cache) < max_cache_size:
+                    result_cache[raw_key] = result
+                results[pos] = result
+                continue
+
+            cached = result_cache.get(text)
+            if cached is not None:
+                if len(result_cache) < max_cache_size:
+                    result_cache[raw_key] = cached
+                results[pos] = cached
+                continue
+
+            matched_rule = None
+            for pattern, entry in compiled_rules:
+                if pattern.search(text):
+                    matched_rule = (entry, 0.95)
+                    break
+            if matched_rule is not None:
+                if len(result_cache) < max_cache_size:
+                    result_cache[text] = matched_rule
+                    result_cache[raw_key] = matched_rule
+                results[pos] = matched_rule
+                continue
+
+            existing_idx = seen_pending.get(text)
+            if existing_idx is not None:
+                pending_positions[existing_idx].append((pos, raw_key))
+            else:
+                seen_pending[text] = len(pending_texts)
+                pending_texts.append(text)
+                pending_positions.append([(pos, raw_key)])
+
+        if pending_texts:
+            word_scores_matrix = cosine_similarity(
+                word_vectorizer.transform(pending_texts),
+                word_catalog_matrix,
+            )
+            char_scores_matrix = cosine_similarity(
+                char_vectorizer.transform(pending_texts),
+                char_catalog_matrix,
+            )
+            combined_matrix = (
+                WORD_SIMILARITY_WEIGHT * word_scores_matrix
+                + CHAR_SIMILARITY_WEIGHT * char_scores_matrix
+            )
+            for row_idx, text in enumerate(pending_texts):
+                row_scores = combined_matrix[row_idx]
+                _apply_keyword_scores(row_scores, text)
+                best_index = int(row_scores.argmax())
+                result = (catalog_entries[best_index], float(row_scores[best_index]))
+                if len(result_cache) < max_cache_size:
+                    result_cache[text] = result
+                for pos, raw_key in pending_positions[row_idx]:
+                    if len(result_cache) < max_cache_size:
+                        result_cache[raw_key] = result
+                    results[pos] = result
+
+        return results
+
+    match.match_many = match_many
     return match
 
 
