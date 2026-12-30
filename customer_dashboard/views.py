@@ -5268,7 +5268,29 @@ def _breakdown_analysis(
     df = pd.concat(table_frames, ignore_index=True, sort=False)
     df["gen_date"] = pd.to_datetime(df["gen_date"], errors="coerce")
     if "duration_hrs" in df:
-        durations = df["duration_hrs"].map(parse_time_to_hours)
+        dur_series = df["duration_hrs"]
+        unique_durs = dur_series.unique()
+        dur_map = {}
+        for val in unique_durs:
+            if val is None or (isinstance(val, float) and np.isnan(val)):
+                continue
+            try:
+                if pd.isna(val):
+                    continue
+                dur_map[val] = parse_time_to_hours(val)
+            except TypeError:
+                dur_map = None
+                break
+        if dur_map is not None:
+            durations = pd.Series(
+                [
+                    None if (val is None or pd.isna(val)) else dur_map.get(val)
+                    for val in dur_series.tolist()
+                ],
+                index=df.index,
+            )
+        else:
+            durations = dur_series.map(parse_time_to_hours)
     else:
         durations = pd.Series(float("nan"), index=df.index)
     durations = pd.to_numeric(durations, errors="coerce")
@@ -5559,7 +5581,11 @@ def _breakdown_analysis(
             )
         analysis["work_orders"] = work_orders
         analysis["solar_summary"] = solar_summary
-        _safe_view_cache_set(predictive_cache_key, analysis, timeout=900)
+        _safe_view_cache_set(
+            predictive_cache_key,
+            analysis,
+            timeout=getattr(settings, "ANALYSIS_CACHE_TTL", 3600),
+        )
         if btype == "predictive" and request.GET.get("download") == "csv":
             return _predictive_analysis_csv_response(analysis, energy_type)
         if btype == "prescriptive" and request.GET.get("download") == "csv":
@@ -5922,7 +5948,11 @@ def _breakdown_analysis(
                 else {}
             ),
         }
-        _safe_view_cache_set(recurrence_cache_key, recurrence_context, timeout=300)
+        _safe_view_cache_set(
+            recurrence_cache_key,
+            recurrence_context,
+            timeout=getattr(settings, "ANALYSIS_CACHE_TTL", 3600),
+        )
         return render(request, template_name, recurrence_context)
 
     if btype == "extended":
@@ -5987,7 +6017,11 @@ def _breakdown_analysis(
         _safe_view_cache_set(
             breakdown_cache_key,
             {"context": dashboard_context, "all_alerts": alerts},
-            timeout=30 if btype == "extended" else 300,
+            timeout=(
+                600
+                if btype == "extended"
+                else getattr(settings, "ANALYSIS_CACHE_TTL", 3600)
+            ),
         )
         return render(request, template_name, dashboard_context)
 
@@ -6063,7 +6097,7 @@ def _breakdown_analysis(
     _safe_view_cache_set(
         breakdown_cache_key,
         {"context": dashboard_context, "all_alerts": alerts},
-        timeout=300,
+        timeout=getattr(settings, "ANALYSIS_CACHE_TTL", 3600),
     )
     return render(request, template_name, dashboard_context)
 

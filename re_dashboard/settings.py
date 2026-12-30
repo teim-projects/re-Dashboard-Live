@@ -103,25 +103,50 @@ DATABASES = {
     }
 }
 
-# Cache configuration (Redis when REDIS_URL / USE_REDIS_CACHE is enabled, bounded LocMemCache otherwise)
+# Cache configuration:
+# 1. Uses Redis when REDIS_URL / USE_REDIS_CACHE is enabled AND django-redis is installed.
+# 2. Otherwise falls back to FileBasedCache in production so all Gunicorn workers share
+#    cached analysis results and survive restarts with zero extra dependencies.
+# 3. Uses LocMemCache during test runs for speed and isolation.
 _IS_TEST_RUN = 'test' in sys.argv
 CACHE_KEY_PREFIX = os.environ.get('CACHE_KEY_PREFIX', 're_dashboard')
 REDIS_URL = os.environ.get('REDIS_URL', '').strip()
 USE_REDIS_CACHE = os.environ.get('USE_REDIS_CACHE', '').lower() in {'1', 'true', 'yes'} or bool(REDIS_URL)
+_DEFAULT_CACHE_TIMEOUT = int(os.environ.get('CACHE_DEFAULT_TIMEOUT', '3600'))
+ANALYSIS_CACHE_TTL = int(os.environ.get('ANALYSIS_CACHE_TTL', '3600'))
 
+_HAS_DJANGO_REDIS = False
 if USE_REDIS_CACHE and not _IS_TEST_RUN:
+    import importlib.util
+    _HAS_DJANGO_REDIS = importlib.util.find_spec('django_redis') is not None
+
+if USE_REDIS_CACHE and _HAS_DJANGO_REDIS and not _IS_TEST_RUN:
     DJANGO_REDIS_IGNORE_EXCEPTIONS = True
     CACHES = {
         'default': {
             'BACKEND': 'django_redis.cache.RedisCache',
-            'LOCATION': REDIS_URL or 'redis://127.0.0.1:6379/4',
+            'LOCATION': REDIS_URL or 'redis://127.0.0.1:6379/7',
             'KEY_PREFIX': CACHE_KEY_PREFIX,
-            'TIMEOUT': int(os.environ.get('CACHE_DEFAULT_TIMEOUT', '300')),
+            'TIMEOUT': _DEFAULT_CACHE_TIMEOUT,
             'OPTIONS': {
                 'CLIENT_CLASS': 'django_redis.client.DefaultClient',
                 'IGNORE_EXCEPTIONS': True,
                 'SOCKET_CONNECT_TIMEOUT': 1,
                 'SOCKET_TIMEOUT': 1,
+            },
+        }
+    }
+elif not _IS_TEST_RUN:
+    CACHE_DIR = os.environ.get('DJANGO_CACHE_DIR', str(BASE_DIR / '.django_cache'))
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
+            'LOCATION': CACHE_DIR,
+            'KEY_PREFIX': CACHE_KEY_PREFIX,
+            'TIMEOUT': _DEFAULT_CACHE_TIMEOUT,
+            'OPTIONS': {
+                'MAX_ENTRIES': int(os.environ.get('CACHE_MAX_ENTRIES', '2000')),
+                'CULL_FREQUENCY': 4,
             },
         }
     }
@@ -131,7 +156,7 @@ else:
             'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
             'LOCATION': f'{CACHE_KEY_PREFIX}-locmem',
             'KEY_PREFIX': CACHE_KEY_PREFIX,
-            'TIMEOUT': int(os.environ.get('CACHE_DEFAULT_TIMEOUT', '300')),
+            'TIMEOUT': _DEFAULT_CACHE_TIMEOUT,
             'OPTIONS': {
                 'MAX_ENTRIES': int(os.environ.get('CACHE_MAX_ENTRIES', '500')),
                 'CULL_FREQUENCY': 4,
@@ -197,7 +222,3 @@ MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
-
-
-# Redis Cache
-REDIS_URL = "redis://127.0.0.1:6379/7"

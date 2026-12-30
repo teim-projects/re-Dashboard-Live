@@ -1,10 +1,12 @@
 import calendar
 import math
+import os
 import re
 from bisect import bisect_left
 from collections import defaultdict
 from datetime import date, time
 
+import numpy as np
 import pandas as pd
 
 
@@ -13,6 +15,8 @@ REGRESSOR_MINIMUM_SAMPLES = 5
 FORECAST_HORIZON_DAYS = 30
 HIGH_RISK_THRESHOLD = 0.7
 MEDIUM_RISK_THRESHOLD = 0.4
+MAX_TRAINING_ROWS = 30000
+_TIME_ONLY_RE = re.compile(r"\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?")
 
 REGRESSION_TARGETS = {
     "next_tbf_days": {
@@ -118,10 +122,101 @@ def _event_features(event, group, offset, ordered_starts):
     }
 
 
+def _parse_datetime_series(values, fallback_dates=None):
+    """Parse a column of dates/datetimes/time-only strings in one batched pass."""
+    n = len(values)
+    result = [None] * n
+    unique_to_parsed = {}
+    str_raws = []
+    str_texts = []
+    time_only_positions = []
+
+    for i, val in enumerate(values):
+        if val is None:
+            continue
+        if isinstance(val, float) and math.isnan(val):
+            continue
+        try:
+            if pd.isna(val):
+                continue
+        except (TypeError, ValueError):
+            pass
+
+        if isinstance(val, time):
+            time_only_positions.append((i, val.isoformat()))
+            continue
+        if isinstance(val, str):
+            stripped = val.strip()
+            if not stripped:
+                continue
+            if _TIME_ONLY_RE.fullmatch(stripped):
+                time_only_positions.append((i, stripped))
+                continue
+            if stripped in unique_to_parsed:
+                result[i] = unique_to_parsed[stripped]
+            else:
+                str_raws.append((i, stripped))
+                str_texts.append(stripped)
+            continue
+        if isinstance(val, pd.Timestamp):
+            ts = val.tz_localize("UTC") if val.tzinfo is None else val.tz_convert("UTC")
+            result[i] = ts
+            continue
+        try:
+            parsed = unique_to_parsed.get(val)
+            if parsed is None and val not in unique_to_parsed:
+                p = pd.to_datetime(val, errors="coerce", utc=True)
+                parsed = None if pd.isna(p) else p
+                unique_to_parsed[val] = parsed
+            result[i] = parsed
+        except (TypeError, ValueError):
+            p = pd.to_datetime(val, errors="coerce", utc=True)
+            result[i] = None if pd.isna(p) else p
+
+    if str_texts:
+        deduped = list(dict.fromkeys(str_texts))
+        try:
+            parsed_arr = pd.to_datetime(deduped, errors="coerce", format="mixed", utc=True)
+        except (TypeError, ValueError):
+            parsed_arr = pd.to_datetime(deduped, errors="coerce", utc=True)
+        for text, ts in zip(deduped, parsed_arr):
+            unique_to_parsed[text] = None if pd.isna(ts) else ts
+        for i, text in str_raws:
+            result[i] = unique_to_parsed[text]
+
+    if time_only_positions and fallback_dates is not None:
+        time_offsets = {}
+        unique_times = list(dict.fromkeys(t for _, t in time_only_positions))
+        parsed_times = pd.to_datetime(
+            [f"1970-01-01 {t}" for t in unique_times],
+            errors="coerce",
+            format="mixed",
+            utc=True,
+        )
+        epoch = pd.Timestamp("1970-01-01", tz="UTC")
+        for t, pt in zip(unique_times, parsed_times):
+            time_offsets[t] = None if pd.isna(pt) else (pt - epoch)
+        for i, t in time_only_positions:
+            fb = fallback_dates[i]
+            offset = time_offsets.get(t)
+            if fb is not None and offset is not None:
+                result[i] = fb.normalize() + offset
+
+    return result
+
+
 def build_predictive_training_data(events):
     """Create chronological labels, regression targets, and current component states."""
-    data = events.copy()
+    if events is None or events.empty:
+        return {
+            "classifier_rows": [],
+            "regression_rows": [],
+            "current_states": [],
+        }
+
+    data = events
     if "loc_no" not in data and "asset_id" in data:
+        data = data.copy()
         data["loc_no"] = data["asset_id"]
     if "rds_code" not in data:
         return {
@@ -130,32 +225,69 @@ def build_predictive_training_data(events):
             "current_states": [],
         }
 
+    n_rows = len(data)
+    gen_dates = (
+        _parse_datetime_series(data["gen_date"].tolist())
+        if "gen_date" in data
+        else [None] * n_rows
+    )
+    starts = (
+        _parse_datetime_series(data["start_time"].tolist(), fallback_dates=gen_dates)
+        if "start_time" in data
+        else [None] * n_rows
+    )
+    ends = (
+        _parse_datetime_series(data["end_time"].tolist(), fallback_dates=gen_dates)
+        if "end_time" in data
+        else [None] * n_rows
+    )
+    dur_col = (
+        "duration_hours"
+        if "duration_hours" in data
+        else ("duration_hrs" if "duration_hrs" in data else None)
+    )
+    if dur_col is not None:
+        dur_num = pd.to_numeric(data[dur_col], errors="coerce").tolist()
+        durations = [
+            float(v) if (v is not None and not math.isnan(v) and math.isfinite(v) and v >= 0) else None
+            for v in dur_num
+        ]
+    else:
+        durations = [None] * n_rows
+
+    providers = data["provider"].tolist() if "provider" in data else [None] * n_rows
+    assets = data["loc_no"].tolist() if "loc_no" in data else [None] * n_rows
+    rds_codes = data["rds_code"].tolist()
+    sites = data["site"].tolist() if "site" in data else [None] * n_rows
+    parent_sites = data["parent_site"].tolist() if "parent_site" in data else [None] * n_rows
+    std_comps = data["standard_component"].tolist() if "standard_component" in data else [None] * n_rows
+    subsys_names = data["subsystem_name"].tolist() if "subsystem_name" in data else [None] * n_rows
+    sys_names = data["system_name"].tolist() if "system_name" in data else [None] * n_rows
+
     grouped_events = {}
-    valid_events = []
-    observation_dates_by_provider = {}
-    for position, row in enumerate(data.to_dict("records")):
-        provider = _text_identifier(row.get("provider")) or "Unknown"
-        event_date = _event_datetime(row.get("gen_date"))
-        start = _event_datetime(row.get("start_time"), event_date)
+    valid_count = 0
+    observation_date_by_provider = {}
+    unusable_rds = {"uncategorized", "uncategorised", "unknown", "unmapped"}
+
+    for position in range(n_rows):
+        provider = _text_identifier(providers[position]) or "Unknown"
+        start = starts[position]
         if start is None:
-            start = event_date
+            start = gen_dates[position]
         if start is not None:
-            observation_dates_by_provider.setdefault(provider, []).append(start)
+            prev_max = observation_date_by_provider.get(provider)
+            if prev_max is None or start > prev_max:
+                observation_date_by_provider[provider] = start
 
-        asset = _text_identifier(row.get("loc_no"))
-        rds_code = _text_identifier(row.get("rds_code"))
-        if not asset or not rds_code or rds_code.casefold() in {
-            "uncategorized", "uncategorised", "unknown", "unmapped",
-        }:
+        asset = _text_identifier(assets[position])
+        rds_code = _text_identifier(rds_codes[position])
+        if not asset or not rds_code or rds_code.casefold() in unusable_rds:
             continue
-
         if start is None:
             continue
 
-        duration = _nonnegative_number(
-            row.get("duration_hours", row.get("duration_hrs"))
-        )
-        end = _event_datetime(row.get("end_time"), event_date)
+        duration = durations[position]
+        end = ends[position]
         if end is None or end < start:
             end = start + pd.Timedelta(hours=duration or 0)
 
@@ -163,30 +295,30 @@ def build_predictive_training_data(events):
             "asset": asset,
             "provider": provider,
             "site": (
-                _text_identifier(row.get("site"))
-                or _text_identifier(row.get("parent_site"))
+                _text_identifier(sites[position])
+                or _text_identifier(parent_sites[position])
                 or None
             ),
             "rds_code": rds_code,
             "component": _component_display_name(
-                row.get("standard_component"),
-                row.get("subsystem_name"),
-                row.get("system_name"),
+                std_comps[position],
+                subsys_names[position],
+                sys_names[position],
             ),
             "subsystem": _component_display_name(
-                row.get("subsystem_name"),
-                row.get("system_name"),
-                row.get("standard_component"),
+                subsys_names[position],
+                sys_names[position],
+                std_comps[position],
             ),
             "start": start,
             "end": end,
             "duration_hours": duration,
             "position": position,
         }
-        valid_events.append(event)
+        valid_count += 1
         grouped_events.setdefault((provider, asset, rds_code), []).append(event)
 
-    if not valid_events:
+    if not valid_count:
         return {
             "classifier_rows": [],
             "regression_rows": [],
@@ -196,19 +328,18 @@ def build_predictive_training_data(events):
     classifier_rows = []
     regression_rows = []
     current_states = []
+    horizon_delta = pd.Timedelta(days=FORECAST_HORIZON_DAYS)
     for (provider, asset, rds_code), group in grouped_events.items():
         group.sort(key=lambda event: (event["start"], event["position"]))
-        observation_date = max(
-            observation_dates_by_provider.get(
-                provider,
-                [event["start"] for event in group],
-            )
-        )
+        observation_date = observation_date_by_provider.get(provider)
+        if observation_date is None:
+            observation_date = group[-1]["start"]
         ordered_starts = [event["start"] for event in group]
+        last_idx = len(group) - 1
         for offset, event in enumerate(group):
             features = _event_features(event, group, offset, ordered_starts)
-            next_event = group[offset + 1] if offset + 1 < len(group) else None
-            if next_event is not None:
+            if offset < last_idx:
+                next_event = group[offset + 1]
                 gap_days = (
                     next_event["start"] - event["start"]
                 ).total_seconds() / 86400
@@ -222,13 +353,9 @@ def build_predictive_training_data(events):
                         "next_tbf_days": gap_days,
                         "predicted_mttr_hrs": next_event["duration_hours"],
                     })
-            elif (
-                observation_date - event["start"]
-                >= pd.Timedelta(days=FORECAST_HORIZON_DAYS)
-            ):
-                classifier_rows.append({**features, "target": 0})
-
-            if next_event is None:
+            else:
+                if observation_date - event["start"] >= horizon_delta:
+                    classifier_rows.append({**features, "target": 0})
                 current_states.append({
                     **features,
                     "asset": asset,
@@ -248,8 +375,7 @@ def build_predictive_training_data(events):
 
 
 def _encode_features(training_rows, inference_rows):
-    feature_names = (
-        "rds_code",
+    numeric_names = (
         "tbf_days",
         "failures_last_30d",
         "failures_last_90d",
@@ -257,26 +383,71 @@ def _encode_features(training_rows, inference_rows):
         "month_cos",
         "is_monsoon_month",
     )
-    training = pd.DataFrame(
-        [{name: row.get(name) for name in feature_names} for row in training_rows]
-    )
-    inference = pd.DataFrame(
-        [{name: row.get(name) for name in feature_names} for row in inference_rows]
-    )
-    combined = pd.concat([training, inference], ignore_index=True)
-    encoded = pd.get_dummies(
-        combined,
-        columns=["rds_code"],
-        dtype=float,
-    )
-    encoded.columns = [f"feature_{index}" for index in range(len(encoded.columns))]
-    training_encoded = encoded.iloc[:len(training)].copy()
-    inference_encoded = encoded.iloc[len(training):].copy()
-    medians = training_encoded.median().fillna(0)
-    return (
-        training_encoded.fillna(medians).fillna(0),
-        inference_encoded.fillna(medians).fillna(0),
-    )
+    n_train = len(training_rows)
+    n_inf = len(inference_rows)
+    n_total = n_train + n_inf
+    n_num = len(numeric_names)
+
+    codes_seen = {}
+    for row in training_rows:
+        code = row.get("rds_code")
+        if code not in codes_seen:
+            codes_seen[code] = len(codes_seen)
+    for row in inference_rows:
+        code = row.get("rds_code")
+        if code not in codes_seen:
+            codes_seen[code] = len(codes_seen)
+    n_codes = len(codes_seen)
+
+    matrix = np.zeros((n_total, n_num + n_codes), dtype=np.float32)
+    tbf_vals = np.full(n_train, np.nan, dtype=np.float32)
+
+    for i, row in enumerate(training_rows):
+        tbf = row.get("tbf_days")
+        if tbf is not None:
+            v = float(tbf)
+            if math.isfinite(v):
+                tbf_vals[i] = v
+                matrix[i, 0] = v
+        else:
+            matrix[i, 0] = np.nan
+        matrix[i, 1] = row.get("failures_last_30d") or 0.0
+        matrix[i, 2] = row.get("failures_last_90d") or 0.0
+        matrix[i, 3] = row.get("month_sin") or 0.0
+        matrix[i, 4] = row.get("month_cos") or 0.0
+        matrix[i, 5] = row.get("is_monsoon_month") or 0.0
+        matrix[i, n_num + codes_seen[row.get("rds_code")]] = 1.0
+
+    for j, row in enumerate(inference_rows):
+        i = n_train + j
+        tbf = row.get("tbf_days")
+        if tbf is not None:
+            v = float(tbf)
+            matrix[i, 0] = v if math.isfinite(v) else np.nan
+        else:
+            matrix[i, 0] = np.nan
+        matrix[i, 1] = row.get("failures_last_30d") or 0.0
+        matrix[i, 2] = row.get("failures_last_90d") or 0.0
+        matrix[i, 3] = row.get("month_sin") or 0.0
+        matrix[i, 4] = row.get("month_cos") or 0.0
+        matrix[i, 5] = row.get("is_monsoon_month") or 0.0
+        matrix[i, n_num + codes_seen[row.get("rds_code")]] = 1.0
+
+    finite_tbf = tbf_vals[~np.isnan(tbf_vals)]
+    tbf_median = float(np.median(finite_tbf)) if finite_tbf.size else 0.0
+    col0 = matrix[:, 0]
+    col0[np.isnan(col0)] = tbf_median
+
+    return matrix[:n_train], matrix[n_train:]
+
+
+def _subsample_training(rows, targets):
+    n = len(rows)
+    if n <= MAX_TRAINING_ROWS:
+        return rows, targets
+    step = n / MAX_TRAINING_ROWS
+    indices = [int(i * step) for i in range(MAX_TRAINING_ROWS)]
+    return [rows[i] for i in indices], [targets[i] for i in indices]
 
 
 def _management_kpis(predictions, regression_label, regression_unit):
@@ -710,7 +881,9 @@ def analyze_predictive_failures(
             "at least two different target values."
         )
 
+    xgb_jobs = max(1, min(4, os.cpu_count() or 1))
     if can_train_classifier:
+        clf_rows, clf_labels = _subsample_training(classifier_rows, labels)
         model = XGBClassifier(
             n_estimators=100,
             max_depth=3,
@@ -719,14 +892,16 @@ def analyze_predictive_failures(
             colsample_bytree=0.9,
             objective="binary:logistic",
             eval_metric="logloss",
+            tree_method="hist",
+            max_bin=64,
             random_state=42,
-            n_jobs=1,
+            n_jobs=xgb_jobs,
             verbosity=0,
         )
         classifier_features, inference_features = _encode_features(
-            classifier_rows, current_states
+            clf_rows, current_states
         )
-        model.fit(classifier_features, labels)
+        model.fit(classifier_features, clf_labels)
         probabilities = model.predict_proba(inference_features)[:, 1]
         for prediction, probability in zip(predictions, probabilities):
             prediction["probability"] = round(float(probability), 4)
@@ -734,6 +909,7 @@ def analyze_predictive_failures(
         result["classifier_status"] = "Trained"
 
     if can_train_regressor:
+        reg_rows, reg_vals = _subsample_training(target_rows, target_values)
         model = XGBRegressor(
             n_estimators=100,
             max_depth=3,
@@ -741,16 +917,18 @@ def analyze_predictive_failures(
             subsample=0.9,
             colsample_bytree=0.9,
             objective="reg:squarederror",
+            tree_method="hist",
+            max_bin=64,
             random_state=42,
-            n_jobs=1,
+            n_jobs=xgb_jobs,
             verbosity=0,
         )
         regression_features, inference_features = _encode_features(
-            target_rows, current_states
+            reg_rows, current_states
         )
         model.fit(
             regression_features,
-            target_values,
+            reg_vals,
         )
         predicted_values = model.predict(inference_features)
         for prediction, value in zip(predictions, predicted_values):
@@ -781,6 +959,7 @@ def analyze_predictive_failures(
         len(alternate_rows) >= REGRESSOR_MINIMUM_SAMPLES
         and len(set(alternate_values)) >= 2
     ):
+        alt_rows, alt_vals = _subsample_training(alternate_rows, alternate_values)
         model = XGBRegressor(
             n_estimators=100,
             max_depth=3,
@@ -788,14 +967,16 @@ def analyze_predictive_failures(
             subsample=0.9,
             colsample_bytree=0.9,
             objective="reg:squarederror",
+            tree_method="hist",
+            max_bin=64,
             random_state=42,
-            n_jobs=1,
+            n_jobs=xgb_jobs,
             verbosity=0,
         )
         training_features, inference_features = _encode_features(
-            alternate_rows, current_states
+            alt_rows, current_states
         )
-        model.fit(training_features, alternate_values)
+        model.fit(training_features, alt_vals)
         alternate_predictions = model.predict(inference_features)
         prediction_field = (
             "predicted_mttr_hrs"
