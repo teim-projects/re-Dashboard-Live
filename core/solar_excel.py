@@ -216,6 +216,24 @@ def extract_solar_dataframe(raw_df: pd.DataFrame, preserve_display_headers: bool
     return data_df
 
 
+def _slice_from_header_row(raw_df: pd.DataFrame, start_row: int) -> pd.DataFrame:
+    """Slice `raw_df` using `start_row` as the header row without re-reading the file."""
+    if raw_df is None or raw_df.empty:
+        return pd.DataFrame()
+    header_vals = raw_df.iloc[start_row].tolist()
+    seen = {}
+    columns = []
+    for idx, val in enumerate(header_vals):
+        text = _cell_text(val)
+        base = text if text else f"Unnamed: {idx}"
+        count = seen.get(base, 0)
+        seen[base] = count + 1
+        columns.append(base if count == 0 else f"{base}.{count}")
+    df = raw_df.iloc[start_row + 1:].copy()
+    df.columns = columns
+    return df.reset_index(drop=True)
+
+
 def read_excel_sheets(file_path: str, ext: str, is_solar: bool = False, preserve_display_headers: bool = False) -> dict:
     """
     Read multi-sheet Excel, CSV, or HTML-disguised XLS files cleanly.
@@ -229,7 +247,7 @@ def read_excel_sheets(file_path: str, ext: str, is_solar: bool = False, preserve
         if is_solar:
             return {"main": extract_solar_dataframe(raw_df, preserve_display_headers=preserve_display_headers)}
         start_row = find_data_start(raw_df, is_solar=False)
-        return {"main": pd.read_csv(file_path, header=start_row)}
+        return {"main": _slice_from_header_row(raw_df, start_row)}
 
     # Detect HTML disguised as .xls
     with open(file_path, "rb") as f:
@@ -266,7 +284,7 @@ def read_excel_sheets(file_path: str, ext: str, is_solar: bool = False, preserve
                 cleaned_sheets[sheet_name] = cleaned
         else:
             start_row = find_data_start(raw_df, is_solar=is_solar)
-            df = pd.read_excel(file_path, sheet_name=sheet_name, engine=engine, header=start_row)
+            df = _slice_from_header_row(raw_df, start_row)
             if is_solar:
                 _attach_solar_banner_location(df, raw_df, start_row)
             cleaned_sheets[sheet_name] = df
