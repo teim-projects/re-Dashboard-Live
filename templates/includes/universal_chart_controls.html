@@ -1,0 +1,1648 @@
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<style>
+  /* ============================
+     UNIFIED PROJECT-WIDE DESIGN SYSTEM
+     (Same Font + Same Crisp White Top-Bar Cards + Strong Charts on Wind, Solar & Admin)
+  ============================ */
+  :root {
+    --ui-font: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --ui-card-radius: 12px;
+    --ui-card-border: #e2e8f0;
+    --ui-card-shadow: 0 3px 14px -4px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.03);
+    --ui-card-hover-shadow: 0 10px 22px -8px rgba(15, 23, 42, 0.11), 0 2px 5px rgba(15, 23, 42, 0.04);
+  }
+
+  /* Balanced fluid scale — crisp on laptops, spacious on wide monitors, legible on mobile */
+  html {
+    font-size: 14.5px !important;
+  }
+  @media (min-width: 1680px) {
+    html { font-size: 15px !important; }
+  }
+  @media (max-width: 767.98px) {
+    html { font-size: 14px !important; }
+  }
+
+  /* Harmonious page containers, gutters & vertical rhythm */
+  .content-wrapper > .container-fluid,
+  .content-wrapper > .dash-container,
+  .content-wrapper > .solar-page-wrap,
+  .content-wrapper > .ba-page-wrap,
+  .content-wrapper > .pa-page-wrap {
+    padding-left: 20px !important;
+    padding-right: 20px !important;
+    padding-bottom: 28px !important;
+  }
+
+  @media (max-width: 767.98px) {
+    .content-wrapper > .container-fluid,
+    .content-wrapper > .dash-container,
+    .content-wrapper > .solar-page-wrap,
+    .content-wrapper > .ba-page-wrap,
+    .content-wrapper > .pa-page-wrap {
+      padding-left: 12px !important;
+      padding-right: 12px !important;
+    }
+  }
+
+  /* Consistent typographic hierarchy */
+  .content-wrapper h1,
+  .content-wrapper .pa-title {
+    font-size: clamp(1.3rem, 1.55vw, 1.55rem) !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+  .content-wrapper h2,
+  .content-wrapper .ba-section-title,
+  .content-wrapper .pa-viz-heading {
+    font-size: 1.08rem !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.01em;
+  }
+  .content-wrapper .chart-title,
+  .content-wrapper .chart-card-title,
+  .content-wrapper .ba-chart-title,
+  .content-wrapper .pa-chart-title {
+    font-size: 0.93rem !important;
+    font-weight: 700 !important;
+    line-height: 1.25;
+  }
+  .content-wrapper .chart-subtitle,
+  .content-wrapper .chart-card-desc,
+  .content-wrapper .ba-chart-subtitle,
+  .content-wrapper .pa-chart-desc {
+    font-size: 0.76rem !important;
+    line-height: 1.35;
+  }
+
+  .content-wrapper .mb-5 { margin-bottom: 1.35rem !important; }
+  .content-wrapper .mb-4 { margin-bottom: 1rem !important; }
+  .content-wrapper .g-4 { --bs-gutter-x: 0.95rem; --bs-gutter-y: 0.95rem; }
+  .content-wrapper .g-3 { --bs-gutter-x: 0.75rem; --bs-gutter-y: 0.75rem; }
+
+  .content-wrapper .card-body {
+    padding: 14px 16px !important;
+  }
+
+  .content-wrapper .chart-box-header,
+  .content-wrapper .visual-card-header,
+  .content-wrapper .chart-header,
+  .content-wrapper .chart-card-header,
+  .content-wrapper .ba-chart-header,
+  .content-wrapper .pa-chart-header {
+    padding: 11px 16px !important;
+  }
+
+  .content-wrapper .table thead th {
+    padding: 9px 12px !important;
+    font-size: 0.71rem !important;
+  }
+  .content-wrapper .table tbody td {
+    padding: 8px 12px !important;
+    font-size: 0.81rem !important;
+  }
+
+  /* Optical alignment for inline toolbar controls */
+  .content-wrapper .uc-search input,
+  .content-wrapper .uc-select {
+    height: 30px;
+    border-radius: 8px;
+  }
+
+  /* Sleek balanced sidebar items */
+  .fixed-panel {
+    padding: 8px 10px 30px 10px !important;
+  }
+  .modern-menu-toggle {
+    padding: 9px 12px !important;
+    margin: 5px 2px !important;
+    border-radius: 10px !important;
+  }
+  .modern-menu-left {
+    font-size: 13.5px !important;
+    gap: 9px !important;
+  }
+  .modern-menu-left i {
+    width: 30px !important;
+    height: 30px !important;
+    font-size: 12.5px !important;
+    border-radius: 8px !important;
+  }
+  .modern-submenu {
+    padding-left: 12px !important;
+    margin-left: 16px !important;
+  }
+  .modern-submenu a {
+    padding: 6px 10px !important;
+    margin: 2px 0 !important;
+    font-size: 12.6px !important;
+    gap: 8px !important;
+  }
+  .sidebar-heading {
+    font-size: 1.15rem !important;
+    margin-bottom: 0.65rem !important;
+  }
+
+  /* 1. ONE UNIFORM FONT FAMILY EVERYWHERE */
+  body,
+  .content-wrapper,
+  .content-wrapper h1,
+  .content-wrapper h2,
+  .content-wrapper h3,
+  .content-wrapper h4,
+  .content-wrapper h5,
+  .content-wrapper h6,
+  .content-wrapper p,
+  .content-wrapper span,
+  .content-wrapper a,
+  .content-wrapper button,
+  .content-wrapper input,
+  .content-wrapper select,
+  .content-wrapper label,
+  .content-wrapper table,
+  .content-wrapper th,
+  .content-wrapper td,
+  .content-wrapper .font-monospace {
+    font-family: var(--ui-font) !important;
+  }
+
+  /* Preserve true monospace only for technical code chips */
+  code, pre, kbd, .ba-code-chip {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+  }
+
+  .content-wrapper .font-monospace,
+  .content-wrapper .kpi-value,
+  .content-wrapper .ba-kpi-value,
+  .content-wrapper .pa-kpi-value,
+  .content-wrapper .sba-kpi-value,
+  .content-wrapper .spa-kpi-value,
+  .content-wrapper .spr-kpi-value,
+  .content-wrapper .energy-kpi-value,
+  .content-wrapper .plf-kpi-value,
+  .content-wrapper table td {
+    font-variant-numeric: tabular-nums;
+  }
+
+  body {
+    background: #f8fafc !important;
+  }
+
+  /* 2. UNIFORM CRISP WHITE KPI CARDS WITH 4px TOP ACCENT BAR (Matches Reference UI) */
+  .content-wrapper .kpi-card,
+  .content-wrapper .kpi-card-pastel,
+  .content-wrapper .kpi-stat-card,
+  .content-wrapper .ba-kpi-card,
+  .content-wrapper .pa-kpi-card,
+  .content-wrapper .kpi.gradient-blue,
+  .content-wrapper .kpi.gradient-green,
+  .content-wrapper .kpi.gradient-orange,
+  .content-wrapper .kpi.gradient-dark {
+    background: #ffffff !important;
+    background-image: none !important;
+    border: 1px solid var(--ui-card-border) !important;
+    border-radius: var(--ui-card-radius) !important;
+    box-shadow: var(--ui-card-shadow) !important;
+    position: relative;
+    overflow: hidden;
+    color: #0f172a !important;
+    padding: 12px 14px;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  }
+
+  .content-wrapper .kpi-card:hover,
+  .content-wrapper .kpi-card-pastel:hover,
+  .content-wrapper .kpi-stat-card:hover,
+  .content-wrapper .ba-kpi-card:hover,
+  .content-wrapper .pa-kpi-card:hover,
+  .content-wrapper .kpi.gradient-blue:hover,
+  .content-wrapper .kpi.gradient-green:hover,
+  .content-wrapper .kpi.gradient-orange:hover,
+  .content-wrapper .kpi.gradient-dark:hover {
+    transform: translateY(-2px);
+    border-color: #cbd5e1 !important;
+    box-shadow: var(--ui-card-hover-shadow) !important;
+  }
+
+  /* Standard 4px top bar for cards that don't already define ::before */
+  .content-wrapper .kpi-card-pastel::before,
+  .content-wrapper .kpi-stat-card::before,
+  .content-wrapper .pa-kpi-card::before,
+  .content-wrapper .kpi.gradient-blue::before,
+  .content-wrapper .kpi.gradient-green::before,
+  .content-wrapper .kpi.gradient-orange::before,
+  .content-wrapper .kpi.gradient-dark::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: #60a5fa;
+  }
+
+  .content-wrapper .kpi-card::before,
+  .content-wrapper .ba-kpi-card::before {
+    height: 4px;
+  }
+
+  .content-wrapper .kpi-theme-indigo::before,
+  .content-wrapper .kpi.gradient-blue::before { background: #6366f1; }
+  .content-wrapper .kpi-theme-mint::before,
+  .content-wrapper .kpi.gradient-green::before { background: #14b8a6; }
+  .content-wrapper .kpi-theme-amber::before,
+  .content-wrapper .kpi.gradient-orange::before { background: #f59e0b; }
+  .content-wrapper .kpi-theme-rose::before { background: #f43f5e; }
+  .content-wrapper .kpi-theme-teal::before { background: #0d9488; }
+  .content-wrapper .kpi.gradient-dark::before { background: #475569; }
+
+  /* Keep text crisp dark on former gradient cards */
+  .content-wrapper .kpi.gradient-blue *,
+  .content-wrapper .kpi.gradient-green *,
+  .content-wrapper .kpi.gradient-orange *,
+  .content-wrapper .kpi.gradient-dark * {
+    color: #0f172a !important;
+  }
+
+  /* Consistent KPI label typography across Wind & Solar */
+  .content-wrapper .kpi-title,
+  .content-wrapper .sba-kpi-label,
+  .content-wrapper .spa-kpi-label,
+  .content-wrapper .spr-kpi-label,
+  .content-wrapper .energy-kpi-title,
+  .content-wrapper .plf-kpi-title,
+  .content-wrapper .pa-kpi-label {
+    font-size: 0.72rem !important;
+    font-weight: 700 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.04em !important;
+    color: #64748b !important;
+    line-height: 1.25 !important;
+  }
+
+  .content-wrapper .kpi-subtext,
+  .content-wrapper .sba-kpi-sub,
+  .content-wrapper .spa-kpi-sub,
+  .content-wrapper .energy-kpi-meta,
+  .content-wrapper .plf-kpi-meta,
+  .content-wrapper .pa-kpi-caption {
+    font-size: 0.74rem !important;
+    color: #64748b !important;
+    font-weight: 500 !important;
+  }
+
+  /* Preserve compact single-row sizing on Breakdown Analysis 6-card deck */
+  .content-wrapper .ba-kpi-grid .ba-kpi-card {
+    padding: 12px 13px !important;
+  }
+
+  /* 3. UNIFORM CHART & LIST CARDS */
+  .content-wrapper .chart-box,
+  .content-wrapper .visual-card,
+  .content-wrapper .chart-card,
+  .content-wrapper .ba-chart-card,
+  .content-wrapper .pa-chart-card,
+  .content-wrapper .table-card,
+  .content-wrapper .ba-table-card,
+  .content-wrapper .pa-table-card {
+    background: #ffffff;
+    border: 1px solid var(--ui-card-border) !important;
+    border-radius: var(--ui-card-radius) !important;
+    box-shadow: var(--ui-card-shadow) !important;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+    overflow: hidden;
+  }
+
+  .content-wrapper .chart-box:hover,
+  .content-wrapper .visual-card:hover,
+  .content-wrapper .chart-card:hover,
+  .content-wrapper .ba-chart-card:hover,
+  .content-wrapper .pa-chart-card:hover {
+    transform: translateY(-2px);
+    border-color: #cbd5e1 !important;
+    box-shadow: var(--ui-card-hover-shadow) !important;
+  }
+
+  .content-wrapper .chart-box-header,
+  .content-wrapper .visual-card-header,
+  .content-wrapper .chart-header {
+    background: #ffffff !important;
+    border-bottom: 1px solid #f1f5f9 !important;
+  }
+
+  /* 4. STRONG DEPTH & HIGH-CLARITY VIEW ON ALL CHART ENGINES */
+  .content-wrapper .apexcharts-bar-area {
+    filter: drop-shadow(0 4px 10px rgba(15, 23, 42, 0.18));
+    transition: filter 0.18s ease, opacity 0.18s ease;
+  }
+  .content-wrapper .apexcharts-bar-area:hover {
+    filter: drop-shadow(0 7px 16px rgba(15, 23, 42, 0.28)) brightness(1.04);
+  }
+
+  .content-wrapper .apexcharts-line-series path.apexcharts-line,
+  .content-wrapper .apexcharts-area-series path.apexcharts-area {
+    filter: drop-shadow(0 6px 12px rgba(37, 99, 235, 0.28));
+  }
+
+  .content-wrapper .apexcharts-pie-area {
+    filter: drop-shadow(0 6px 14px rgba(15, 23, 42, 0.2));
+    transition: transform 0.18s ease, filter 0.18s ease;
+  }
+  .content-wrapper .apexcharts-pie-area:hover {
+    filter: drop-shadow(0 8px 18px rgba(15, 23, 42, 0.28)) brightness(1.05);
+  }
+
+  .content-wrapper .apexcharts-text,
+  .content-wrapper .apexcharts-datalabel,
+  .content-wrapper .apexcharts-legend-text {
+    font-family: var(--ui-font) !important;
+    font-weight: 600 !important;
+    fill: #1e293b;
+  }
+
+  .content-wrapper .js-plotly-plot .bars path {
+    filter: drop-shadow(0 4px 10px rgba(15, 23, 42, 0.18));
+    transition: opacity 0.18s ease, filter 0.18s ease;
+  }
+  .content-wrapper .js-plotly-plot .bars path:hover {
+    filter: drop-shadow(0 7px 16px rgba(15, 23, 42, 0.28)) brightness(1.04);
+  }
+
+  .content-wrapper .js-plotly-plot .scatterlayer .js-line {
+    filter: drop-shadow(0 6px 12px rgba(37, 99, 235, 0.3));
+  }
+
+  .content-wrapper .js-plotly-plot .pielayer .slice path {
+    filter: drop-shadow(0 6px 14px rgba(15, 23, 42, 0.2));
+  }
+
+  .content-wrapper canvas {
+    filter: drop-shadow(0 6px 14px rgba(15, 23, 42, 0.11));
+  }
+
+  /* Clean uniform table styling */
+  .content-wrapper .table-responsive {
+    border-radius: 12px;
+  }
+  .content-wrapper .table thead th {
+    background: #f8fafc;
+    color: #475569;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    border-bottom: 1px solid #e2e8f0;
+    white-space: nowrap;
+  }
+  .content-wrapper .table tbody td {
+    border-bottom: 1px solid #f1f5f9;
+    font-variant-numeric: tabular-nums;
+  }
+  .content-wrapper .table tbody tr:hover td {
+    background-color: #f8fafc !important;
+  }
+
+  .content-wrapper .card-header.bg-primary,
+  .content-wrapper .card-header.text-bg-primary {
+    background: linear-gradient(90deg, #eff6ff 0%, #dbeafe 100%) !important;
+    color: #1e3a8a !important;
+    border-bottom: 1px solid #bfdbfe !important;
+  }
+  .content-wrapper .card-header.bg-success,
+  .content-wrapper .card-header.text-bg-success {
+    background: linear-gradient(90deg, #ecfdf5 0%, #d1fae5 100%) !important;
+    color: #065f46 !important;
+    border-bottom: 1px solid #a7f3d0 !important;
+  }
+  .content-wrapper .card-header.bg-danger,
+  .content-wrapper .card-header.text-bg-danger {
+    background: linear-gradient(90deg, #fff1f2 0%, #ffe4e6 100%) !important;
+    color: #9f1239 !important;
+    border-bottom: 1px solid #fecdd3 !important;
+  }
+  .content-wrapper .card-header.bg-warning,
+  .content-wrapper .card-header.text-bg-warning {
+    background: linear-gradient(90deg, #fffbeb 0%, #fef3c7 100%) !important;
+    color: #92400e !important;
+    border-bottom: 1px solid #fde68a !important;
+  }
+  .content-wrapper .card-header.bg-info,
+  .content-wrapper .card-header.text-bg-info {
+    background: linear-gradient(90deg, #ecfeff 0%, #cffafe 100%) !important;
+    color: #155e75 !important;
+    border-bottom: 1px solid #a5f3fc !important;
+  }
+  .content-wrapper .card-header.bg-dark,
+  .content-wrapper .card-header.bg-secondary,
+  .content-wrapper .card-header.text-bg-dark,
+  .content-wrapper .card-header.text-bg-secondary {
+    background: linear-gradient(90deg, #f8fafc 0%, #eef2ff 100%) !important;
+    color: #1e293b !important;
+    border-bottom: 1px solid #dbe4f0 !important;
+  }
+  .content-wrapper .card-header.bg-primary *,
+  .content-wrapper .card-header.bg-success *,
+  .content-wrapper .card-header.bg-danger *,
+  .content-wrapper .card-header.bg-warning *,
+  .content-wrapper .card-header.bg-info *,
+  .content-wrapper .card-header.bg-dark *,
+  .content-wrapper .card-header.bg-secondary * {
+    color: inherit !important;
+  }
+
+  /* Universal Light-Pastel Chart & Table Controls */
+  .uc-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    margin: 0 0 6px 0;
+    background: linear-gradient(90deg, #f8faff 0%, #fcfaff 100%);
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    font-family: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  }
+
+  .uc-search {
+    position: relative;
+    flex: 1 1 140px;
+    max-width: 220px;
+    min-width: 110px;
+  }
+
+  .uc-search-icon {
+    position: absolute;
+    left: 9px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    font-size: 11px;
+    pointer-events: none;
+    line-height: 1;
+  }
+
+  .uc-search input {
+    width: 100%;
+    height: 28px;
+    padding: 0 10px 0 26px;
+    border: 1px solid #dbe4f0;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #1e293b;
+    font-size: 12px;
+    font-weight: 500;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .uc-search input:focus {
+    border-color: #93c5fd;
+    box-shadow: 0 0 0 3px rgba(147, 197, 253, 0.24);
+  }
+
+  .uc-select {
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid #dbe4f0;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
+    outline: none;
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .uc-select:focus {
+    border-color: #93c5fd;
+    box-shadow: 0 0 0 3px rgba(147, 197, 253, 0.24);
+  }
+
+  .uc-count-badge {
+    margin-left: auto;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: #eff6ff;
+    border: 1px solid #dbeafe;
+    color: #1d4ed8;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .uc-pager {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 10px;
+    margin: 6px 0 0 0;
+    background: #f8faff;
+    border: 1px solid #e6ecf5;
+    border-radius: 10px;
+    font-family: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    font-size: 12px;
+    color: #64748b;
+  }
+
+  .uc-pager-left {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .uc-pager-info {
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    color: #334155;
+    font-size: 11.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .uc-pager-btns {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+  }
+
+  .uc-page-btn {
+    min-width: 26px;
+    height: 26px;
+    padding: 0 7px;
+    border: 1px solid #dbe4f0;
+    border-radius: 7px;
+    background: #ffffff;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    transition: all 0.14s ease;
+  }
+
+  .uc-page-btn:hover:not(:disabled):not(.is-active) {
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    color: #1d4ed8;
+  }
+
+  .uc-page-btn.is-active {
+    background: #dbeafe;
+    border-color: #93c5fd;
+    color: #1d4ed8;
+  }
+
+  .uc-page-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  .uc-page-dots {
+    padding: 0 3px;
+    color: #94a3b8;
+    font-weight: 700;
+  }
+
+  .uc-empty-note {
+    text-align: center;
+    padding: 18px 12px;
+    margin: 4px 0;
+    border: 1px dashed #cbd5e1;
+    border-radius: 10px;
+    background: #f8fafc;
+    color: #64748b;
+    font-size: 12px;
+    font-weight: 600;
+  }
+</style>
+
+<script>
+(function () {
+  if (window.__ucUniversalLoaded) return;
+  window.__ucUniversalLoaded = true;
+
+  var SKIP_IDS = { execRankingChart: true, topWtgTable: true, entriesTable: true };
+  var UC_LIGHT_PALETTE = [
+    "#3b82f6", "#14b8a6", "#8b5cf6", "#f59e0b", "#f43f5e",
+    "#06b6d4", "#10b981", "#a855f7", "#fb923c", "#6366f1"
+  ];
+  var apexRegistry = new WeakMap();
+  var chartJsRegistry = new WeakMap();
+  var plotlyRegistry = new WeakMap();
+
+  function cloneVal(v) {
+    if (Array.isArray(v)) return v.map(cloneVal);
+    if (v && typeof v === "object") {
+      var out = {};
+      Object.keys(v).forEach(function (k) { out[k] = cloneVal(v[k]); });
+      return out;
+    }
+    return v;
+  }
+
+  function hasExistingControls(el) {
+    if (!el) return true;
+    if (el.id && SKIP_IDS[el.id]) return true;
+    if (el.closest("[data-no-uc], .ba-chart-card, .ba-table-card, .pa-chart-card, .pa-table-card, .modal, .dataTables_wrapper")) return true;
+    var parent = el.parentElement;
+    if (!parent) return true;
+    if (parent.querySelector(".ba-chart-controls, .ba-chart-pager, .ba-table-card-footer, .solar-pag-footer, #execPaginationNav, nav .pagination, ul.pagination")) return true;
+    var next = el.nextElementSibling;
+    if (next && (next.classList.contains("solar-pag-footer") || next.classList.contains("ba-chart-pager") || next.classList.contains("ba-table-card-footer") || (next.tagName === "NAV" && next.querySelector(".pagination")))) return true;
+    return false;
+  }
+
+  function ensureUI(targetEl, opts) {
+    opts = opts || {};
+    var parent = targetEl.parentElement;
+    if (!parent) return null;
+
+    var prev = targetEl.previousElementSibling;
+    var toolbar = (prev && prev.classList && prev.classList.contains("uc-toolbar") && prev.dataset.ucFor === (opts.uid || "")) ? prev : null;
+    if (!toolbar && prev && prev.classList && prev.classList.contains("uc-toolbar")) {
+      toolbar = prev;
+    }
+    if (!toolbar) {
+      toolbar = document.createElement("div");
+      toolbar.className = "uc-toolbar";
+      if (opts.uid) toolbar.dataset.ucFor = opts.uid;
+      toolbar.innerHTML =
+        '<div class="uc-search">' +
+          '<i class="fa-solid fa-magnifying-glass uc-search-icon" aria-hidden="true"></i>' +
+          '<input type="text" placeholder="' + (opts.placeholder || "Search...") + '" aria-label="Search chart">' +
+        '</div>' +
+        '<select class="uc-select" aria-label="Sort order">' +
+          '<option value="default">Default Order</option>' +
+          '<option value="desc">High \u2192 Low</option>' +
+          '<option value="asc">Low \u2192 High</option>' +
+          '<option value="name_asc">Name: A \u2192 Z</option>' +
+        '</select>' +
+        '<span class="uc-count-badge" style="display:none;"></span>';
+      parent.insertBefore(toolbar, targetEl);
+    }
+
+    var next = targetEl.nextElementSibling;
+    var pager = (next && next.classList && next.classList.contains("uc-pager")) ? next : null;
+    if (!pager) {
+      pager = document.createElement("div");
+      pager.className = "uc-pager";
+      pager.style.display = "none";
+      parent.insertBefore(pager, next);
+    }
+
+    return {
+      toolbar: toolbar,
+      searchEl: toolbar.querySelector("input"),
+      sortEl: toolbar.querySelector("select"),
+      countEl: toolbar.querySelector(".uc-count-badge"),
+      pagerEl: pager
+    };
+  }
+
+  function renderPager(pagerEl, cfg) {
+    if (!pagerEl) return;
+    var total = cfg.total || 0;
+    var pageSize = cfg.pageSize;
+    var currentPage = cfg.currentPage;
+    var noun = cfg.noun || "items";
+    var choices = cfg.sizeChoices || [5, 8, 10, 15, 25, "all"];
+    var minThreshold = cfg.minThreshold || 6;
+
+    if (!total || total <= minThreshold) {
+      pagerEl.style.display = "none";
+      return;
+    }
+
+    pagerEl.style.display = "flex";
+    var eff = pageSize === "all" ? Math.max(total, 1) : Number(pageSize);
+    var totalPages = Math.max(1, Math.ceil(total / eff));
+    var start = pageSize === "all" ? 0 : (currentPage - 1) * eff;
+    var end = Math.min(start + eff, total);
+
+    pagerEl.innerHTML = "";
+
+    var left = document.createElement("div");
+    left.className = "uc-pager-left";
+
+    var info = document.createElement("span");
+    info.className = "uc-pager-info";
+    info.textContent = (pageSize === "all" || total <= eff)
+      ? ("All " + total + " " + noun)
+      : ((start + 1) + "\u2013" + end + " of " + total + " " + noun);
+    left.appendChild(info);
+
+    var sizeSel = document.createElement("select");
+    sizeSel.className = "uc-select";
+    sizeSel.style.height = "26px";
+    sizeSel.setAttribute("aria-label", noun + " per page");
+    choices.forEach(function (val) {
+      var o = document.createElement("option");
+      o.value = String(val);
+      o.textContent = val === "all" ? "Show All" : (val + " / page");
+      if (String(pageSize) === String(val)) o.selected = true;
+      sizeSel.appendChild(o);
+    });
+    sizeSel.addEventListener("change", function () {
+      cfg.onSizeChange(sizeSel.value === "all" ? "all" : parseInt(sizeSel.value, 10));
+    });
+    left.appendChild(sizeSel);
+    pagerEl.appendChild(left);
+
+    if (totalPages > 1) {
+      var btns = document.createElement("div");
+      btns.className = "uc-pager-btns";
+
+      function addBtn(label, page, disabled, active) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "uc-page-btn" + (active ? " is-active" : "");
+        b.textContent = label;
+        b.disabled = !!disabled;
+        if (!disabled && !active) {
+          b.addEventListener("click", function () { cfg.onPageChange(page); });
+        }
+        btns.appendChild(b);
+      }
+
+      addBtn("\u00AB", currentPage - 1, currentPage === 1, false);
+      var pages = [1, totalPages, currentPage - 1, currentPage, currentPage + 1]
+        .filter(function (p, i, arr) { return p >= 1 && p <= totalPages && arr.indexOf(p) === i; })
+        .sort(function (a, b) { return a - b; });
+      var prev = 0;
+      pages.forEach(function (p) {
+        if (p - prev > 1) {
+          var dots = document.createElement("span");
+          dots.className = "uc-page-dots";
+          dots.textContent = "\u2026";
+          btns.appendChild(dots);
+        }
+        addBtn(String(p), p, false, p === currentPage);
+        prev = p;
+      });
+      addBtn("\u00BB", currentPage + 1, currentPage === totalPages, false);
+      pagerEl.appendChild(btns);
+    }
+  }
+
+  function orderIndices(labels, scores, query, sortMode) {
+    var q = (query || "").trim().toLowerCase();
+    var idx = [];
+    for (var i = 0; i < labels.length; i++) {
+      var lbl = String(labels[i] == null ? "" : labels[i]);
+      if (!q || lbl.toLowerCase().indexOf(q) !== -1) idx.push(i);
+    }
+    if (sortMode === "desc") {
+      idx.sort(function (a, b) { return (scores[b] || 0) - (scores[a] || 0); });
+    } else if (sortMode === "asc") {
+      idx.sort(function (a, b) { return (scores[a] || 0) - (scores[b] || 0); });
+    } else if (sortMode === "name_asc") {
+      idx.sort(function (a, b) {
+        return String(labels[a] || "").localeCompare(String(labels[b] || ""));
+      });
+    }
+    return idx;
+  }
+
+  function numVal(v) {
+    if (v && typeof v === "object") {
+      if (v.y != null) return Number(v.y) || 0;
+      if (v.value != null) return Number(v.value) || 0;
+    }
+    var n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  /* ============================
+     1. APEXCHARTS INTERCEPTOR
+  ============================ */
+  function attachApexControls(chart) {
+    try {
+      if (!chart || !chart.el || !chart.opts) return;
+      var el = chart.el;
+      if (hasExistingControls(el)) return;
+      var opts = chart.opts;
+      var type = String((opts.chart && opts.chart.type) || "bar").toLowerCase();
+      if (opts.chart && opts.chart.sparkline && opts.chart.sparkline.enabled) return;
+      if (["heatmap", "radialbar", "treemap", "rangebar", "candlestick", "scatter", "bubble", "boxplot"].indexOf(type) !== -1) return;
+
+      var isPie = (type === "pie" || type === "donut" || type === "polararea");
+      var rawSeries = opts.series || [];
+      var labels = [];
+      var xyMode = false;
+
+      if (isPie) {
+        labels = Array.isArray(opts.labels) ? opts.labels.slice() : [];
+        if (!labels.length || !Array.isArray(rawSeries) || !rawSeries.length) return;
+      } else {
+        if (!Array.isArray(rawSeries) || !rawSeries.length || !rawSeries[0] || !Array.isArray(rawSeries[0].data)) return;
+        if (opts.xaxis && Array.isArray(opts.xaxis.categories) && opts.xaxis.categories.length) {
+          labels = opts.xaxis.categories.slice();
+        } else if (rawSeries[0].data.length && rawSeries[0].data[0] && typeof rawSeries[0].data[0] === "object" && rawSeries[0].data[0].x !== undefined) {
+          labels = rawSeries[0].data.map(function (pt) { return pt.x; });
+          xyMode = true;
+        }
+        if (labels.length < 2) return;
+      }
+
+      var state = apexRegistry.get(el);
+      var ui = state ? state.ui : ensureUI(el, { placeholder: "Search label...", uid: el.id || "" });
+      if (!ui) return;
+
+      var snapshot = {
+        isPie: isPie,
+        xyMode: xyMode,
+        labels: labels.slice(),
+        series: cloneVal(rawSeries),
+        colors: Array.isArray(opts.colors) ? opts.colors.slice() : null,
+        distributed: !!(opts.plotOptions && opts.plotOptions.bar && opts.plotOptions.bar.distributed)
+      };
+
+      var scores = labels.map(function (_, i) {
+        if (isPie) return numVal(snapshot.series[i]);
+        return snapshot.series.reduce(function (s, ds) {
+          return s + (ds && Array.isArray(ds.data) ? numVal(ds.data[i]) : 0);
+        }, 0);
+      });
+
+      if (!state) {
+        state = { ui: ui, pageSize: 10, currentPage: 1, updating: false };
+        apexRegistry.set(el, state);
+      }
+      state.chart = chart;
+      state.snapshot = snapshot;
+      state.scores = scores;
+      state.currentPage = 1;
+
+      function apply() {
+        var st = apexRegistry.get(el);
+        if (!st || st.updating || !st.chart || !document.body.contains(el)) return;
+        var filtered = orderIndices(st.snapshot.labels, st.scores, st.ui.searchEl.value, st.ui.sortEl.value);
+        var total = filtered.length;
+        var eff = st.pageSize === "all" ? Math.max(total, 1) : Number(st.pageSize);
+        var totalPages = Math.max(1, Math.ceil(total / eff));
+        if (st.currentPage > totalPages) st.currentPage = totalPages;
+        if (st.currentPage < 1) st.currentPage = 1;
+        var start = st.pageSize === "all" ? 0 : (st.currentPage - 1) * eff;
+        var slice = st.pageSize === "all" ? filtered : filtered.slice(start, start + eff);
+
+        if (st.ui.countEl) {
+          if (st.ui.searchEl.value.trim()) {
+            st.ui.countEl.style.display = "inline-block";
+            st.ui.countEl.textContent = total + " / " + st.snapshot.labels.length;
+          } else {
+            st.ui.countEl.style.display = "none";
+          }
+        }
+
+        st.updating = true;
+        try {
+          if (!slice.length) {
+            st.chart.updateSeries(st.snapshot.isPie ? [] : st.snapshot.series.map(function (ds) { return { name: ds.name, data: [] }; }), false);
+          } else if (st.snapshot.isPie) {
+            var upd = { labels: slice.map(function (i) { return st.snapshot.labels[i]; }) };
+            if (st.snapshot.colors && st.snapshot.colors.length >= st.snapshot.labels.length) {
+              upd.colors = slice.map(function (i) { return st.snapshot.colors[i % st.snapshot.colors.length]; });
+            }
+            st.chart.updateOptions(upd, false, false);
+            st.chart.updateSeries(slice.map(function (i) { return st.snapshot.series[i]; }), false);
+          } else {
+            var newSeries = st.snapshot.series.map(function (ds) {
+              return Object.assign({}, ds, { data: slice.map(function (i) { return ds.data[i]; }) });
+            });
+            var optUpd = {};
+            if (!st.snapshot.xyMode) {
+              optUpd.xaxis = { categories: slice.map(function (i) { return st.snapshot.labels[i]; }) };
+            }
+            if (st.snapshot.distributed && st.snapshot.colors && st.snapshot.colors.length) {
+              optUpd.colors = slice.map(function (i) { return st.snapshot.colors[i % st.snapshot.colors.length]; });
+            }
+            if (Object.keys(optUpd).length) st.chart.updateOptions(optUpd, false, false);
+            st.chart.updateSeries(newSeries, false);
+          }
+        } catch (err) {
+          /* ignore chart update race */
+        } finally {
+          st.updating = false;
+        }
+
+        renderPager(st.ui.pagerEl, {
+          total: total,
+          pageSize: st.pageSize,
+          currentPage: st.currentPage,
+          noun: "items",
+          minThreshold: 8,
+          sizeChoices: [8, 10, 15, 25, "all"],
+          onPageChange: function (p) { st.currentPage = p; apply(); },
+          onSizeChange: function (s) { st.pageSize = s; st.currentPage = 1; apply(); }
+        });
+      }
+
+      if (!state.bound) {
+        state.bound = true;
+        ui.searchEl.addEventListener("input", function () { state.currentPage = 1; apply(); });
+        ui.sortEl.addEventListener("change", function () { state.currentPage = 1; apply(); });
+      }
+      if (labels.length > 10 || ui.searchEl.value.trim() || ui.sortEl.value !== "default") {
+        apply();
+      } else {
+        renderPager(ui.pagerEl, {
+          total: labels.length,
+          pageSize: state.pageSize,
+          currentPage: state.currentPage,
+          noun: "items",
+          minThreshold: 8,
+          sizeChoices: [8, 10, 15, 25, "all"],
+          onPageChange: function (p) { state.currentPage = p; apply(); },
+          onSizeChange: function (s) { state.pageSize = s; state.currentPage = 1; apply(); }
+        });
+      }
+    } catch (e) {}
+  }
+
+  /* Soft pastelize ANY hardcoded hex/rgb color while preserving its semantic hue */
+  function parseRgb(color) {
+    if (typeof color !== "string") return null;
+    var s = color.trim().toLowerCase();
+    if (!s || s === "transparent" || s === "none" || s.indexOf("gradient") !== -1) return null;
+    var m;
+    if (s.charAt(0) === "#") {
+      var h = s.slice(1);
+      if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+      if (h.length !== 6) return null;
+      return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16), a: 1 };
+    }
+    m = s.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/);
+    if (m) {
+      return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a: m[4] === undefined ? 1 : Number(m[4]) };
+    }
+    return null;
+  }
+
+  function rgbToHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    var max = Math.max(r, g, b), min = Math.min(r, g, b);
+    var h = 0, s = 0, l = (max + min) / 2;
+    if (max !== min) {
+      var d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      switch (max) {
+        case r: h = (g - b) / d + (g < b ? 6 : 0); break;
+        case g: h = (b - r) / d + 2; break;
+        case b: h = (r - g) / d + 4; break;
+      }
+      h /= 6;
+    }
+    return { h: h, s: s, l: l };
+  }
+
+  function hslToRgb(h, s, l) {
+    function hue2rgb(p, q, t) {
+      if (t < 0) t += 1;
+      if (t > 1) t -= 1;
+      if (t < 1 / 6) return p + (q - p) * 6 * t;
+      if (t < 1 / 2) return q;
+      if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+      return p;
+    }
+    var r, g, b;
+    if (s === 0) { r = g = b = l; }
+    else {
+      var q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+      var p = 2 * l - q;
+      r = hue2rgb(p, q, h + 1 / 3);
+      g = hue2rgb(p, q, h);
+      b = hue2rgb(p, q, h - 1 / 3);
+    }
+    return { r: Math.round(r * 255), g: Math.round(g * 255), b: Math.round(b * 255) };
+  }
+
+  function toPastelColor(color, mode) {
+    var rgb = parseRgb(color);
+    if (!rgb) return color;
+    if (rgb.a === 0) return color;
+    var hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
+    /* Leave near-white / very light tints untouched */
+    if (hsl.l >= 0.86) return color;
+    /* Keep crisp strong semantic contrast (refined, not washed out) */
+    var targetL = mode === "stroke"
+      ? Math.min(Math.max(hsl.l, 0.44), 0.56)
+      : Math.min(Math.max(hsl.l, 0.56), 0.66);
+    var targetS = hsl.s < 0.12 ? Math.min(hsl.s, 0.18) : Math.min(Math.max(hsl.s, 0.62), 0.84);
+    var out = hslToRgb(hsl.h, targetS, targetL);
+    if (rgb.a < 1) {
+      return "rgba(" + out.r + ", " + out.g + ", " + out.b + ", " + rgb.a + ")";
+    }
+    return "#" + [out.r, out.g, out.b].map(function (v) {
+      var hex = v.toString(16);
+      return hex.length === 1 ? "0" + hex : hex;
+    }).join("");
+  }
+
+  function pastelizeColorValue(val, mode) {
+    if (Array.isArray(val)) return val.map(function (c) { return toPastelColor(c, mode); });
+    return toPastelColor(val, mode);
+  }
+
+  function polishApexOptions(opts) {
+    if (!opts || typeof opts !== "object") return;
+    if (opts.__ucPolished) return;
+    opts.__ucPolished = true;
+    var type = String((opts.chart && opts.chart.type) || "bar").toLowerCase();
+    if (opts.chart && opts.chart.sparkline && opts.chart.sparkline.enabled) return;
+    if (["heatmap", "candlestick", "boxPlot", "boxplot"].indexOf(type) !== -1) return;
+
+    opts.chart = opts.chart || {};
+    opts.chart.fontFamily = "'Inter', system-ui, -apple-system, sans-serif";
+    if (!opts.chart.dropShadow) {
+      opts.chart.dropShadow = {
+        enabled: true,
+        top: 4,
+        left: 0,
+        blur: 8,
+        color: "#0f172a",
+        opacity: type === "bar" ? 0.18 : 0.22
+      };
+    }
+    if (!opts.chart.animations) {
+      opts.chart.animations = { enabled: true, easing: "easeinout", speed: 750 };
+    }
+
+    if (!opts.colors || !opts.colors.length) {
+      opts.colors = UC_LIGHT_PALETTE.slice();
+    } else {
+      opts.colors = opts.colors.map(function (c) {
+        return toPastelColor(c, type === "line" ? "stroke" : "fill");
+      });
+    }
+
+    /* Also soften inline per-series / per-point colors */
+    if (Array.isArray(opts.series)) {
+      opts.series.forEach(function (s) {
+        if (s && typeof s === "object") {
+          if (s.color) s.color = toPastelColor(s.color, type === "line" ? "stroke" : "fill");
+          if (Array.isArray(s.data)) {
+            s.data.forEach(function (pt) {
+              if (pt && typeof pt === "object" && pt.fillColor) {
+                pt.fillColor = toPastelColor(pt.fillColor, "fill");
+              }
+            });
+          }
+        }
+      });
+    }
+
+    opts.grid = Object.assign({ borderColor: "#eef2f7", strokeDashArray: 4 }, opts.grid || {});
+    if (type === "bar") {
+      opts.plotOptions = opts.plotOptions || {};
+      opts.plotOptions.bar = Object.assign({ borderRadius: 7, borderRadiusApplication: "end" }, opts.plotOptions.bar || {});
+    }
+    if (type === "line" || type === "area") {
+      opts.stroke = Object.assign({ curve: "smooth", width: 3.4 }, opts.stroke || {});
+      opts.markers = Object.assign({ size: 4, strokeWidth: 2, strokeColors: "#ffffff", hover: { size: 7 } }, opts.markers || {});
+    }
+    if (!opts.fill && (type === "bar" || type === "area")) {
+      opts.fill = {
+        type: "gradient",
+        gradient: {
+          shade: "light",
+          type: opts.plotOptions && opts.plotOptions.bar && opts.plotOptions.bar.horizontal ? "horizontal" : "vertical",
+          shadeIntensity: 0.24,
+          opacityFrom: type === "area" ? 0.42 : 0.98,
+          opacityTo: type === "area" ? 0.06 : 0.78,
+          stops: [0, 90, 100]
+        }
+      };
+    }
+    opts.xaxis = opts.xaxis || {};
+    opts.xaxis.labels = Object.assign({ style: { colors: "#334155", fontWeight: 600 } }, opts.xaxis.labels || {});
+    opts.legend = Object.assign({ fontWeight: 600, labels: { colors: "#1e293b" } }, opts.legend || {});
+    opts.tooltip = Object.assign({ theme: "light" }, opts.tooltip || {});
+  }
+
+  function patchApex(AC) {
+    if (!AC || !AC.prototype || AC.prototype.__ucPatched) return;
+    AC.prototype.__ucPatched = true;
+    var origRender = AC.prototype.render;
+    AC.prototype.render = function () {
+      var self = this;
+      try { polishApexOptions(self.opts); } catch (e) {}
+      var res = origRender.apply(this, arguments);
+      Promise.resolve(res).then(function () {
+        setTimeout(function () { attachApexControls(self); }, 30);
+      });
+      return res;
+    };
+  }
+
+  /* ============================
+     2. CHART.JS ENHANCER
+  ============================ */
+  function attachChartJs(chart) {
+    try {
+      if (!chart || !chart.canvas) return;
+      var canvas = chart.canvas;
+      if (chartJsRegistry.has(canvas) || hasExistingControls(canvas)) return;
+      var type = String((chart.config && chart.config.type) || "").toLowerCase();
+      if (["bar", "line", "pie", "doughnut", "polararea", "radar"].indexOf(type) === -1) return;
+      var labels = chart.data && Array.isArray(chart.data.labels) ? chart.data.labels.slice() : [];
+      var datasets = chart.data && Array.isArray(chart.data.datasets) ? chart.data.datasets : [];
+      if (labels.length < 2 || !datasets.length) return;
+
+      var host = canvas.parentElement || canvas;
+      var ui = ensureUI(host, { placeholder: "Search...", uid: canvas.id || "" });
+      if (!ui) return;
+
+      var snapDatasets = datasets.map(function (ds) {
+        return {
+          data: Array.isArray(ds.data) ? ds.data.slice() : [],
+          backgroundColor: Array.isArray(ds.backgroundColor) ? ds.backgroundColor.slice() : ds.backgroundColor,
+          borderColor: Array.isArray(ds.borderColor) ? ds.borderColor.slice() : ds.borderColor
+        };
+      });
+      var scores = labels.map(function (_, i) {
+        return snapDatasets.reduce(function (s, ds) { return s + numVal(ds.data[i]); }, 0);
+      });
+
+      var state = { pageSize: 8, currentPage: 1 };
+      chartJsRegistry.set(canvas, state);
+
+      function apply() {
+        var filtered = orderIndices(labels, scores, ui.searchEl.value, ui.sortEl.value);
+        var total = filtered.length;
+        var eff = state.pageSize === "all" ? Math.max(total, 1) : Number(state.pageSize);
+        var totalPages = Math.max(1, Math.ceil(total / eff));
+        if (state.currentPage > totalPages) state.currentPage = totalPages;
+        if (state.currentPage < 1) state.currentPage = 1;
+        var start = state.pageSize === "all" ? 0 : (state.currentPage - 1) * eff;
+        var slice = state.pageSize === "all" ? filtered : filtered.slice(start, start + eff);
+
+        if (ui.countEl) {
+          if (ui.searchEl.value.trim()) {
+            ui.countEl.style.display = "inline-block";
+            ui.countEl.textContent = total + " / " + labels.length;
+          } else {
+            ui.countEl.style.display = "none";
+          }
+        }
+
+        chart.data.labels = slice.map(function (i) { return labels[i]; });
+        chart.data.datasets.forEach(function (ds, di) {
+          var sd = snapDatasets[di];
+          if (!sd) return;
+          ds.data = slice.map(function (i) { return sd.data[i]; });
+          if (Array.isArray(sd.backgroundColor)) {
+            ds.backgroundColor = slice.map(function (i) { return sd.backgroundColor[i % sd.backgroundColor.length]; });
+          }
+          if (Array.isArray(sd.borderColor)) {
+            ds.borderColor = slice.map(function (i) { return sd.borderColor[i % sd.borderColor.length]; });
+          }
+        });
+        chart.update();
+
+        renderPager(ui.pagerEl, {
+          total: total,
+          pageSize: state.pageSize,
+          currentPage: state.currentPage,
+          noun: "items",
+          minThreshold: 6,
+          sizeChoices: [5, 8, 10, 15, 25, "all"],
+          onPageChange: function (p) { state.currentPage = p; apply(); },
+          onSizeChange: function (s) { state.pageSize = s; state.currentPage = 1; apply(); }
+        });
+      }
+
+      ui.searchEl.addEventListener("input", function () { state.currentPage = 1; apply(); });
+      ui.sortEl.addEventListener("change", function () { state.currentPage = 1; apply(); });
+      if (labels.length > 8) apply();
+      else renderPager(ui.pagerEl, {
+        total: labels.length,
+        pageSize: state.pageSize,
+        currentPage: state.currentPage,
+        noun: "items",
+        minThreshold: 6,
+        onPageChange: function (p) { state.currentPage = p; apply(); },
+        onSizeChange: function (s) { state.pageSize = s; state.currentPage = 1; apply(); }
+      });
+    } catch (e) {}
+  }
+
+  function polishChartJs(chart) {
+    try {
+      if (!chart || !chart.canvas || chart.canvas.closest(".ba-chart-card, .pa-chart-card, [data-no-uc]")) return;
+      if (chart.__ucPolished) return;
+      chart.__ucPolished = true;
+      var type = String((chart.config && chart.config.type) || "").toLowerCase();
+      var datasets = (chart.data && chart.data.datasets) || [];
+      datasets.forEach(function (ds, idx) {
+        var c = UC_LIGHT_PALETTE[idx % UC_LIGHT_PALETTE.length];
+        if (type === "bar") {
+          ds.borderRadius = Math.max(Number(ds.borderRadius) || 0, 7);
+          ds.backgroundColor = ds.backgroundColor
+            ? pastelizeColorValue(ds.backgroundColor, "fill")
+            : c;
+          ds.borderColor = ds.borderColor ? pastelizeColorValue(ds.borderColor, "stroke") : "#ffffff";
+          if (!ds.borderWidth) ds.borderWidth = 1;
+        } else if (type === "line") {
+          ds.borderColor = ds.borderColor ? pastelizeColorValue(ds.borderColor, "stroke") : c;
+          if (ds.backgroundColor && typeof ds.backgroundColor === "string") {
+            ds.backgroundColor = toPastelColor(ds.backgroundColor, "fill");
+          }
+          ds.borderWidth = Math.max(Number(ds.borderWidth) || 0, 3);
+          if (ds.tension == null) ds.tension = 0.34;
+          if (ds.pointRadius == null) ds.pointRadius = 3.5;
+          if (ds.pointHoverRadius == null) ds.pointHoverRadius = 6;
+        } else if (type === "pie" || type === "doughnut" || type === "polararea") {
+          ds.backgroundColor = ds.backgroundColor
+            ? pastelizeColorValue(ds.backgroundColor, "fill")
+            : UC_LIGHT_PALETTE.slice();
+          ds.borderColor = "#ffffff";
+          if (!ds.borderWidth || ds.borderWidth < 2) ds.borderWidth = 3;
+          ds.hoverOffset = Math.max(Number(ds.hoverOffset) || 0, 10);
+        } else if (type === "scatter" || type === "bubble") {
+          ds.backgroundColor = ds.backgroundColor
+            ? pastelizeColorValue(ds.backgroundColor, "fill")
+            : c;
+          if (ds.borderColor) ds.borderColor = pastelizeColorValue(ds.borderColor, "stroke");
+          if (ds.pointRadius == null) ds.pointRadius = 6;
+          if (ds.pointHoverRadius == null) ds.pointHoverRadius = 8;
+        }
+      });
+      if (chart.options && chart.options.scales) {
+        Object.keys(chart.options.scales).forEach(function (axis) {
+          var sc = chart.options.scales[axis];
+          if (!sc) return;
+          if (sc.grid && sc.grid.display !== false && !sc.grid.color) sc.grid.color = "#e2e8f0";
+          sc.ticks = Object.assign({ color: "#334155" }, sc.ticks || {});
+          sc.ticks.font = Object.assign({ weight: "600" }, sc.ticks.font || {});
+        });
+      }
+      if (chart.options && chart.options.plugins) {
+        if (chart.options.plugins.legend) {
+          chart.options.plugins.legend.labels = Object.assign({ color: "#1e293b", usePointStyle: true }, chart.options.plugins.legend.labels || {});
+          chart.options.plugins.legend.labels.font = Object.assign({ weight: "600" }, chart.options.plugins.legend.labels.font || {});
+        }
+        if (chart.options.plugins.tooltip) {
+          chart.options.plugins.tooltip.backgroundColor = "rgba(15, 23, 42, 0.94)";
+          chart.options.plugins.tooltip.cornerRadius = 9;
+          chart.options.plugins.tooltip.padding = 10;
+        }
+      }
+      if (chart.options && chart.options.animation === false) {
+        chart.options.animation = { duration: 750, easing: "easeOutQuart" };
+      }
+      chart.update();
+    } catch (e) {}
+  }
+
+  function scanChartJs() {
+    if (!window.Chart || !window.Chart.instances) return;
+    var vals = Array.isArray(window.Chart.instances)
+      ? window.Chart.instances
+      : Object.keys(window.Chart.instances).map(function (k) { return window.Chart.instances[k]; });
+    vals.forEach(function (chart) {
+      polishChartJs(chart);
+      attachChartJs(chart);
+    });
+  }
+
+  /* ============================
+     3. PLOTLY ENHANCER
+  ============================ */
+  function attachPlotly(gd) {
+    try {
+      if (!gd || !window.Plotly || !Array.isArray(gd.data) || !gd.data.length) return;
+      if (plotlyRegistry.has(gd) || hasExistingControls(gd)) return;
+      var t0 = gd.data[0];
+      var type = String(t0.type || "scatter").toLowerCase();
+      if (["heatmap", "scattermapbox", "table", "indicator", "sankey", "treemap", "surface", "contour", "histogram"].indexOf(type) !== -1) return;
+
+      var isPie = type === "pie";
+      var isHoriz = (t0.orientation === "h");
+      var labels = isPie ? (t0.labels || []) : (isHoriz ? (t0.y || []) : (t0.x || []));
+      if (!Array.isArray(labels) || labels.length < 2) return;
+
+      var ui = ensureUI(gd, { placeholder: "Search...", uid: gd.id || "" });
+      if (!ui) return;
+
+      var origData = cloneVal(gd.data);
+      var origLayout = cloneVal(gd.layout || {});
+      var scores = labels.map(function (_, i) {
+        if (isPie) return numVal(t0.values && t0.values[i]);
+        return origData.reduce(function (s, tr) {
+          var arr = isHoriz ? tr.x : tr.y;
+          return s + (Array.isArray(arr) ? numVal(arr[i]) : 0);
+        }, 0);
+      });
+
+      var state = { pageSize: 10, currentPage: 1, updating: false };
+      plotlyRegistry.set(gd, state);
+
+      function apply() {
+        if (state.updating) return;
+        var filtered = orderIndices(labels, scores, ui.searchEl.value, ui.sortEl.value);
+        var total = filtered.length;
+        var eff = state.pageSize === "all" ? Math.max(total, 1) : Number(state.pageSize);
+        var totalPages = Math.max(1, Math.ceil(total / eff));
+        if (state.currentPage > totalPages) state.currentPage = totalPages;
+        if (state.currentPage < 1) state.currentPage = 1;
+        var start = state.pageSize === "all" ? 0 : (state.currentPage - 1) * eff;
+        var slice = state.pageSize === "all" ? filtered : filtered.slice(start, start + eff);
+
+        if (ui.countEl) {
+          if (ui.searchEl.value.trim()) {
+            ui.countEl.style.display = "inline-block";
+            ui.countEl.textContent = total + " / " + labels.length;
+          } else {
+            ui.countEl.style.display = "none";
+          }
+        }
+
+        var nextTraces = origData.map(function (tr) {
+          var c = cloneVal(tr);
+          function pickArr(arr) {
+            return Array.isArray(arr) && arr.length === labels.length
+              ? slice.map(function (i) { return arr[i]; })
+              : arr;
+          }
+          if (c.type === "pie") {
+            c.labels = pickArr(c.labels);
+            c.values = pickArr(c.values);
+          } else if (c.orientation === "h") {
+            c.y = pickArr(c.y);
+            c.x = pickArr(c.x);
+          } else {
+            c.x = pickArr(c.x);
+            c.y = pickArr(c.y);
+          }
+          c.text = pickArr(c.text);
+          c.hovertext = pickArr(c.hovertext);
+          c.customdata = pickArr(c.customdata);
+          if (c.marker && Array.isArray(c.marker.color)) c.marker.color = pickArr(c.marker.color);
+          return c;
+        });
+
+        state.updating = true;
+        try {
+          window.Plotly.react(gd, nextTraces, cloneVal(origLayout), { responsive: true });
+        } catch (err) {} finally {
+          state.updating = false;
+        }
+
+        renderPager(ui.pagerEl, {
+          total: total,
+          pageSize: state.pageSize,
+          currentPage: state.currentPage,
+          noun: "items",
+          minThreshold: 8,
+          sizeChoices: [5, 10, 15, 25, "all"],
+          onPageChange: function (p) { state.currentPage = p; apply(); },
+          onSizeChange: function (s) { state.pageSize = s; state.currentPage = 1; apply(); }
+        });
+      }
+
+      ui.searchEl.addEventListener("input", function () { state.currentPage = 1; apply(); });
+      ui.sortEl.addEventListener("change", function () { state.currentPage = 1; apply(); });
+      if (labels.length > 10) apply();
+      else renderPager(ui.pagerEl, {
+        total: labels.length,
+        pageSize: state.pageSize,
+        currentPage: state.currentPage,
+        noun: "items",
+        minThreshold: 8,
+        onPageChange: function (p) { state.currentPage = p; apply(); },
+        onSizeChange: function (s) { state.pageSize = s; state.currentPage = 1; apply(); }
+      });
+    } catch (e) {}
+  }
+
+  function polishPlotlyArgs(data, layout) {
+    try {
+      var l = layout || {};
+      l.colorway = (Array.isArray(l.colorway) && l.colorway.length)
+        ? l.colorway.map(function (c) { return toPastelColor(c, "fill"); })
+        : UC_LIGHT_PALETTE.slice();
+      if (!l.paper_bgcolor) l.paper_bgcolor = "rgba(255,255,255,0)";
+      if (!l.plot_bgcolor) l.plot_bgcolor = "rgba(255,255,255,0)";
+      l.font = Object.assign({ family: "'Inter', 'Plus Jakarta Sans', system-ui, sans-serif", color: "#334155" }, l.font || {});
+      l.hoverlabel = Object.assign({
+        bgcolor: "rgba(15, 23, 42, 0.92)",
+        bordercolor: "rgba(147, 197, 253, 0.45)",
+        font: { color: "#f8fafc", size: 12 }
+      }, l.hoverlabel || {});
+      ["xaxis", "yaxis"].forEach(function (ax) {
+        if (l[ax] && l[ax].showgrid !== false && !l[ax].gridcolor) {
+          l[ax].gridcolor = "#eef2f7";
+        }
+      });
+      if (Array.isArray(data)) {
+        data.forEach(function (tr, i) {
+          if (!tr || typeof tr !== "object") return;
+          var fallback = UC_LIGHT_PALETTE[i % UC_LIGHT_PALETTE.length];
+          if (tr.type === "pie") {
+            tr.marker = tr.marker || {};
+            tr.marker.colors = Array.isArray(tr.marker.colors)
+              ? tr.marker.colors.map(function (c) { return toPastelColor(c, "fill"); })
+              : UC_LIGHT_PALETTE.slice();
+            tr.marker.line = { color: "#ffffff", width: 2.5 };
+          } else {
+            if (tr.line) {
+              if (tr.line.color) tr.line.color = toPastelColor(tr.line.color, "stroke");
+              tr.line.width = Math.max(Number(tr.line.width) || 0, 3);
+            }
+            if (typeof tr.fillcolor === "string") tr.fillcolor = toPastelColor(tr.fillcolor, "fill");
+            if (tr.marker) {
+              if (tr.marker.color) {
+                tr.marker.color = Array.isArray(tr.marker.color)
+                  ? tr.marker.color.map(function (c) { return toPastelColor(c, "fill"); })
+                  : (typeof tr.marker.color === "string" ? toPastelColor(tr.marker.color, "fill") : tr.marker.color);
+              } else if (tr.type === "bar" || !tr.type) {
+                tr.marker.color = fallback;
+              }
+              if (tr.marker.opacity == null) tr.marker.opacity = 0.95;
+            } else if (tr.type === "bar" || !tr.type) {
+              tr.marker = { color: fallback, opacity: 0.95 };
+            }
+          }
+        });
+      }
+      return l;
+    } catch (e) {
+      return layout;
+    }
+  }
+
+  function scanPlotly() {
+    if (!window.Plotly) return;
+    document.querySelectorAll(".js-plotly-plot").forEach(attachPlotly);
+  }
+
+  function patchPlotly(PL) {
+    if (!PL || PL.__ucPatched) return;
+    PL.__ucPatched = true;
+    var origNewPlot = PL.newPlot;
+    PL.newPlot = function (gd, data, layout, config) {
+      var args = Array.prototype.slice.call(arguments);
+      try { args[2] = polishPlotlyArgs(data, layout); } catch (e) {}
+      var res = origNewPlot.apply(this, args);
+      Promise.resolve(res).then(function () {
+        var el = typeof gd === "string" ? document.getElementById(gd) : gd;
+        if (el) setTimeout(function () { attachPlotly(el); }, 40);
+      });
+      return res;
+    };
+  }
+
+  /* ============================
+     4. HTML TABLE ENHANCER
+  ============================ */
+  function scanTables() {
+    var root = document.querySelector(".content-wrapper") || document.body;
+    root.querySelectorAll("table").forEach(function (table) {
+      try {
+        if (table.dataset.ucTable === "1") return;
+        if (table.classList.contains("dataTable")) return;
+        if (window.jQuery && jQuery.fn && jQuery.fn.DataTable && jQuery.fn.DataTable.isDataTable(table)) return;
+        if (table.closest("[data-no-uc], .ba-table-card, .modal, form, .dataTables_wrapper")) return;
+        var tbody = table.querySelector("tbody");
+        if (!tbody) return;
+        var rows = Array.from(tbody.querySelectorAll("tr")).filter(function (tr) {
+          return !tr.querySelector("td[colspan]");
+        });
+        if (rows.length < 6) return;
+
+        var host = table.closest(".table-responsive") || table;
+        if (hasExistingControls(host)) return;
+        table.dataset.ucTable = "1";
+
+        var ui = ensureUI(host, { placeholder: "Search table...", uid: table.id || "" });
+        if (!ui) return;
+
+        var headers = Array.from(table.querySelectorAll("thead th"));
+        ui.sortEl.innerHTML = '<option value="default">Default Order</option>';
+        headers.forEach(function (th, idx) {
+          var txt = (th.textContent || "").trim().replace(/\s+/g, " ");
+          if (!txt || txt === "#" || txt.length > 26) return;
+          var o1 = document.createElement("option");
+          o1.value = idx + ":asc";
+          o1.textContent = txt + " \u2191";
+          ui.sortEl.appendChild(o1);
+          var o2 = document.createElement("option");
+          o2.value = idx + ":desc";
+          o2.textContent = txt + " \u2193";
+          ui.sortEl.appendChild(o2);
+        });
+
+        var pageSize = 10;
+        var currentPage = 1;
+
+        function apply() {
+          var q = (ui.searchEl.value || "").trim().toLowerCase();
+          var filtered = rows.filter(function (tr) {
+            return !q || (tr.textContent || "").toLowerCase().indexOf(q) !== -1;
+          });
+          var sv = ui.sortEl.value;
+          if (sv && sv !== "default") {
+            var parts = sv.split(":");
+            var ci = parseInt(parts[0], 10);
+            var dir = parts[1] === "desc" ? -1 : 1;
+            filtered = filtered.slice().sort(function (a, b) {
+              var at = ((a.children[ci] && a.children[ci].textContent) || "").trim();
+              var bt = ((b.children[ci] && b.children[ci].textContent) || "").trim();
+              var an = parseFloat(at.replace(/[^0-9.\-]/g, ""));
+              var bn = parseFloat(bt.replace(/[^0-9.\-]/g, ""));
+              if (Number.isFinite(an) && Number.isFinite(bn) && /[0-9]/.test(at) && /[0-9]/.test(bt)) {
+                return (an - bn) * dir;
+              }
+              return at.localeCompare(bt) * dir;
+            });
+          }
+
+          var total = filtered.length;
+          var eff = pageSize === "all" ? Math.max(total, 1) : Number(pageSize);
+          var totalPages = Math.max(1, Math.ceil(total / eff));
+          if (currentPage > totalPages) currentPage = totalPages;
+          if (currentPage < 1) currentPage = 1;
+          var start = pageSize === "all" ? 0 : (currentPage - 1) * eff;
+          var slice = pageSize === "all" ? filtered : filtered.slice(start, start + eff);
+
+          var visSet = new Set(slice);
+          rows.forEach(function (tr) { tr.style.display = visSet.has(tr) ? "" : "none"; });
+          slice.forEach(function (tr) { tbody.appendChild(tr); });
+
+          if (ui.countEl) {
+            if (q) {
+              ui.countEl.style.display = "inline-block";
+              ui.countEl.textContent = total + " / " + rows.length + " rows";
+            } else {
+              ui.countEl.style.display = "none";
+            }
+          }
+
+          renderPager(ui.pagerEl, {
+            total: total,
+            pageSize: pageSize,
+            currentPage: currentPage,
+            noun: "rows",
+            minThreshold: 8,
+            sizeChoices: [8, 10, 15, 25, "all"],
+            onPageChange: function (p) { currentPage = p; apply(); },
+            onSizeChange: function (s) { pageSize = s; currentPage = 1; apply(); }
+          });
+        }
+
+        ui.searchEl.addEventListener("input", function () { currentPage = 1; apply(); });
+        ui.sortEl.addEventListener("change", function () { currentPage = 1; apply(); });
+        apply();
+      } catch (e) {}
+    });
+  }
+
+  /* Watch global chart libs even when loaded later via CDN */
+  function watchGlobal(name, onReady) {
+    var val = window[name];
+    if (val) { try { onReady(val); } catch (e) {} }
+    try {
+      Object.defineProperty(window, name, {
+        configurable: true,
+        enumerable: true,
+        get: function () { return val; },
+        set: function (v) {
+          val = v;
+          if (v) { try { onReady(v); } catch (e) {} }
+        }
+      });
+    } catch (e) {}
+  }
+
+  watchGlobal("ApexCharts", patchApex);
+  watchGlobal("Plotly", patchPlotly);
+
+  function scanAll() {
+    if (window.ApexCharts) patchApex(window.ApexCharts);
+    if (window.Plotly) patchPlotly(window.Plotly);
+    scanChartJs();
+    scanPlotly();
+    scanTables();
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    scanAll();
+    setTimeout(scanAll, 350);
+    setTimeout(scanAll, 1100);
+  });
+  window.addEventListener("load", function () {
+    setTimeout(scanAll, 250);
+  });
+})();
+</script>

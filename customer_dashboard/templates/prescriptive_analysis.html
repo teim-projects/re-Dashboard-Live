@@ -3,58 +3,397 @@
 
 {% block content %}
 {% include "analysis_filter_styles.html" %}
-<div class="container-fluid py-4" style="margin-top: 60px;">
-    <div class="mb-4">
+
+<style>
+    .pa-page-wrap {
+        padding: 76px 24px 36px 24px;
+        font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #1e293b;
+        background: #ffffff;
+        min-height: 100vh;
+    }
+
+    .pa-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 16px;
+    }
+
+    .pa-title {
+        font-size: 1.5rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        color: #0f172a;
+        margin: 0;
+    }
+
+    .pa-subtitle {
+        font-size: 0.875rem;
+        color: #64748b;
+        margin: 3px 0 0 0;
+    }
+
+    /* Clean Neutral Filter Panel */
+    .pa-filter-bar {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 12px 14px;
+        box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.06);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+    }
+
+    /* Clean Neutral KPI Cards (NO background color tint) */
+    .pa-kpi-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 16px 18px;
+        height: 100%;
+        box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.05);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    }
+
+    .pa-kpi-card:hover {
+        transform: translateY(-2px);
+        border-color: #cbd5e1;
+        box-shadow: 0 10px 22px -10px rgba(15, 23, 42, 0.1);
+    }
+
+    .pa-kpi-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+        margin-bottom: 10px;
+    }
+
+    .pa-kpi-label {
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #64748b;
+        line-height: 1.3;
+    }
+
+    .pa-kpi-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        color: #475569;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.88rem;
+        flex: 0 0 34px;
+    }
+
+    .pa-kpi-value {
+        font-size: 1.65rem;
+        font-weight: 800;
+        color: #0f172a;
+        line-height: 1.15;
+        letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums;
+        margin-bottom: 6px;
+    }
+
+    .pa-kpi-unit {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #64748b;
+        margin-left: 4px;
+    }
+
+    .pa-kpi-caption {
+        font-size: 0.76rem;
+        color: #64748b;
+        line-height: 1.35;
+    }
+
+    /* Clean Neutral Table Card */
+    .pa-table-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        overflow: hidden;
+        box-shadow: 0 2px 12px -4px rgba(15, 23, 42, 0.06);
+    }
+
+    .pa-table-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 18px;
+        background: #ffffff;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .pa-table-title {
+        font-size: 1rem;
+        font-weight: 700;
+        color: #0f172a;
+        margin: 0;
+    }
+
+    .pa-table-sub {
+        font-size: 0.76rem;
+        color: #64748b;
+    }
+
+    .pa-csv-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 34px;
+        padding: 0 14px;
+        border-radius: 8px;
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #0f172a;
+        font-size: 0.8rem;
+        font-weight: 600;
+        text-decoration: none;
+        transition: all 0.15s ease;
+    }
+
+    .pa-csv-btn:hover {
+        background: #f8fafc;
+        border-color: #94a3b8;
+        color: #0f172a;
+    }
+
+    .pa-table-controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 18px;
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .pa-mini-search {
+        position: relative;
+        flex: 1 1 200px;
+        max-width: 280px;
+        min-width: 140px;
+    }
+
+    .pa-mini-search i {
+        position: absolute;
+        left: 10px;
+        top: 50%;
+        transform: translateY(-50%);
+        font-size: 0.72rem;
+        color: #94a3b8;
+        pointer-events: none;
+    }
+
+    .pa-mini-search input {
+        width: 100%;
+        height: 30px;
+        padding: 0 10px 0 28px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        background: #ffffff;
+        color: #1e293b;
+        font-size: 0.78rem;
+        outline: none;
+    }
+
+    .pa-mini-search input:focus,
+    .pa-mini-select:focus {
+        border-color: #94a3b8;
+        box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.18);
+    }
+
+    .pa-mini-select {
+        height: 30px;
+        padding: 0 10px;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        background: #ffffff;
+        color: #334155;
+        font-size: 0.78rem;
+        font-weight: 600;
+        outline: none;
+        cursor: pointer;
+    }
+
+    .pa-table thead th {
+        background: #f8fafc !important;
+        color: #475569;
+        font-size: 0.7rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 11px 14px;
+        white-space: nowrap;
+    }
+
+    .pa-table tbody td {
+        padding: 11px 14px;
+        font-size: 0.84rem;
+        color: #334155;
+        border-bottom: 1px solid #f1f5f9;
+        vertical-align: middle;
+    }
+
+    .pa-table tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .pa-table tbody tr:hover td {
+        background: #f8fafc !important;
+    }
+
+    .pa-risk-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: 0.73rem;
+        font-weight: 700;
+        border: 1px solid #e2e8f0;
+        background: #f8fafc;
+        color: #334155;
+    }
+
+    .pa-table-footer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 18px;
+        background: #f8fafc;
+        border-top: 1px solid #e2e8f0;
+        font-size: 0.76rem;
+        color: #64748b;
+    }
+
+    .pa-pager-btns {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+    }
+
+    .pa-page-btn {
+        min-width: 26px;
+        height: 26px;
+        padding: 0 7px;
+        border: 1px solid #cbd5e1;
+        border-radius: 7px;
+        background: #ffffff;
+        color: #334155;
+        font-size: 0.74rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .pa-page-btn.is-active {
+        background: #0f172a;
+        border-color: #0f172a;
+        color: #ffffff;
+    }
+
+    .pa-page-btn:disabled {
+        opacity: 0.45;
+        cursor: default;
+    }
+
+    @media (max-width: 767.98px) {
+        .pa-page-wrap {
+            padding: 72px 14px 28px 14px;
+        }
+        .pa-kpi-value {
+            font-size: 1.4rem;
+        }
+    }
+</style>
+
+<div class="container-fluid pa-page-wrap">
+    <!-- PAGE HEADER -->
+    <div class="pa-header">
         <div>
-            <h1 class="h3 fw-bold mb-1">Prescriptive Analysis</h1>
-            <p class="text-muted mb-0">
+            <h1 class="pa-title">Prescriptive Analysis</h1>
+            <p class="pa-subtitle">
                 Recommended maintenance actions based on predicted failure and downtime risk.
             </p>
         </div>
-        <form method="get" action="{% url 'prescriptive_analysis' %}" class="analysis-filter-shell analysis-filter-toolbar mt-3">
-            <input type="hidden" name="energy_type" value="{{ energy_type }}">
-            <div class="analysis-filter-pill">
-                <i class="fa-solid fa-bullseye text-primary" aria-hidden="true"></i>
-                <label for="predictionTarget">Decision target</label>
-                <select id="predictionTarget" name="target" class="analysis-filter-control">
-                    <option value="next_tbf_days" {% if regression_target == "next_tbf_days" %}selected{% endif %}>
-                        Time to next failure
-                    </option>
-                    <option value="predicted_mttr_hrs" {% if regression_target == "predicted_mttr_hrs" %}selected{% endif %}>
-                        Repair downtime
-                    </option>
-                </select>
-            </div>
-            {% include "analysis_scope_filters.html" %}
-            <div class="analysis-filter-actions">
-                <button type="submit" class="analysis-filter-action analysis-filter-apply">
-                    <i class="fa-solid fa-filter" aria-hidden="true"></i> Update
-                </button>
-                <a href="{% url 'prescriptive_analysis' %}" class="analysis-filter-action analysis-filter-reset">
-                    <i class="fa-solid fa-rotate" aria-hidden="true"></i> Reset
-                </a>
-            </div>
-        </form>
     </div>
 
+    <!-- ALIGNED FILTER BAR -->
+    <form method="get" action="{% url 'prescriptive_analysis' %}" class="pa-filter-bar mb-4" data-no-uc>
+        <input type="hidden" name="energy_type" value="{{ energy_type }}">
+        <div class="analysis-filter-pill">
+            <i class="fa-solid fa-bullseye text-secondary" aria-hidden="true"></i>
+            <label for="predictionTarget">Decision target</label>
+            <select id="predictionTarget" name="target" class="analysis-filter-control">
+                <option value="next_tbf_days" {% if regression_target == "next_tbf_days" %}selected{% endif %}>
+                    Time to next failure
+                </option>
+                <option value="predicted_mttr_hrs" {% if regression_target == "predicted_mttr_hrs" %}selected{% endif %}>
+                    Repair downtime
+                </option>
+            </select>
+        </div>
+        {% include "analysis_scope_filters.html" %}
+        <div class="analysis-filter-actions">
+            <button type="submit" class="analysis-filter-action analysis-filter-apply">
+                <i class="fa-solid fa-filter" aria-hidden="true"></i> Update
+            </button>
+            <a href="{% url 'prescriptive_analysis' %}" class="analysis-filter-action analysis-filter-reset">
+                <i class="fa-solid fa-rotate" aria-hidden="true"></i> Reset
+            </a>
+        </div>
+    </form>
+
     {% if error_msg %}
-    <div class="alert alert-warning" role="alert">{{ error_msg }}</div>
+    <div class="alert alert-warning rounded-3 border" role="alert">{{ error_msg }}</div>
     {% endif %}
 
+    <!-- NEUTRAL CLEAN 4-CARD KPI DECK -->
     {% if management_kpis %}
     <div class="row g-3 mb-4">
         {% for kpi in management_kpis %}
-        <div class="col-sm-6 col-xl-3">
-            <div class="card h-100 shadow-sm border-0 border-start border-4 border-{{ kpi.border_style }}">
-                <div class="card-body">
-                    <div class="small text-muted mb-2">{{ kpi.label }}</div>
-                    <div class="fs-3 fw-bold text-{{ kpi.value_style }}">
-                        {{ kpi.value }}
-                        {% if kpi.unit %}<span class="fs-6 fw-normal">{{ kpi.unit }}</span>{% endif %}
-                    </div>
-                    <div class="small text-muted mt-2">{{ kpi.caption }}</div>
+        <div class="col-12 col-sm-6 col-xl-3">
+            <article class="pa-kpi-card">
+                <div class="pa-kpi-top">
+                    <span class="pa-kpi-label">{{ kpi.label }}</span>
+                    <span class="pa-kpi-icon" aria-hidden="true">
+                        {% if forloop.counter == 1 %}
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                        {% elif forloop.counter == 2 %}
+                        <i class="fa-solid fa-bolt"></i>
+                        {% elif forloop.counter == 3 %}
+                        <i class="fa-regular fa-clock"></i>
+                        {% else %}
+                        <i class="fa-solid fa-repeat"></i>
+                        {% endif %}
+                    </span>
                 </div>
-            </div>
+                <div class="pa-kpi-value">
+                    {{ kpi.value }}{% if kpi.unit %}<span class="pa-kpi-unit">{{ kpi.unit }}</span>{% endif %}
+                </div>
+                <div class="pa-kpi-caption">{{ kpi.caption }}</div>
+            </article>
         </div>
         {% endfor %}
     </div>
@@ -65,24 +404,48 @@
 
     {% if classifier_status or regression_status %}
     {% if classifier_status != "Trained" or regression_status != "Trained" %}
-    <div class="alert alert-info" role="status">
-        {% if classifier_status != "Trained" %}<div>{{ classifier_status }}</div>{% endif %}
-        {% if regression_status != "Trained" %}<div>{{ regression_status }}</div>{% endif %}
+    <div class="alert alert-light border text-secondary small rounded-3 mb-4" role="status">
+        {% if classifier_status != "Trained" %}<div><i class="fa-regular fa-circle-info me-1"></i>{{ classifier_status }}</div>{% endif %}
+        {% if regression_status != "Trained" %}<div><i class="fa-regular fa-circle-info me-1"></i>{{ regression_status }}</div>{% endif %}
     </div>
     {% endif %}
     {% endif %}
 
+    <!-- RECOMMENDED ACTIONS TABLE -->
     {% if energy_type != "solar" %}
-    <section class="card shadow-sm">
-        <div class="card-header bg-white d-flex justify-content-between align-items-center gap-2">
-            <h2 class="h5 mb-0">Recommended actions</h2>
-            <a class="btn btn-outline-primary btn-sm"
+    <section class="pa-table-card mb-4" data-no-uc>
+        <div class="pa-table-header">
+            <div>
+                <h2 class="pa-table-title">Recommended actions</h2>
+                <span class="pa-table-sub">Prioritized component-level maintenance interventions</span>
+            </div>
+            <a class="pa-csv-btn"
                href="{% url 'prescriptive_analysis' %}?{{ request.GET.urlencode }}{% if request.GET %}&{% endif %}download=csv">
-                <i class="fa-solid fa-download me-1" aria-hidden="true"></i> Download CSV
+                <i class="fa-solid fa-download" aria-hidden="true"></i> Download CSV
             </a>
         </div>
+
+        <div class="pa-table-controls">
+            <div class="pa-mini-search">
+                <i class="fa-solid fa-magnifying-glass"></i>
+                <input type="text" id="paRecSearch" placeholder="Search asset, provider, component...">
+            </div>
+            <select id="paRecTier" class="pa-mini-select" aria-label="Filter risk tier">
+                <option value="">All Risk Levels</option>
+                <option value="high">High Risk (≥70%)</option>
+                <option value="medium">Medium Risk (40–69%)</option>
+                <option value="low">Low Risk (&lt;40%)</option>
+            </select>
+            <select id="paRecSort" class="pa-mini-select" aria-label="Sort recommendations">
+                <option value="default">Default Order</option>
+                <option value="prob_desc">Risk: High → Low</option>
+                <option value="prob_asc">Risk: Low → High</option>
+                <option value="asset_asc">Asset: A → Z</option>
+            </select>
+        </div>
+
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
+            <table class="table pa-table align-middle mb-0" id="paRecTable">
                 <thead>
                     <tr>
                         <th>{% if energy_type == "solar" %}Solar asset{% else %}Asset / WTG{% endif %}</th>
@@ -90,48 +453,49 @@
                         <th>Component</th>
                         <th>Latest failure</th>
                         {% if energy_type == "solar" %}<th>Prescriptive Risk Index</th>{% endif %}
-                        <th>30-day failure probability</th>
-                        <th>{{ regression_label|default:"Expected next-failure value" }}</th>
+                        <th class="text-end">30-day failure probability</th>
+                        <th class="text-end">{{ regression_label|default:"Expected next-failure value" }}</th>
                         <th>Prescriptive recommendation</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for prediction in predictions %}
-                    <tr>
-                        <td class="fw-semibold">{{ prediction.asset }}</td>
-                        <td>{{ prediction.provider }}</td>
+                    <tr data-asset="{{ prediction.asset|lower }}"
+                        data-search="{{ prediction.asset|lower }} {{ prediction.provider|lower }} {{ prediction.component|default:'unclassified'|lower }}"
+                        data-prob="{{ prediction.probability_percent|default:0 }}"
+                        data-tier="{% if prediction.probability != None and prediction.probability >= high_risk_threshold %}high{% elif prediction.probability != None and prediction.probability >= 0.4 %}medium{% else %}low{% endif %}">
+                        <td class="fw-semibold text-dark text-nowrap">{{ prediction.asset }}</td>
+                        <td class="text-nowrap">{{ prediction.provider }}</td>
                         <td>{{ prediction.component|default:"Unclassified component" }}</td>
-                        <td>{{ prediction.date }}</td>
+                        <td class="text-nowrap">{{ prediction.date }}</td>
                         {% if energy_type == "solar" %}
-                        <td><span class="badge {% if prediction.risk_index >= 70 %}text-bg-danger{% elif prediction.risk_index >= 40 %}text-bg-warning{% else %}text-bg-success{% endif %}">{{ prediction.risk_index|default:"0" }}/100</span></td>
+                        <td><span class="pa-risk-pill">{{ prediction.risk_index|default:"0" }}/100</span></td>
                         {% endif %}
-                        <td>
+                        <td class="text-end">
                             {% if prediction.probability != None %}
-                                <span class="badge {% if prediction.probability >= high_risk_threshold %}text-bg-danger{% elif prediction.probability >= 0.4 %}text-bg-warning{% else %}text-bg-success{% endif %}">
-                                    {{ prediction.probability_percent|floatformat:0 }}%
-                                </span>
-                            {% else %}Not available{% endif %}
+                                <span class="pa-risk-pill">{{ prediction.probability_percent|floatformat:0 }}%</span>
+                            {% else %}<span class="text-muted">Not available</span>{% endif %}
                         </td>
-                        <td>
+                        <td class="text-end text-nowrap">
                             {% if prediction.predicted_value != None %}
                                 {{ prediction.predicted_value }} {{ regression_unit }}
-                            {% else %}Not available{% endif %}
+                            {% else %}<span class="text-muted">Not available</span>{% endif %}
                         </td>
                         <td>
                             {% if energy_type == "solar" %}
-                                <span class="fw-semibold">{{ prediction.recommendation }}</span>
+                                <span class="fw-medium">{{ prediction.recommendation }}</span>
                             {% elif prediction.probability != None and prediction.probability >= high_risk_threshold %}
-                                <span class="fw-semibold text-danger">Prioritize inspection and prepare corrective maintenance.</span>
+                                <span class="fw-semibold text-dark">Prioritize inspection and prepare corrective maintenance.</span>
                             {% elif prediction.probability != None and prediction.probability >= 0.4 %}
-                                <span class="fw-semibold text-warning">Schedule condition monitoring and a preventive inspection.</span>
+                                <span class="fw-medium text-secondary">Schedule condition monitoring and a preventive inspection.</span>
                             {% else %}
-                                <span class="fw-semibold text-success">Continue routine monitoring and standard maintenance.</span>
+                                <span class="text-muted">Continue routine monitoring and standard maintenance.</span>
                             {% endif %}
                         </td>
                     </tr>
                     {% empty %}
-                    <tr>
-                        <td colspan="{% if energy_type == 'solar' %}8{% else %}7{% endif %}" class="text-center text-muted py-4">
+                    <tr class="pa-empty-row">
+                        <td colspan="{% if energy_type == 'solar' %}8{% else %}7{% endif %}" class="text-center text-muted py-5">
                             No eligible, classified component histories are available.
                         </td>
                     </tr>
@@ -139,7 +503,121 @@
                 </tbody>
             </table>
         </div>
+        <div class="pa-table-footer" id="paRecPager" style="display:none;"></div>
     </section>
+
+    <script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const table = document.getElementById("paRecTable");
+        const pager = document.getElementById("paRecPager");
+        if (!table || !pager) return;
+        const tbody = table.querySelector("tbody");
+        const rows = Array.from(tbody.querySelectorAll("tr")).filter(tr => !tr.classList.contains("pa-empty-row"));
+        if (!rows.length) return;
+
+        const searchEl = document.getElementById("paRecSearch");
+        const tierEl = document.getElementById("paRecTier");
+        const sortEl = document.getElementById("paRecSort");
+        let pageSize = 10;
+        let currentPage = 1;
+
+        function render() {
+            const q = (searchEl?.value || "").trim().toLowerCase();
+            const tier = tierEl?.value || "";
+            const mode = sortEl?.value || "default";
+
+            let list = rows.filter(tr => {
+                if (tier && tr.dataset.tier !== tier) return false;
+                if (q && !(tr.dataset.search || "").includes(q)) return false;
+                return true;
+            });
+
+            if (mode === "prob_desc") list.sort((a, b) => Number(b.dataset.prob) - Number(a.dataset.prob));
+            else if (mode === "prob_asc") list.sort((a, b) => Number(a.dataset.prob) - Number(b.dataset.prob));
+            else if (mode === "asset_asc") list.sort((a, b) => (a.dataset.asset || "").localeCompare(b.dataset.asset || ""));
+
+            const total = list.length;
+            const eff = pageSize === "all" ? Math.max(total, 1) : Number(pageSize);
+            const totalPages = Math.max(1, Math.ceil(total / eff));
+            if (currentPage > totalPages) currentPage = totalPages;
+            if (currentPage < 1) currentPage = 1;
+            const start = pageSize === "all" ? 0 : (currentPage - 1) * eff;
+            const slice = pageSize === "all" ? list : list.slice(start, start + eff);
+
+            const vis = new Set(slice);
+            rows.forEach(tr => { tr.style.display = vis.has(tr) ? "" : "none"; });
+            slice.forEach(tr => tbody.appendChild(tr));
+
+            pager.style.display = total ? "flex" : "none";
+            if (!total) return;
+
+            const end = Math.min(start + slice.length, total);
+            pager.innerHTML = "";
+
+            const left = document.createElement("div");
+            left.className = "d-inline-flex align-items-center gap-2 flex-wrap";
+            const info = document.createElement("span");
+            info.textContent = (pageSize === "all" || total <= eff)
+                ? `Showing all ${total} entries`
+                : `Showing ${start + 1}–${end} of ${total} entries`;
+            left.appendChild(info);
+
+            const sizeSel = document.createElement("select");
+            sizeSel.className = "pa-mini-select";
+            sizeSel.style.height = "26px";
+            [10, 20, 50, "all"].forEach(v => {
+                const o = document.createElement("option");
+                o.value = String(v);
+                o.textContent = v === "all" ? "Show All" : `${v} / page`;
+                if (String(pageSize) === String(v)) o.selected = true;
+                sizeSel.appendChild(o);
+            });
+            sizeSel.addEventListener("change", () => {
+                pageSize = sizeSel.value === "all" ? "all" : parseInt(sizeSel.value, 10);
+                currentPage = 1;
+                render();
+            });
+            left.appendChild(sizeSel);
+            pager.appendChild(left);
+
+            if (totalPages > 1) {
+                const btns = document.createElement("div");
+                btns.className = "pa-pager-btns";
+                const addBtn = (lbl, p, dis, act) => {
+                    const b = document.createElement("button");
+                    b.type = "button";
+                    b.className = "pa-page-btn" + (act ? " is-active" : "");
+                    b.textContent = lbl;
+                    b.disabled = dis;
+                    if (!dis && !act) b.addEventListener("click", () => { currentPage = p; render(); });
+                    btns.appendChild(b);
+                };
+                addBtn("«", currentPage - 1, currentPage === 1, false);
+                const pages = Array.from(new Set([1, totalPages, currentPage - 1, currentPage, currentPage + 1]))
+                    .filter(p => p >= 1 && p <= totalPages)
+                    .sort((a, b) => a - b);
+                let prev = 0;
+                pages.forEach(p => {
+                    if (p - prev > 1) {
+                        const sp = document.createElement("span");
+                        sp.className = "px-1 text-muted";
+                        sp.textContent = "…";
+                        btns.appendChild(sp);
+                    }
+                    addBtn(String(p), p, false, p === currentPage);
+                    prev = p;
+                });
+                addBtn("»", currentPage + 1, currentPage === totalPages, false);
+                pager.appendChild(btns);
+            }
+        }
+
+        if (searchEl) searchEl.addEventListener("input", () => { currentPage = 1; render(); });
+        if (tierEl) tierEl.addEventListener("change", () => { currentPage = 1; render(); });
+        if (sortEl) sortEl.addEventListener("change", () => { currentPage = 1; render(); });
+        render();
+    });
+    </script>
     {% endif %}
 </div>
 {% endblock %}

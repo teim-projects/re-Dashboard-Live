@@ -4,845 +4,1985 @@
 
 {% block content %}
 
-<!-- Load FontAwesome for icons -->
+<!-- Fonts & Icons -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-<!-- Load Chart.js -->
+<!-- Chart.js -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 {% include "analysis_filter_styles.html" %}
 
-<div class="container-fluid py-4" style="font-family: 'Inter', sans-serif; margin-top: 60px;" >
+<div class="container-fluid ba-page-wrap">
 
     {% if error_msg %}
-    <div class="alert alert-warning" role="alert">{{ error_msg }}</div>
+    <div class="alert alert-warning d-flex align-items-center gap-2 rounded-3 border-0 shadow-sm mb-3" role="alert">
+        <i class="fa-solid fa-triangle-exclamation"></i>
+        <span>{{ error_msg }}</span>
+    </div>
     {% endif %}
 
-    <!-- PAGE TITLE -->
-    <!-- <h1 class="fw-bold text-center mb-2 page-title" style="color:#2c3e50;">Smart Breakdown Intelligence</h1>
-    <p class="text-center text-muted mb-5 page-subtitle">
-        ML-powered repetitive breakdown detection & severity classification
-    </p> -->
+    <!-- ============================
+         ALIGNED FILTER PANEL
+    ============================= -->
+    <section class="ba-filter-card mb-4" aria-label="Filters">
+        <form method="GET" id="filtersForm" class="ba-filter-form{% if request.resolver_match.url_name == 'recurrence_risk' %} is-recurrence{% endif %}">
+            <input type="hidden" name="energy_type" value="{{ energy_type }}">
 
-<!-- ============================
-     MODERN FILTER SECTION
-============================= -->
-<div class="analysis-filter-shell mb-4">
-    <form method="GET" id="filtersForm" class="analysis-filter-toolbar{% if request.resolver_match.url_name == 'recurrence_risk' %} recurrence-risk-filter-toolbar{% endif %}">
-        <input type="hidden" name="energy_type" value="{{ energy_type }}">
+            <div class="ba-filter-header">
+                <div class="ba-filter-heading">
+                    <span class="ba-filter-heading-icon" aria-hidden="true">
+                        <i class="fa-solid fa-sliders"></i>
+                    </span>
+                    <div>
+                        <span class="ba-filter-title">Filter Parameters</span>
+                        <span class="ba-filter-hint">
+                            {% if request.resolver_match.url_name == "recurrence_risk" %}
+                                Auto-applies on change; missing values appear as Unknown / Not provided.
+                            {% else %}
+                                Select scope &amp; date range, then click Apply.
+                            {% endif %}
+                        </span>
+                    </div>
+                </div>
 
-        {% if request.resolver_match.url_name != "recurrence_risk" %}
-        <div class="analysis-filter-pill">
-            <i class="fa-solid fa-chart-pie text-primary" aria-hidden="true"></i>
-            <label for="analysisType" class="visually-hidden">Breakdown type</label>
-            <select class="analysis-filter-control auto-submit" id="analysisType" name="btype">
-                <option value="repetitive" {% if btype == "repetitive" %}selected{% endif %}>Repetitive Breakdown</option>
-                <option value="extended" {% if btype == "extended" %}selected{% endif %}>Extended Breakdown</option>
-            </select>
-        </div>
-        {% endif %}
-
-        {% if request.resolver_match.url_name == "recurrence_risk" %}
-        {% include "analysis_recurrence_filters.html" %}
-        {% else %}
-        <div class="analysis-filter-pill">
-            <i class="fa-solid fa-calendar-alt text-primary" aria-hidden="true"></i>
-            <label for="analysisDateFrom">Date Range</label>
-            <div class="analysis-filter-date-values">
-                <input type="date" class="analysis-filter-control analysis-filter-date" id="analysisDateFrom" name="from" value="{{ date_from }}" aria-label="Start date">
-                <span class="analysis-filter-date-separator">to</span>
-                <input type="date" class="analysis-filter-control analysis-filter-date" name="to" value="{{ date_to }}" aria-label="End date">
-            </div>
-        </div>
-
-        <div class="analysis-filter-pill">
-            <i class="fa-solid fa-fan text-success" aria-hidden="true"></i>
-            <label for="analysisWtg">{% if energy_type == "solar" %}Asset{% else %}WTG{% endif %}</label>
-            <select class="analysis-filter-control" id="analysisWtg" name="wtg">
-                <option value="">All</option>
-                {% for m in wtg_options %}
-                    <option value="{{ m }}" {% if wtg_filter == m %}selected{% endif %}>{{ m }}</option>
-                {% endfor %}
-            </select>
-        </div>
-
-        <div class="analysis-filter-pill">
-            <i class="fa-solid fa-filter text-secondary" aria-hidden="true"></i>
-            {% if btype == "extended" %}
-            <label for="analysisThreshold">Threshold</label>
-            <select class="analysis-filter-control" id="analysisThreshold" name="threshold">
-                {% for option in threshold_options %}
-                <option value="{{ option.value }}" {% if threshold_filter == option.value %}selected{% endif %}>{{ option.label }}</option>
-                {% endfor %}
-            </select>
-            {% elif btype == "recurrence" %}
-            <label for="analysisSeverity">Risk tier</label>
-            <select class="analysis-filter-control" id="analysisSeverity" name="severity">
-                <option value="">All tiers</option>
-                <option value="CRITICAL_RECURRENCE" {% if severity_filter == "CRITICAL_RECURRENCE" %}selected{% endif %}>Critical recurrence</option>
-                <option value="HIGH_RECURRENCE_RISK" {% if severity_filter == "HIGH_RECURRENCE_RISK" %}selected{% endif %}>High recurrence risk</option>
-                <option value="MODERATE_RECURRENCE" {% if severity_filter == "MODERATE_RECURRENCE" %}selected{% endif %}>Moderate recurrence</option>
-                <option value="NORMAL" {% if severity_filter == "NORMAL" %}selected{% endif %}>Normal</option>
-            </select>
-            {% else %}
-            <label for="analysisSeverity">Severity</label>
-            <select class="analysis-filter-control" id="analysisSeverity" name="severity">
-                <option value="">All</option>
-                <option value="Critical" {% if severity_filter == "Critical" %}selected{% endif %}>Critical</option>
-                <option value="High" {% if severity_filter == "High" %}selected{% endif %}>High</option>
-                <option value="Medium" {% if severity_filter == "Medium" %}selected{% endif %}>Medium</option>
-                <option value="Low" {% if severity_filter == "Low" %}selected{% endif %}>Low</option>
-            </select>
-            {% endif %}
-        </div>
-        {% include "analysis_scope_filters.html" %}
-        {% endif %}
-
-        {% if request.resolver_match.url_name != "recurrence_risk" %}
-            <div class="analysis-filter-actions">
-            <button type="submit" class="analysis-filter-action analysis-filter-apply">
-                <i class="fa-solid fa-filter" aria-hidden="true"></i> Apply
-            </button>
-            <a href="{% url 'breakdown_analysis' %}{% if energy_type == 'solar' %}?energy_type=solar{% endif %}" class="analysis-filter-action analysis-filter-reset">
-                <i class="fa-solid fa-rotate" aria-hidden="true"></i> Reset
-            </a>
-            </div>
-        {% else %}
-            <a href="{% url 'recurrence_risk' %}" class="analysis-filter-action analysis-filter-reset">
-                <i class="fa-solid fa-rotate" aria-hidden="true"></i> Reset
-            </a>
-        {% endif %}
-    </form>
-    {% if request.resolver_match.url_name == "recurrence_risk" %}
-    <small class="d-block text-muted mt-2">Filters combine together; values missing from uploaded data can be selected as Unknown / Not provided.</small>
-    {% endif %}
-</div>
-
-{% include "solar_analysis_summary.html" %}
-
-<script>
-document.addEventListener("DOMContentLoaded", function () {
-    document.querySelectorAll(".auto-submit").forEach(el => {
-        el.addEventListener("change", function () {
-            document.getElementById("filtersForm").submit();
-        });
-    });
-});
-</script>
-
-
-
-
-  
-
-
-
-{% if energy_type != "solar" %}
-    {% if btype == "recurrence" %}
-    <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3 mb-4 recurrence-risk-cards">
-        {% for card in risk_cards %}
-        <div class="col">
-            <section class="risk-tier-card risk-{{ card.style }}">
-                <div class="risk-tier-icon" aria-hidden="true">
-                    {% if card.style == "critical" %}
-                    <i class="fa-solid fa-triangle-exclamation"></i>
-                    {% elif card.style == "high" %}
-                    <i class="fa-solid fa-arrow-trend-up"></i>
-                    {% elif card.style == "moderate" %}
-                    <i class="fa-solid fa-gauge-high"></i>
+                <div class="ba-filter-actions">
+                    {% if request.resolver_match.url_name != "recurrence_risk" %}
+                    <button type="submit" class="analysis-filter-action analysis-filter-apply">
+                        <i class="fa-solid fa-filter" aria-hidden="true"></i> Apply
+                    </button>
+                    <a href="{% url 'breakdown_analysis' %}{% if energy_type == 'solar' %}?energy_type=solar{% endif %}" class="analysis-filter-action analysis-filter-reset">
+                        <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Reset
+                    </a>
                     {% else %}
-                    <i class="fa-solid fa-circle-check"></i>
+                    <a href="{% url 'recurrence_risk' %}" class="analysis-filter-action analysis-filter-reset">
+                        <i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Reset
+                    </a>
                     {% endif %}
                 </div>
-                <div class="risk-tier-label">{% if card.style == "critical" %}Critical{% elif card.style == "high" %}High{% elif card.style == "moderate" %}Moderate{% else %}Low{% endif %}</div>
-                <div class="risk-tier-count">{{ card.count }}</div>
-                <div class="risk-tier-caption">{% if energy_type == "solar" %}Assets{% else %}WTGs{% endif %}</div>
-            </section>
-        </div>
-        {% endfor %}
-    </div>
-    <p class="small text-muted mb-4">
-        Each {% if energy_type == "solar" %}asset{% else %}WTG{% endif %} is counted once under its highest recurrence risk tier for the selected filters.
-    </p>
-    {% else %}
-    <!-- KPI CARDS -->
-    <div class="row g-4 mb-3">
-
-        <div class="col-md-3">
-            <div class="kpi-card">
-                <div class="icon-wrapper blue">
-                    <i class="fa-solid fa-bell"></i>
-                </div>
-                <h3>{{ total_alerts }}</h3>
-                <p>{% if btype == "extended" %}Long breakdowns{% elif btype == "recurrence" %}Breakdowns reviewed{% else %}Repeat breakdowns{% endif %}</p>
             </div>
-        </div>
 
-        <div class="col-md-3">
-            <div class="kpi-card">
-                <div class="icon-wrapper red">
-                    <i class="fa-solid fa-triangle-exclamation"></i>
+            <div class="ba-filter-grid{% if request.resolver_match.url_name == 'recurrence_risk' %} ba-filter-grid-recurrence{% endif %}">
+                {% if request.resolver_match.url_name != "recurrence_risk" %}
+                <div class="analysis-filter-pill ba-field-type">
+                    <i class="fa-solid fa-chart-pie text-primary" aria-hidden="true"></i>
+                    <label for="analysisType">Analysis Type</label>
+                    <select class="analysis-filter-control auto-submit" id="analysisType" name="btype">
+                        <option value="repetitive" {% if btype == "repetitive" %}selected{% endif %}>Repetitive Breakdown</option>
+                        <option value="extended" {% if btype == "extended" %}selected{% endif %}>Extended Breakdown</option>
+                    </select>
                 </div>
-                {% if btype == "extended" %}
-                    <h3>{{ management_kpis.recorded_duration_hours|floatformat:1 }}</h3>
-                    <p>Recorded downtime hours</p>
-                    <small class="text-muted">
-                        Average {{ management_kpis.average_duration_hours|default_if_none:"N/A" }} hours per breakdown · {{ threshold_display }} limit
-                    </small>
-                {% elif btype == "recurrence" %}
-                    <h3>{{ risk_counts.CRITICAL_RECURRENCE|default:0 }}</h3>
-                    <p>Critical-risk assets</p>
+                {% endif %}
+
+                {% if request.resolver_match.url_name == "recurrence_risk" %}
+                    {% include "analysis_recurrence_filters.html" %}
                 {% else %}
-                    <h3>{{ management_kpis.average_repeat_gap_days|default_if_none:"N/A" }}</h3>
-                    <p>Average days between repeat breakdowns</p>
+                <div class="analysis-filter-pill ba-field-date">
+                    <i class="fa-solid fa-calendar-days text-primary" aria-hidden="true"></i>
+                    <label for="analysisDateFrom">Date Range</label>
+                    <div class="analysis-filter-date-values">
+                        <input type="date" class="analysis-filter-control analysis-filter-date" id="analysisDateFrom" name="from" value="{{ date_from }}" aria-label="Start date">
+                        <span class="analysis-filter-date-separator">to</span>
+                        <input type="date" class="analysis-filter-control analysis-filter-date" name="to" value="{{ date_to }}" aria-label="End date">
+                    </div>
+                </div>
+
+                <div class="analysis-filter-pill">
+                    <i class="fa-solid fa-fan text-success" aria-hidden="true"></i>
+                    <label for="analysisWtg">{% if energy_type == "solar" %}Asset{% else %}WTG{% endif %}</label>
+                    <select class="analysis-filter-control" id="analysisWtg" name="wtg">
+                        <option value="">All</option>
+                        {% for m in wtg_options %}
+                            <option value="{{ m }}" {% if wtg_filter == m %}selected{% endif %}>{{ m }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="analysis-filter-pill">
+                    <i class="fa-solid fa-filter text-secondary" aria-hidden="true"></i>
+                    {% if btype == "extended" %}
+                    <label for="analysisThreshold">Threshold</label>
+                    <select class="analysis-filter-control" id="analysisThreshold" name="threshold">
+                        {% for option in threshold_options %}
+                        <option value="{{ option.value }}" {% if threshold_filter == option.value %}selected{% endif %}>{{ option.label }}</option>
+                        {% endfor %}
+                    </select>
+                    {% elif btype == "recurrence" %}
+                    <label for="analysisSeverity">Risk Tier</label>
+                    <select class="analysis-filter-control" id="analysisSeverity" name="severity">
+                        <option value="">All tiers</option>
+                        <option value="CRITICAL_RECURRENCE" {% if severity_filter == "CRITICAL_RECURRENCE" %}selected{% endif %}>Critical recurrence</option>
+                        <option value="HIGH_RECURRENCE_RISK" {% if severity_filter == "HIGH_RECURRENCE_RISK" %}selected{% endif %}>High recurrence risk</option>
+                        <option value="MODERATE_RECURRENCE" {% if severity_filter == "MODERATE_RECURRENCE" %}selected{% endif %}>Moderate recurrence</option>
+                        <option value="NORMAL" {% if severity_filter == "NORMAL" %}selected{% endif %}>Normal</option>
+                    </select>
+                    {% else %}
+                    <label for="analysisSeverity">Severity</label>
+                    <select class="analysis-filter-control" id="analysisSeverity" name="severity">
+                        <option value="">All</option>
+                        <option value="Critical" {% if severity_filter == "Critical" %}selected{% endif %}>Critical</option>
+                        <option value="High" {% if severity_filter == "High" %}selected{% endif %}>High</option>
+                        <option value="Medium" {% if severity_filter == "Medium" %}selected{% endif %}>Medium</option>
+                        <option value="Low" {% if severity_filter == "Low" %}selected{% endif %}>Low</option>
+                    </select>
+                    {% endif %}
+                </div>
+                {% include "analysis_scope_filters.html" %}
                 {% endif %}
             </div>
-        </div>
+        </form>
+    </section>
 
-        <div class="col-md-3">
-            <div class="kpi-card">
-                <div class="icon-wrapper green">
-                    <i class="fa-solid fa-wind"></i>
-                </div>
-                <h3>{{ affected_wtgs }}</h3>
-                <p>{% if energy_type == "solar" %}Assets affected{% else %}WTGs affected{% endif %}</p>
-            </div>
-        </div>
+    {% include "solar_analysis_summary.html" %}
 
-        {% if chart_data %}
-            {% with chart_data|dictsort:"1" as sorted_wtgs %}
-                {% with top=sorted_wtgs|last %}
-                    <div class="col-md-3">
-                        <div class="kpi-card">
-                            <div class="icon-wrapper purple">
-                                <i class="fa-solid fa-tower-broadcast"></i>
-                            </div>
-                            {% if most_repetitive_wtg %}
-                                <h3>{% if energy_type == "solar" %}Asset{% else %}WTG{% endif %} {{ most_repetitive_wtg }}</h3>
-                                <p>{% if btype == "extended" %}Long breakdowns{% elif btype == "recurrence" %}Breakdowns{% else %}Repeat breakdowns{% endif %}: {{ most_repetitions }}</p>
+    <script>
+    document.addEventListener("DOMContentLoaded", function () {
+        document.querySelectorAll(".auto-submit").forEach(el => {
+            el.addEventListener("change", function () {
+                document.getElementById("filtersForm").submit();
+            });
+        });
+
+        document.querySelectorAll("[data-format-number]").forEach(el => {
+            const raw = (el.textContent || "").trim().replace(/,/g, "");
+            if (/^-?\d+(\.\d+)?$/.test(raw)) {
+                const num = Number(raw);
+                if (Number.isFinite(num)) {
+                    el.textContent = num.toLocaleString("en-IN");
+                }
+            }
+        });
+    });
+    </script>
+
+    {% if energy_type != "solar" %}
+        {% if btype == "recurrence" %}
+        <!-- ============================
+             RECURRENCE RISK KPI DECK
+        ============================= -->
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3 mb-2 recurrence-risk-cards">
+            {% for card in risk_cards %}
+            <div class="col">
+                <section class="ba-kpi-card risk-tier-card risk-{{ card.style }} h-100">
+                    <div class="ba-kpi-top">
+                        <span class="ba-kpi-label">{% if card.style == "critical" %}Critical Risk{% elif card.style == "high" %}High Risk{% elif card.style == "moderate" %}Moderate Risk{% else %}Low Risk{% endif %}</span>
+                        <div class="ba-kpi-icon risk-icon-{{ card.style }}" aria-hidden="true">
+                            {% if card.style == "critical" %}
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                            {% elif card.style == "high" %}
+                            <i class="fa-solid fa-arrow-trend-up"></i>
+                            {% elif card.style == "moderate" %}
+                            <i class="fa-solid fa-gauge-high"></i>
                             {% else %}
-                                <h3>–</h3>
-                                <p>{% if btype == "extended" %}No long breakdowns{% else %}No repeat breakdowns{% endif %}</p>
+                            <i class="fa-solid fa-circle-check"></i>
                             {% endif %}
                         </div>
                     </div>
-                {% endwith %}
-            {% endwith %}
-        {% else %}
-            <div class="col-md-3">
-                <div class="kpi-card">
-                    <div class="icon-wrapper purple">
-                        <i class="fa-solid fa-tower-broadcast"></i>
-                    </div>
-                    <h3>0</h3>
-                    <p>{% if btype == "extended" %}No long breakdowns{% else %}No repeat breakdowns{% endif %}</p>
-                </div>
-            </div>
-        {% endif %}
-
-    </div>
-    <div class="row g-4 mb-4">
-        <div class="col-md-6">
-            <div class="kpi-card">
-                <div class="icon-wrapper" style="background:#f59e0b;">
-                    <i class="fa-solid fa-screwdriver-wrench"></i>
-                </div>
-                <h3>{{ management_kpis.mean_time_to_repair_hours|default_if_none:"N/A" }}{% if management_kpis.mean_time_to_repair_hours != None %} hrs{% endif %}</h3>
-                <p>Mean Time to Repair (MTTR)</p>
-            </div>
-        </div>
-        <div class="col-md-6">
-            <div class="kpi-card">
-                <div class="icon-wrapper purple">
-                    <i class="fa-solid fa-clock-rotate-left"></i>
-                </div>
-                <h3>{{ management_kpis.mean_time_between_failures_days|default_if_none:"N/A" }}{% if management_kpis.mean_time_between_failures_days != None %} days{% endif %}</h3>
-                <p>Mean Time Between Failures (MTBF)</p>
-            </div>
-        </div>
-    </div>
-    {% endif %}
-
-    <!-- CHART -->
-    {% if btype == "recurrence" %}
-    <div class="row g-4 mb-5">
-        <div class="col-lg-5">
-            <section class="card shadow-lg rounded-4 chart-card h-100">
-                <div class="card-header bg-primary text-white rounded-top-4">
-                    <h5 class="mb-0">Breakdown risk by {% if energy_type == "solar" %}asset{% else %}WTG{% endif %}</h5>
-                </div>
-                <div class="card-body" style="height:360px;">
-                    <canvas id="riskTierChart"></canvas>
-                </div>
-            </section>
-        </div>
-        <div class="col-lg-7">
-            <section class="card shadow-lg rounded-4 chart-card h-100">
-                <div class="card-header bg-primary text-white rounded-top-4">
-                    <h5 class="mb-0">Breakdown risk by provider</h5>
-                </div>
-                <div class="card-body" style="height:360px;">
-                    <canvas id="riskGroupChart"></canvas>
-                </div>
-            </section>
-        </div>
-    </div>
-    <div class="row g-4 mb-5">
-        <div class="col-lg-7">
-            <section class="card shadow-lg rounded-4 chart-card h-100">
-                <div class="card-header bg-primary text-white rounded-top-4">
-                    <h5 class="mb-0">Highest-risk {% if energy_type == "solar" %}assets{% else %}WTGs{% endif %}</h5>
-                    <small>
-                        90-day breakdown counts through {{ recurrence_reference_date|default:"the latest available event" }}.
-                    </small>
-                </div>
-                <div class="table-responsive">
-                    <table class="table table-hover align-middle mb-0">
-                        <thead>
-                            <tr>
-                                <th>{% if energy_type == "solar" %}Asset{% else %}WTG / Name{% endif %}</th>
-                                <th>Site</th>
-                                <th>Breakdowns<br>in past 90 days</th>
-                                <th>Component at risk</th>
-                                <th>Risk level</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for turbine in top_wtgs %}
-                            <tr>
-                                <td class="fw-semibold">{{ turbine.wtg }}</td>
-                                <td>{{ turbine.site }}</td>
-                                <td>{{ turbine.breakdowns_90d }}</td>
-                                <td>{{ turbine.component }}</td>
-                                <td>{{ turbine.risk_tier|cut:"_RECURRENCE"|cut:"_RISK" }}</td>
-                            </tr>
-                            {% empty %}
-                            <tr><td colspan="5" class="text-center text-muted py-4">No at-risk assets match these filters.</td></tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </section>
-        </div>
-        <div class="col-lg-5">
-            <section class="card shadow-lg rounded-4 chart-card h-100">
-                <div class="card-header bg-primary text-white rounded-top-4">
-                    <h5 class="mb-0">Most breakdowns in the last 90 days</h5>
-                </div>
-                <div class="card-body" style="height:520px;">
-                    <canvas id="topWtgChart"></canvas>
-                </div>
-            </section>
-        </div>
-    </div>
-    <div class="row g-4 mb-5">
-        <div class="col-lg-7">
-            <section class="card shadow-lg rounded-4 chart-card h-100">
-                <div class="card-header bg-primary text-white rounded-top-4">
-                    <h5 class="mb-0">Breakdowns by component and risk</h5>
-                    <small>Shows the number of affected WTGs for each component.</small>
-                </div>
-                <div class="card-body" style="height:400px;">
-                    <canvas id="subsystemRiskChart"></canvas>
-                </div>
-            </section>
-        </div>
-        <div class="col-lg-5">
-            <section class="card shadow-lg rounded-4 chart-card h-100">
-                <div class="card-header bg-primary text-white rounded-top-4">
-                    <h5 class="mb-0">Breakdowns across time periods</h5>
-                </div>
-                <div class="card-body" style="height:400px;">
-                    <canvas id="recurrenceProfileChart"></canvas>
-                </div>
-            </section>
-        </div>
-    </div>
-    {{ risk_cards|json_script:"risk-tier-data" }}
-    {{ risk_group_data|json_script:"risk-group-data" }}
-    {{ top_wtgs|json_script:"top-wtg-data" }}
-    {{ subsystem_risk_data|json_script:"subsystem-risk-data" }}
-    {{ recurrence_profile_data|json_script:"recurrence-profile-data" }}
-    {% else %}
-    <section class="management-overview mb-5">
-        <div class="d-flex flex-wrap justify-content-between align-items-end mb-3">
-            <div>
-                <h2 class="h4 fw-bold mb-1">Breakdown summary</h2>
-                <p class="text-muted mb-0">Charts show results for the selected filters.</p>
-            </div>
-            {% if btype == "extended" %}
-            <small class="text-muted">Consecutive same-reason wind rows are combined; recorded hours are summed per episode.</small>
-            {% endif %}
-        </div>
-        {% if total_alerts %}
-        <div class="row g-4">
-            <div class="col-xl-7">
-                <section class="card shadow-lg rounded-4 chart-card h-100">
-                    <div class="card-header bg-primary text-white rounded-top-4">
-                        <h3 class="h6 mb-0">Breakdowns by month</h3>
-                    </div>
-                    <div class="card-body" style="height:340px;">
-                        <canvas id="managementTrendChart"></canvas>
-                    </div>
+                    <div class="ba-kpi-value" data-format-number>{{ card.count }}</div>
+                    <div class="ba-kpi-caption">{% if energy_type == "solar" %}Assets{% else %}WTGs{% endif %} in tier</div>
                 </section>
             </div>
-            <div class="col-xl-5">
-                <section class="card shadow-lg rounded-4 chart-card h-100">
-                    <div class="card-header bg-primary text-white rounded-top-4">
-                        <h3 class="h6 mb-0">WTGs with most {% if btype == "extended" %}downtime hours{% else %}repeat breakdowns{% endif %}</h3>
-                    </div>
-                    <div class="card-body" style="height:340px;">
-                        <canvas id="managementAssetChart"></canvas>
-                    </div>
-                </section>
-            </div>
-            <div class="col-xl-7">
-                <section class="card shadow-lg rounded-4 chart-card h-100">
-                    <div class="card-header bg-primary text-white rounded-top-4">
-                        <h3 class="h6 mb-0">Components with most {% if btype == "extended" %}downtime hours{% else %}repeat breakdowns{% endif %}</h3>
-                    </div>
-                    <div class="card-body" style="height:340px;">
-                        <canvas id="managementComponentChart"></canvas>
-                    </div>
-                </section>
-            </div>
-            <div class="col-xl-5">
-                <section class="card shadow-lg rounded-4 chart-card h-100">
-                    <div class="card-header bg-primary text-white rounded-top-4">
-                        <h3 class="h6 mb-0">{% if btype == "extended" %}Breakdowns by duration{% else %}Breakdowns by severity{% endif %}</h3>
-                    </div>
-                    <div class="card-body" style="height:340px;">
-                        <canvas id="managementProfileChart"></canvas>
-                    </div>
-                </section>
-            </div>
-        </div>
-        {% else %}
-        <div class="alert alert-light border text-center text-muted mb-0">
-            No breakdowns match the selected filters, so there is no chart data to display.
-        </div>
-        {% endif %}
-    </section>
-    {{ management_monthly_data|json_script:"management-monthly-data" }}
-    {{ management_asset_data|json_script:"management-asset-data" }}
-    {{ management_component_data|json_script:"management-component-data" }}
-    {{ management_severity_data|json_script:"management-severity-data" }}
-    {{ management_duration_data|json_script:"management-duration-data" }}
-    {% endif %}
-
-    {% if btype != "recurrence" %}
-    <!-- ALERTS -->
-<h3 class="fw-bold mb-3 alerts-title text-center">{% if btype == "extended" %}Extended breakdown entries{% else %}Repetitive breakdown entries{% endif %}</h3>
-<script>
-function sendBreakdownEmail() {
-    fetch("/customer/email_breakdown_alerts/", {
-        method: "POST",
-        headers: {
-            "X-CSRFToken": "{{ csrf_token }}"
-        }
-    })
-    .then(res => res.json())
-    .then(data => {
-        if (data.status === "success") {
-            alert("Email Sent Successfully!");
-        } else {
-            alert("Error: " + data.message);
-        }
-    });
-}
-</script>
-
-<div class="text-end mt-2 mb-2">
-    <button onclick="sendBreakdownEmail()" class="btn btn-success px-4 py-2">
-        <i class="fa fa-envelope"></i> Email These Breakdowns
-    </button>
-</div>
-
-<div class="table-responsive">
-    <table class="table table-hover table-striped align-middle bg-white">
-        <thead class="table-light">
-            {% if btype == "extended" %}
-            <tr>
-                <th>#</th>
-                <th>WTG / Asset</th>
-                <th>Provider</th>
-                <th>Component</th>
-                <th>Start date</th>
-                <th>End date</th>
-                <th>Duration (h)</th>
-                <th>Threshold (h)</th>
-                <th>Above threshold (h)</th>
-            </tr>
-            {% else %}
-            <tr>
-                <th>#</th>
-                <th>WTG / Asset</th>
-                <th>Provider</th>
-                <th>Breakdown details</th>
-                <th>Date</th>
-                <th>Previous occurrence</th>
-                <th>Gap (days)</th>
-                <th>Match score</th>
-                <th>Severity</th>
-            </tr>
-            {% endif %}
-        </thead>
-        <tbody>
-            {% for a in alerts %}
-            <tr>
-                <td>{{ forloop.counter0|add:alert_page_obj.start_index }}</td>
-                <td class="fw-semibold">{{ a.machine }}</td>
-                <td>{{ a.provider_label|default:"—" }}</td>
-                {% if btype == "extended" %}
-                <td>{{ a.component }}</td>
-                <td>{{ a.date }}</td>
-                <td>{{ a.end_date|default:a.date }}</td>
-                <td>{{ a.duration_hours|floatformat:1 }}</td>
-                <td>
-                    {% if a.threshold_mode == "duration" %}
-                    {{ a.threshold_hours|floatformat:1 }}
-                    {% else %}
-                    {{ a.p90_hours|floatformat:1 }}
-                    {% endif %}
-                </td>
-                <td>{{ a.excess_hours|floatformat:1 }}</td>
-                {% else %}
-                <td>
-                    {{ a.message }}
-                    {% if a.rds_code or a.system_name or a.subsystem_name or a.standard_component %}
-                    <div class="small text-muted">
-                        {% if a.rds_code %}{{ a.rds_code }}{% endif %}
-                        {% if a.system_name %} · {{ a.system_name }}{% endif %}
-                        {% if a.subsystem_name %} / {{ a.subsystem_name }}{% endif %}
-                        {% if a.standard_component %} - {{ a.standard_component }}{% endif %}
-                    </div>
-                    {% endif %}
-                </td>
-                <td>{{ a.date }}</td>
-                <td>{{ a.previous_date|default:"—" }}</td>
-                <td>{{ a.day_gap|default:"—" }}</td>
-                <td>{{ a.similarity|floatformat:2 }}</td>
-                <td>{{ a.severity }}</td>
-                {% endif %}
-            </tr>
-            {% empty %}
-            <tr>
-                <td colspan="9" class="text-center text-muted py-4">
-                    No breakdowns match the selected filters.
-                </td>
-            </tr>
             {% endfor %}
-        </tbody>
-    </table>
-</div>
-{% if alert_page_obj and alert_page_obj.paginator.count %}
-<p class="small text-muted text-center mt-3">
-    Showing {{ alert_page_obj.start_index }}&ndash;{{ alert_page_obj.end_index }}
-    of {{ alert_page_obj.paginator.count }} entries
-</p>
-{% endif %}
-{% if alert_page_obj and alert_page_obj.paginator.num_pages > 1 %}
-<nav class="mt-4" aria-label="Breakdown pages">
-    <ul class="pagination justify-content-center">
-        {% if alert_page_obj.has_previous %}
-        <li class="page-item">
-            <a class="page-link" href="?{% if alert_page_query %}{{ alert_page_query }}&{% endif %}alert_page={{ alert_page_obj.previous_page_number }}">Previous</a>
-        </li>
+        </div>
+        <p class="small text-muted mb-4">
+            <i class="fa-regular fa-circle-info me-1"></i>Each {% if energy_type == "solar" %}asset{% else %}WTG{% endif %} is counted once under its highest recurrence risk tier for the selected filters.
+        </p>
+
+        {% else %}
+        <!-- ============================
+             COMPACT SINGLE-ROW 6-CARD KPI DECK
+        ============================= -->
+        <section class="mb-4" aria-label="Key reliability metrics">
+            <div class="ba-kpi-grid">
+
+                <!-- 1. Repeat / Long Breakdowns -->
+                <article class="ba-kpi-card ba-accent-blue h-100">
+                    <div class="ba-kpi-top">
+                        <span class="ba-kpi-label" title="{% if btype == 'extended' %}Long Breakdowns{% elif btype == 'recurrence' %}Breakdowns Reviewed{% else %}Repeat Breakdowns{% endif %}">{% if btype == "extended" %}Long Events{% elif btype == "recurrence" %}Reviewed{% else %}Repeat Events{% endif %}</span>
+                        <div class="ba-kpi-icon ba-icon-blue" aria-hidden="true">
+                            <i class="fa-solid fa-bell"></i>
+                        </div>
+                    </div>
+                    <div class="ba-kpi-value" data-format-number>{{ total_alerts }}</div>
+                    <div class="ba-kpi-caption">Matching active filters</div>
+                </article>
+
+                <!-- 2. Avg Repeat Gap / Downtime Hours -->
+                <article class="ba-kpi-card ba-accent-rose h-100">
+                    <div class="ba-kpi-top">
+                        <span class="ba-kpi-label" title="{% if btype == 'extended' %}Recorded Downtime Hours{% else %}Average days between repeat breakdowns{% endif %}">
+                            {% if btype == "extended" %}Downtime{% elif btype == "recurrence" %}Critical Assets{% else %}Repeat Gap{% endif %}
+                        </span>
+                        <div class="ba-kpi-icon ba-icon-rose" aria-hidden="true">
+                            <i class="fa-solid fa-triangle-exclamation"></i>
+                        </div>
+                    </div>
+                    {% if btype == "extended" %}
+                        <div class="ba-kpi-value">{{ management_kpis.recorded_duration_hours|floatformat:1 }}<span class="ba-kpi-unit">hrs</span></div>
+                        <div class="ba-kpi-caption">Avg. {{ management_kpis.average_duration_hours|default_if_none:"N/A" }}h · {{ threshold_display }}</div>
+                    {% elif btype == "recurrence" %}
+                        <div class="ba-kpi-value" data-format-number>{{ risk_counts.CRITICAL_RECURRENCE|default:0 }}</div>
+                        <div class="ba-kpi-caption">Critical-risk assets</div>
+                    {% else %}
+                        <div class="ba-kpi-value">
+                            {{ management_kpis.average_repeat_gap_days|default_if_none:"N/A" }}{% if management_kpis.average_repeat_gap_days != None %}<span class="ba-kpi-unit">days</span>{% endif %}
+                        </div>
+                        <div class="ba-kpi-caption" title="Average days between repeat breakdowns">Avg. days between repeats</div>
+                    {% endif %}
+                </article>
+
+                <!-- 3. WTGs Affected -->
+                <article class="ba-kpi-card ba-accent-teal h-100">
+                    <div class="ba-kpi-top">
+                        <span class="ba-kpi-label">{% if energy_type == "solar" %}Assets Affected{% else %}WTGs Affected{% endif %}</span>
+                        <div class="ba-kpi-icon ba-icon-teal" aria-hidden="true">
+                            <i class="fa-solid fa-wind"></i>
+                        </div>
+                    </div>
+                    <div class="ba-kpi-value" data-format-number>{{ affected_wtgs }}</div>
+                    <div class="ba-kpi-caption">Unique {% if energy_type == "solar" %}assets{% else %}turbines{% endif %} affected</div>
+                </article>
+
+                <!-- 4. Most Repetitive WTG -->
+                <article class="ba-kpi-card ba-accent-violet h-100">
+                    <div class="ba-kpi-top">
+                        <span class="ba-kpi-label">Top {% if energy_type == "solar" %}Asset{% else %}WTG{% endif %}</span>
+                        <div class="ba-kpi-icon ba-icon-violet" aria-hidden="true">
+                            <i class="fa-solid fa-tower-broadcast"></i>
+                        </div>
+                    </div>
+                    {% if chart_data %}
+                        {% with chart_data|dictsort:"1" as sorted_wtgs %}
+                            {% with top=sorted_wtgs|last %}
+                                {% if most_repetitive_wtg %}
+                                    <div class="ba-kpi-value" title="{% if energy_type == 'solar' %}Asset{% else %}WTG{% endif %} {{ most_repetitive_wtg }}">{% if energy_type == "solar" %}Asset{% else %}WTG{% endif %} {{ most_repetitive_wtg }}</div>
+                                    <div class="ba-kpi-caption">
+                                        {% if btype == "extended" %}Long{% elif btype == "recurrence" %}Events{% else %}Repeats{% endif %}:
+                                        <strong class="text-dark" data-format-number>{{ most_repetitions }}</strong>
+                                    </div>
+                                {% else %}
+                                    <div class="ba-kpi-value">–</div>
+                                    <div class="ba-kpi-caption">{% if btype == "extended" %}No long outages{% else %}No repeats{% endif %}</div>
+                                {% endif %}
+                            {% endwith %}
+                        {% endwith %}
+                    {% else %}
+                        <div class="ba-kpi-value">0</div>
+                        <div class="ba-kpi-caption">{% if btype == "extended" %}No long outages{% else %}No repeats{% endif %}</div>
+                    {% endif %}
+                </article>
+
+                <!-- 5. MTTR -->
+                <article class="ba-kpi-card ba-accent-amber h-100">
+                    <div class="ba-kpi-top">
+                        <span class="ba-kpi-label" title="Mean Time to Repair (MTTR)">MTTR</span>
+                        <div class="ba-kpi-icon ba-icon-amber" aria-hidden="true">
+                            <i class="fa-solid fa-screwdriver-wrench"></i>
+                        </div>
+                    </div>
+                    <div class="ba-kpi-value">
+                        {{ management_kpis.mean_time_to_repair_hours|default_if_none:"N/A" }}{% if management_kpis.mean_time_to_repair_hours != None %}<span class="ba-kpi-unit">hrs</span>{% endif %}
+                    </div>
+                    <div class="ba-kpi-caption">Mean time to repair</div>
+                </article>
+
+                <!-- 6. MTBF -->
+                <article class="ba-kpi-card ba-accent-indigo h-100">
+                    <div class="ba-kpi-top">
+                        <span class="ba-kpi-label" title="Mean Time Between Failures (MTBF)">MTBF</span>
+                        <div class="ba-kpi-icon ba-icon-indigo" aria-hidden="true">
+                            <i class="fa-solid fa-clock-rotate-left"></i>
+                        </div>
+                    </div>
+                    <div class="ba-kpi-value">
+                        {{ management_kpis.mean_time_between_failures_days|default_if_none:"N/A" }}{% if management_kpis.mean_time_between_failures_days != None %}<span class="ba-kpi-unit">days</span>{% endif %}
+                    </div>
+                    <div class="ba-kpi-caption" title="Mean time between failures">Avg. time between failures</div>
+                </article>
+
+            </div>
+        </section>
         {% endif %}
-        <li class="page-item disabled">
-            <span class="page-link">Page {{ alert_page_obj.number }} of {{ alert_page_obj.paginator.num_pages }}</span>
-        </li>
-        {% if alert_page_obj.has_next %}
-        <li class="page-item">
-            <a class="page-link" href="?{% if alert_page_query %}{{ alert_page_query }}&{% endif %}alert_page={{ alert_page_obj.next_page_number }}">Next</a>
-        </li>
+
+        <!-- ============================
+             CHARTS SECTION
+        ============================= -->
+        {% if btype == "recurrence" %}
+        <section class="mb-4">
+            <div class="ba-section-header mb-3">
+                <div>
+                    <h2 class="ba-section-title mb-0">Risk distribution &amp; breakdown profile</h2>
+                    <p class="ba-section-subtitle mb-0">Visual overview of recurrence risk across turbines, providers &amp; components.</p>
+                </div>
+            </div>
+            <div class="row g-3 mb-3">
+                <div class="col-lg-5">
+                    <section class="ba-chart-card h-100">
+                        <div class="ba-chart-header ba-hdr-blue">
+                            <div class="ba-chart-header-left">
+                                <span class="ba-chart-icon ba-icon-blue"><i class="fa-solid fa-chart-pie"></i></span>
+                                <div>
+                                    <h5 class="ba-chart-title mb-0">Breakdown risk by {% if energy_type == "solar" %}asset{% else %}WTG{% endif %}</h5>
+                                    <small class="ba-chart-subtitle">Distribution across risk tiers</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="ba-chart-controls" id="riskTierControls">
+                            <div class="ba-mini-pills" role="group" aria-label="Filter risk tiers">
+                                <button type="button" class="ba-mini-pill is-active" data-tier="ALL">All</button>
+                                <button type="button" class="ba-mini-pill" data-tier="CRITICAL_RECURRENCE">Critical</button>
+                                <button type="button" class="ba-mini-pill" data-tier="HIGH_RECURRENCE_RISK">High</button>
+                                <button type="button" class="ba-mini-pill" data-tier="MODERATE_RECURRENCE">Moderate</button>
+                                <button type="button" class="ba-mini-pill" data-tier="NORMAL">Low</button>
+                            </div>
+                        </div>
+                        <div class="ba-chart-body" style="height:310px;">
+                            <canvas id="riskTierChart"></canvas>
+                        </div>
+                    </section>
+                </div>
+                <div class="col-lg-7">
+                    <section class="ba-chart-card h-100">
+                        <div class="ba-chart-header ba-hdr-indigo">
+                            <div class="ba-chart-header-left">
+                                <span class="ba-chart-icon ba-icon-indigo"><i class="fa-solid fa-industry"></i></span>
+                                <div>
+                                    <h5 class="ba-chart-title mb-0">Breakdown risk by provider</h5>
+                                    <small class="ba-chart-subtitle">Stacked risk breakdown by OEM / provider</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="ba-chart-controls">
+                            <div class="ba-mini-search">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                                <input type="text" id="riskGroupSearch" placeholder="Search provider...">
+                            </div>
+                            <select id="riskGroupSort" class="ba-mini-select" aria-label="Sort providers">
+                                <option value="total_desc">Total: High → Low</option>
+                                <option value="crit_desc">Critical: High → Low</option>
+                                <option value="name_asc">Name: A → Z</option>
+                            </select>
+                        </div>
+                        <div class="ba-chart-body" style="height:300px;">
+                            <canvas id="riskGroupChart"></canvas>
+                        </div>
+                        <div class="ba-chart-pager" id="riskGroupPager"></div>
+                    </section>
+                </div>
+            </div>
+            <div class="row g-3 mb-3">
+                <div class="col-lg-7">
+                    <section class="ba-chart-card h-100">
+                        <div class="ba-chart-header ba-hdr-rose">
+                            <div class="ba-chart-header-left">
+                                <span class="ba-chart-icon ba-icon-rose"><i class="fa-solid fa-triangle-exclamation"></i></span>
+                                <div>
+                                    <h5 class="ba-chart-title mb-0">Highest-risk {% if energy_type == "solar" %}assets{% else %}WTGs{% endif %}</h5>
+                                    <small class="ba-chart-subtitle">90-day breakdown counts through {{ recurrence_reference_date|default:"the latest available event" }}.</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="ba-chart-controls">
+                            <div class="ba-mini-search">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                                <input type="text" id="topWtgTableSearch" placeholder="Search WTG, site, component...">
+                            </div>
+                            <select id="topWtgTableRisk" class="ba-mini-select" aria-label="Filter risk level">
+                                <option value="">All Risk Levels</option>
+                                <option value="CRITICAL_RECURRENCE">Critical</option>
+                                <option value="HIGH_RECURRENCE_RISK">High</option>
+                                <option value="MODERATE_RECURRENCE">Moderate</option>
+                                <option value="NORMAL">Low</option>
+                            </select>
+                            <select id="topWtgTableSort" class="ba-mini-select" aria-label="Sort highest-risk list">
+                                <option value="desc">90d: High → Low</option>
+                                <option value="asc">90d: Low → High</option>
+                                <option value="name_asc">WTG: A → Z</option>
+                            </select>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table ba-table align-middle mb-0" id="topWtgTable">
+                                <thead>
+                                    <tr>
+                                        <th>{% if energy_type == "solar" %}Asset{% else %}WTG / Name{% endif %}</th>
+                                        <th>Site</th>
+                                        <th class="text-end">Breakdowns (90d)</th>
+                                        <th>Component at risk</th>
+                                        <th>Risk level</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for turbine in top_wtgs %}
+                                    <tr data-wtg="{{ turbine.wtg|lower }}" data-site="{{ turbine.site|lower }}" data-comp="{{ turbine.component|lower }}" data-count="{{ turbine.breakdowns_90d }}" data-tier="{{ turbine.risk_tier }}">
+                                        <td class="fw-semibold text-dark">{{ turbine.wtg }}</td>
+                                        <td>{{ turbine.site }}</td>
+                                        <td class="text-end fw-semibold ba-tabular">{{ turbine.breakdowns_90d }}</td>
+                                        <td>{{ turbine.component }}</td>
+                                        <td>
+                                            <span class="ba-sev-badge ba-risk-{{ turbine.risk_tier|lower }}">
+                                                {{ turbine.risk_tier|cut:"_RECURRENCE"|cut:"_RISK" }}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                    {% empty %}
+                                    <tr class="ba-empty-row"><td colspan="5" class="text-center text-muted py-4">No at-risk assets match these filters.</td></tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="ba-chart-pager" id="topWtgTablePager"></div>
+                    </section>
+                </div>
+                <div class="col-lg-5">
+                    <section class="ba-chart-card h-100">
+                        <div class="ba-chart-header ba-hdr-amber">
+                            <div class="ba-chart-header-left">
+                                <span class="ba-chart-icon ba-icon-amber"><i class="fa-solid fa-ranking-star"></i></span>
+                                <div>
+                                    <h5 class="ba-chart-title mb-0">Most breakdowns in the last 90 days</h5>
+                                    <small class="ba-chart-subtitle">Ranked by 90-day count</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="ba-chart-controls">
+                            <div class="ba-mini-search">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                                <input type="text" id="topWtgChartSearch" placeholder="Search site / WTG...">
+                            </div>
+                            <select id="topWtgChartRisk" class="ba-mini-select" aria-label="Filter tier">
+                                <option value="">All Tiers</option>
+                                <option value="CRITICAL_RECURRENCE">Critical</option>
+                                <option value="HIGH_RECURRENCE_RISK">High</option>
+                                <option value="MODERATE_RECURRENCE">Moderate</option>
+                                <option value="NORMAL">Low</option>
+                            </select>
+                            <select id="topWtgChartSort" class="ba-mini-select" aria-label="Sort top WTGs">
+                                <option value="desc">High → Low</option>
+                                <option value="asc">Low → High</option>
+                            </select>
+                        </div>
+                        <div class="ba-chart-body" style="height:440px;">
+                            <canvas id="topWtgChart"></canvas>
+                        </div>
+                        <div class="ba-chart-pager" id="topWtgChartPager"></div>
+                    </section>
+                </div>
+            </div>
+            <div class="row g-3">
+                <div class="col-lg-7">
+                    <section class="ba-chart-card h-100">
+                        <div class="ba-chart-header ba-hdr-teal">
+                            <div class="ba-chart-header-left">
+                                <span class="ba-chart-icon ba-icon-teal"><i class="fa-solid fa-gears"></i></span>
+                                <div>
+                                    <h5 class="ba-chart-title mb-0">Breakdowns by component and risk</h5>
+                                    <small class="ba-chart-subtitle">Number of affected WTGs for each component.</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="ba-chart-controls">
+                            <div class="ba-mini-search">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                                <input type="text" id="subsystemSearch" placeholder="Search component...">
+                            </div>
+                            <select id="subsystemSort" class="ba-mini-select" aria-label="Sort components">
+                                <option value="total_desc">Total: High → Low</option>
+                                <option value="crit_desc">Critical: High → Low</option>
+                                <option value="name_asc">Name: A → Z</option>
+                            </select>
+                        </div>
+                        <div class="ba-chart-body" style="height:340px;">
+                            <canvas id="subsystemRiskChart"></canvas>
+                        </div>
+                        <div class="ba-chart-pager" id="subsystemPager"></div>
+                    </section>
+                </div>
+                <div class="col-lg-5">
+                    <section class="ba-chart-card h-100">
+                        <div class="ba-chart-header ba-hdr-violet">
+                            <div class="ba-chart-header-left">
+                                <span class="ba-chart-icon ba-icon-violet"><i class="fa-solid fa-clock-rotate-left"></i></span>
+                                <div>
+                                    <h5 class="ba-chart-title mb-0">Breakdowns across time periods</h5>
+                                    <small class="ba-chart-subtitle">Recurrence window comparison</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="ba-chart-controls">
+                            <div class="ba-mini-search">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                                <input type="text" id="recProfileSearch" placeholder="Search period...">
+                            </div>
+                            <select id="recProfileSort" class="ba-mini-select" aria-label="Sort time periods">
+                                <option value="default">Default Order</option>
+                                <option value="desc">High → Low</option>
+                                <option value="asc">Low → High</option>
+                            </select>
+                        </div>
+                        <div class="ba-chart-body" style="height:340px;">
+                            <canvas id="recurrenceProfileChart"></canvas>
+                        </div>
+                        <div class="ba-chart-pager" id="recProfilePager"></div>
+                    </section>
+                </div>
+            </div>
+        </section>
+        {{ risk_cards|json_script:"risk-tier-data" }}
+        {{ risk_group_data|json_script:"risk-group-data" }}
+        {{ top_wtgs|json_script:"top-wtg-data" }}
+        {{ subsystem_risk_data|json_script:"subsystem-risk-data" }}
+        {{ recurrence_profile_data|json_script:"recurrence-profile-data" }}
+
+        {% else %}
+        <section class="management-overview mb-4">
+            <div class="ba-section-header mb-3">
+                <div>
+                    <h2 class="ba-section-title mb-0">Breakdown summary</h2>
+                    <p class="ba-section-subtitle mb-0">Charts reflect results for the currently selected filters.</p>
+                </div>
+                {% if btype == "extended" %}
+                <span class="ba-info-pill">
+                    <i class="fa-regular fa-circle-info"></i>
+                    Consecutive same-reason wind rows are combined; recorded hours are summed per episode.
+                </span>
+                {% elif total_alerts %}
+                <span class="ba-info-pill">
+                    <i class="fa-solid fa-database text-primary"></i>
+                    <strong data-format-number>{{ total_alerts }}</strong> events analyzed
+                </span>
+                {% endif %}
+            </div>
+
+            {% if total_alerts %}
+            <div class="row g-3">
+                <div class="col-xl-7">
+                    <section class="ba-chart-card h-100">
+                        <div class="ba-chart-header ba-hdr-blue">
+                            <div class="ba-chart-header-left">
+                                <span class="ba-chart-icon ba-icon-blue"><i class="fa-solid fa-chart-line"></i></span>
+                                <div>
+                                    <h3 class="ba-chart-title mb-0">Breakdowns by month</h3>
+                                    <small class="ba-chart-subtitle">Monthly frequency trend</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="ba-chart-controls">
+                            <select id="trendRangeFilter" class="ba-mini-select" aria-label="Month range">
+                                <option value="all">All Months</option>
+                                <option value="12">Last 12 Months</option>
+                                <option value="6">Last 6 Months</option>
+                            </select>
+                            <select id="trendSortFilter" class="ba-mini-select" aria-label="Sort months">
+                                <option value="default">Timeline Order</option>
+                                <option value="desc">High → Low</option>
+                                <option value="asc">Low → High</option>
+                            </select>
+                        </div>
+                        <div class="ba-chart-body" style="height:300px;">
+                            <canvas id="managementTrendChart"></canvas>
+                        </div>
+                        <div class="ba-chart-pager" id="trendPager"></div>
+                    </section>
+                </div>
+                <div class="col-xl-5">
+                    <section class="ba-chart-card h-100">
+                        <div class="ba-chart-header ba-hdr-indigo">
+                            <div class="ba-chart-header-left">
+                                <span class="ba-chart-icon ba-icon-indigo"><i class="fa-solid fa-fan"></i></span>
+                                <div>
+                                    <h3 class="ba-chart-title mb-0">WTGs with most {% if btype == "extended" %}downtime hours{% else %}repeat breakdowns{% endif %}</h3>
+                                    <small class="ba-chart-subtitle">Top contributing turbines</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="ba-chart-controls">
+                            <div class="ba-mini-search">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                                <input type="text" id="assetChartSearch" placeholder="Search WTG...">
+                            </div>
+                            <select id="assetChartSort" class="ba-mini-select" aria-label="Sort WTGs">
+                                <option value="desc">High → Low</option>
+                                <option value="asc">Low → High</option>
+                                <option value="name_asc">Name: A → Z</option>
+                            </select>
+                        </div>
+                        <div class="ba-chart-body" style="height:300px;">
+                            <canvas id="managementAssetChart"></canvas>
+                        </div>
+                        <div class="ba-chart-pager" id="assetPager"></div>
+                    </section>
+                </div>
+                <div class="col-xl-7">
+                    <section class="ba-chart-card h-100">
+                        <div class="ba-chart-header ba-hdr-teal">
+                            <div class="ba-chart-header-left">
+                                <span class="ba-chart-icon ba-icon-teal"><i class="fa-solid fa-gears"></i></span>
+                                <div>
+                                    <h3 class="ba-chart-title mb-0">Components with most {% if btype == "extended" %}downtime hours{% else %}repeat breakdowns{% endif %}</h3>
+                                    <small class="ba-chart-subtitle">Hover a bar to view occurrence dates</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="ba-chart-controls">
+                            <div class="ba-mini-search">
+                                <i class="fa-solid fa-magnifying-glass"></i>
+                                <input type="text" id="componentChartSearch" placeholder="Search component...">
+                            </div>
+                            <select id="componentChartSort" class="ba-mini-select" aria-label="Sort components">
+                                <option value="desc">High → Low</option>
+                                <option value="asc">Low → High</option>
+                                <option value="name_asc">Name: A → Z</option>
+                            </select>
+                        </div>
+                        <div class="ba-chart-body" style="height:300px;">
+                            <canvas id="managementComponentChart"></canvas>
+                        </div>
+                        <div class="ba-chart-pager" id="componentPager"></div>
+                    </section>
+                </div>
+                <div class="col-xl-5">
+                    <section class="ba-chart-card h-100">
+                        <div class="ba-chart-header ba-hdr-amber">
+                            <div class="ba-chart-header-left">
+                                <span class="ba-chart-icon ba-icon-amber"><i class="fa-solid fa-chart-pie"></i></span>
+                                <div>
+                                    <h3 class="ba-chart-title mb-0">{% if btype == "extended" %}Breakdowns by duration{% else %}Breakdowns by severity{% endif %}</h3>
+                                    <small class="ba-chart-subtitle">Share of total events</small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="ba-chart-controls">
+                            <select id="profileChartFilter" class="ba-mini-select" aria-label="Filter category">
+                                <option value="">All Categories</option>
+                            </select>
+                            <select id="profileChartSort" class="ba-mini-select" aria-label="Sort categories">
+                                <option value="default">Default Order</option>
+                                <option value="desc">High → Low</option>
+                                <option value="asc">Low → High</option>
+                            </select>
+                        </div>
+                        <div class="ba-chart-body" style="height:300px;">
+                            <canvas id="managementProfileChart"></canvas>
+                        </div>
+                    </section>
+                </div>
+            </div>
+            {% else %}
+            <div class="ba-empty-card">
+                <div class="ba-empty-icon"><i class="fa-solid fa-magnifying-glass"></i></div>
+                <h5 class="fw-semibold text-dark mb-1">No matching chart data</h5>
+                <p class="text-muted small mb-0">No breakdowns match the selected filters. Try widening the date range or resetting filters.</p>
+            </div>
+            {% endif %}
+        </section>
+        {{ management_monthly_data|json_script:"management-monthly-data" }}
+        {{ management_asset_data|json_script:"management-asset-data" }}
+        {{ management_component_data|json_script:"management-component-data" }}
+        {{ management_severity_data|json_script:"management-severity-data" }}
+        {{ management_duration_data|json_script:"management-duration-data" }}
         {% endif %}
-    </ul>
-</nav>
-{% endif %}
+
+        {% if btype != "recurrence" %}
+        <!-- ============================
+             ENTRIES TABLE CARD
+        ============================= -->
+        <script>
+        function sendBreakdownEmail() {
+            fetch("/customer/email_breakdown_alerts/", {
+                method: "POST",
+                headers: {
+                    "X-CSRFToken": "{{ csrf_token }}"
+                }
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.status === "success") {
+                    alert("Email Sent Successfully!");
+                } else {
+                    alert("Error: " + data.message);
+                }
+            });
+        }
+        </script>
+
+        <section class="ba-table-card mb-4">
+            <div class="ba-table-card-header">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="ba-chart-icon ba-icon-violet"><i class="fa-solid fa-table-list"></i></span>
+                    <div>
+                        <h3 class="ba-chart-title mb-0 alerts-title">{% if btype == "extended" %}Extended breakdown entries{% else %}Repetitive breakdown entries{% endif %}</h3>
+                        <small class="ba-chart-subtitle">
+                            {% if alert_page_obj and alert_page_obj.paginator.count %}
+                                Showing {{ alert_page_obj.start_index }}&ndash;{{ alert_page_obj.end_index }} of {{ alert_page_obj.paginator.count }} entries
+                            {% else %}
+                                Detailed event log for active filters
+                            {% endif %}
+                        </small>
+                    </div>
+                </div>
+                <button type="button" onclick="sendBreakdownEmail()" class="ba-email-btn">
+                    <i class="fa-solid fa-envelope"></i> Email These Breakdowns
+                </button>
+            </div>
+
+            <div class="ba-chart-controls">
+                <div class="ba-mini-search" style="max-width:300px;">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <input type="text" id="entriesTableSearch" placeholder="Search current page (WTG, provider, details, date)...">
+                </div>
+                {% if btype != "extended" %}
+                <select id="entriesTableSeverity" class="ba-mini-select" aria-label="Filter severity on current page">
+                    <option value="">All Severities</option>
+                    <option value="critical">Critical</option>
+                    <option value="high">High</option>
+                    <option value="medium">Medium</option>
+                    <option value="low">Low</option>
+                </select>
+                {% endif %}
+                <span class="ba-mini-count" id="entriesFilterCount" style="display:none;"></span>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table ba-table align-middle mb-0" id="entriesTable">
+                    <thead>
+                        {% if btype == "extended" %}
+                        <tr>
+                            <th>#</th>
+                            <th>WTG / Asset</th>
+                            <th>Provider</th>
+                            <th>Component</th>
+                            <th>Start Date</th>
+                            <th>End Date</th>
+                            <th class="text-end">Duration (h)</th>
+                            <th class="text-end">Threshold (h)</th>
+                            <th class="text-end">Above Threshold (h)</th>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <th>#</th>
+                            <th>WTG / Asset</th>
+                            <th>Provider</th>
+                            <th>Breakdown Details</th>
+                            <th>Date</th>
+                            <th>Previous Occurrence</th>
+                            <th class="text-end">Gap (days)</th>
+                            <th class="text-end">Match Score</th>
+                            <th>Severity</th>
+                        </tr>
+                        {% endif %}
+                    </thead>
+                    <tbody>
+                        {% for a in alerts %}
+                        <tr>
+                            <td class="text-muted ba-tabular">{{ forloop.counter0|add:alert_page_obj.start_index }}</td>
+                            <td class="fw-semibold text-dark text-nowrap">{{ a.machine }}</td>
+                            <td class="text-nowrap">{{ a.provider_label|default:"—" }}</td>
+                            {% if btype == "extended" %}
+                            <td>{{ a.component }}</td>
+                            <td class="text-nowrap ba-tabular">{{ a.date }}</td>
+                            <td class="text-nowrap ba-tabular">{{ a.end_date|default:a.date }}</td>
+                            <td class="text-end fw-semibold ba-tabular">{{ a.duration_hours|floatformat:1 }}</td>
+                            <td class="text-end ba-tabular">
+                                {% if a.threshold_mode == "duration" %}
+                                {{ a.threshold_hours|floatformat:1 }}
+                                {% else %}
+                                {{ a.p90_hours|floatformat:1 }}
+                                {% endif %}
+                            </td>
+                            <td class="text-end fw-semibold text-danger ba-tabular">{{ a.excess_hours|floatformat:1 }}</td>
+                            {% else %}
+                            <td>
+                                <div class="text-dark">{{ a.message }}</div>
+                                {% if a.rds_code or a.system_name or a.subsystem_name or a.standard_component %}
+                                <div class="small text-muted mt-1">
+                                    {% if a.rds_code %}<span class="ba-code-chip">{{ a.rds_code }}</span>{% endif %}
+                                    {% if a.system_name %} {{ a.system_name }}{% endif %}
+                                    {% if a.subsystem_name %} / {{ a.subsystem_name }}{% endif %}
+                                    {% if a.standard_component %} &ndash; {{ a.standard_component }}{% endif %}
+                                </div>
+                                {% endif %}
+                            </td>
+                            <td class="text-nowrap ba-tabular">{{ a.date }}</td>
+                            <td class="text-nowrap ba-tabular text-muted">{{ a.previous_date|default:"—" }}</td>
+                            <td class="text-end ba-tabular">{{ a.day_gap|default:"—" }}</td>
+                            <td class="text-end ba-tabular fw-medium">{{ a.similarity|floatformat:2 }}</td>
+                            <td>
+                                <span class="ba-sev-badge sev-{{ a.severity|lower }}">{{ a.severity }}</span>
+                            </td>
+                            {% endif %}
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="9" class="text-center text-muted py-5">
+                                <i class="fa-regular fa-folder-open d-block fs-3 mb-2 opacity-50"></i>
+                                No breakdowns match the selected filters.
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if alert_page_obj and alert_page_obj.paginator.count %}
+            <div class="ba-table-card-footer">
+                <span class="small text-muted">
+                    Showing <strong class="text-dark">{{ alert_page_obj.start_index }}&ndash;{{ alert_page_obj.end_index }}</strong>
+                    of <strong class="text-dark">{{ alert_page_obj.paginator.count }}</strong> entries
+                </span>
+                {% if alert_page_obj.paginator.num_pages > 1 %}
+                <nav aria-label="Breakdown pages">
+                    <ul class="pagination pagination-sm ba-pagination mb-0">
+                        {% if alert_page_obj.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?{% if alert_page_query %}{{ alert_page_query }}&{% endif %}alert_page={{ alert_page_obj.previous_page_number }}">
+                                <i class="fa-solid fa-chevron-left me-1"></i> Previous
+                            </a>
+                        </li>
+                        {% endif %}
+                        <li class="page-item disabled">
+                            <span class="page-link">Page {{ alert_page_obj.number }} of {{ alert_page_obj.paginator.num_pages }}</span>
+                        </li>
+                        {% if alert_page_obj.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?{% if alert_page_query %}{{ alert_page_query }}&{% endif %}alert_page={{ alert_page_obj.next_page_number }}">
+                                Next <i class="fa-solid fa-chevron-right ms-1"></i>
+                            </a>
+                        </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+                {% endif %}
+            </div>
+            {% endif %}
+        </section>
+        {% endif %}
+
     {% endif %}
-
-
 </div>
 
-<!-- ENHANCED STYLING -->
+<!-- ============================
+     MODERN SCOPED STYLING
+============================= -->
 <style>
-    /* Add Inter font */
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
-
     body {
-        background-color: #f8f9fa;
+        background: linear-gradient(180deg, #fcfdff 0%, #f7f9ff 50%, #fbf9ff 100%);
+        background-attachment: fixed;
     }
 
-    /* --- Animations --- */
-    @keyframes fadeInDown {
-        from { opacity: 0; transform: translateY(-15px); }
+    .ba-page-wrap {
+        font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #1e293b;
+        padding: 78px 24px 36px 24px;
+    }
+
+    .ba-tabular {
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* --- Subtle entrance animation --- */
+    @keyframes baFadeUp {
+        from { opacity: 0; transform: translateY(12px); }
         to   { opacity: 1; transform: translateY(0); }
     }
 
-    @keyframes slideInUp {
-        from { opacity: 0; transform: translateY(20px); }
-        to   { opacity: 1; transform: translateY(0); }
-    }
-    
-    @keyframes pulse {
-        0% { box-shadow: 0 0 0 0 rgba(0, 0, 0, 0.3); }
-        70% { box-shadow: 0 0 0 10px rgba(0, 0, 0, 0); }
-        100% { box-shadow: 0 0 0 0 rgba(0, 0, 0, 0); }
-    }
-    /* Apply Animations */
-    .page-title { animation: fadeInDown 0.6s ease-out; }
-    .page-subtitle { animation: fadeInDown 0.8s ease-out; }
-    .filter-form .filter-item { animation: fadeInDown 1.0s ease-out both; }
-    .kpi-card { animation: slideInUp 0.8s ease-out both; }
-    .chart-card { animation: slideInUp 0.9s ease-out both; }
-    .alerts-title { animation: slideInUp 1.0s ease-out both;text-align: center !important; }
-    /* Staggered animation delays for filters */
-    .filter-item:nth-child(1) { animation-delay: 0.1s; }
-    .filter-item:nth-child(2) { animation-delay: 0.2s; }
-    .filter-item:nth-child(3) { animation-delay: 0.3s; }
-    .filter-item:nth-child(4) { animation-delay: 0.4s; }
-    .filter-item:nth-child(5) { animation-delay: 0.5s; }
-    .filter-item:nth-child(6) { animation-delay: 0.6s; }
-/* ---------------------------
-   Modern Filter UI Styling
-----------------------------*/
-
-/* FILTER CONTAINER */
-.filter-wrapper {
-    background: #ffffff;
-    border-radius: 14px;
-    padding: 18px 22px;
-    border: 1px solid #e3e8ef;
-    box-shadow: 0px 4px 15px rgba(0,0,0,0.05);
-}
-
-/* LABELS */
-.filter-label {
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: #2c3e50;
-    margin-bottom: 4px;
-    display: block;
-}
-
-/* FIELDS (All Same Size) */
-.filter-field {
-    width: 100%;
-    height: 42px;
-    border: 1px solid #cdd6e1;
-    border-radius: 10px;
-    padding: 8px 12px;
-    background: #fdfdfd;
-    font-size: 0.9rem;
-    transition: 0.25s ease;
-}
-
-/* Hover + Focus */
-.filter-field:hover {
-    border-color: #4ea8de;
-}
-
-.filter-field:focus {
-    outline: none;
-    border-color: #4ea8de;
-    box-shadow: 0 0 0 3px rgba(78, 168, 222, 0.25);
-}
-
-/* Small Screen */
-@media (max-width: 768px) {
-    .filter-wrapper {
-        padding: 14px 16px;
-    }
-    .filter-field {
-        height: 40px;
-    }
-}
-
-
-    /* Staggered animation delays for KPIs */
-    .col-md-3:nth-child(1) .kpi-card { animation-delay: 0.2s; }
-    .col-md-3:nth-child(2) .kpi-card { animation-delay: 0.3s; }
-    .col-md-3:nth-child(3) .kpi-card { animation-delay: 0.4s; }
-    .col-md-3:nth-child(4) .kpi-card { animation-delay: 0.5s; }
-    
-    /* Staggered animation delays for Alerts */
-    .alert-item:nth-child(1) { animation-delay: 0.3s; }
-    .alert-item:nth-child(2) { animation-delay: 0.4s; }
-    .alert-item:nth-child(3) { animation-delay: 0.5s; }
-    /* Add more if needed */
-    .alert-item:nth-child(4) { animation-delay: 0.6s; }
-    .alert-item:nth-child(5) { animation-delay: 0.7s; }
-    .alert-item:nth-child(6) { animation-delay: 0.8s; }
-
-
-    /* --- Modernized Components --- */
-
-    /* Form Controls */
-    .form-select, .form-control {
-        border-radius: 0.5rem; /* 8px */
-        transition: all 0.3s ease;
-        border-color: #dee2e6;
-    }
-    .form-select:focus, .form-control:focus {
-        border-color: #4ea8de;
-        box-shadow: 0 0 0 3px rgba(78, 168, 222, 0.25);
-    }
-    .btn {
-        border-radius: 0.5rem; /* 8px */
-    }
-
-    /* KPI Cards - Subtle lift */
-  /* --- MICRO / EXTRA-SMALL KPI CARDS --- */
-.kpi-card {
-    background: #ffffff;
-    padding: 8px 10px;
-    border-radius: 10px;
-    text-align: center;
-    min-height: 65px;                     /* SUPER COMPACT */
-    box-shadow: 0 2px 6px rgba(0,0,0,0.05);
-    border: 1px solid #eef2f7;
-    transition: 0.2s ease;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-}
-
-.kpi-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
-}
-
-/* -------- MICRO ICON -------- */
-.icon-wrapper {
-    width: 22px;
-    height: 22px;
-    font-size: 5px;                      /* smaller icon size */
-    border-radius: 50%;
-    margin: 0 auto 6px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.icon-wrapper.blue   { background:#4ea8de; }
-.icon-wrapper.red    { background:#e63946; }
-.icon-wrapper.green  { background:#2a9d8f; }
-.icon-wrapper.purple { background:#6a4c93; }
-
-/* -------- MICRO NUMBER -------- */
-.kpi-card h3 {
-    font-size: 1rem;                      /* number small */
-    font-weight: 700;
-    margin-bottom: 2px;
-    color: #2c3e50;
-}
-
-/* -------- MICRO LABEL -------- */
-.kpi-card p {
-    font-size: 0.7rem;                    /* small label */
-    margin: 0;
-    color: #6c757d;
-}
-
-
-    /* Icons */
-    .icon-wrapper {
-        width: 60px; height: 60px;
-        display: flex; align-items: center; justify-content: center;
-        border-radius: 50%; /* Make it circular */
-        font-size: 22px;
-        margin: auto auto 16px;
-        color: #fff;
-        animation: pulse 2s infinite;
-        box-shadow: 0 0 0 0 rgba(0,0,0,0.1);
-    }
-    .icon-wrapper.blue   { background: #4ea8de; animation-name: pulse-blue; }
-    .icon-wrapper.red    { background: #e63946; animation-name: pulse-red; }
-    .icon-wrapper.green  { background: #2a9d8f; animation-name: pulse-green; }
-    .icon-wrapper.purple { background: #6a4c93; animation-name: pulse-purple; }
-
-    /* Pulsing keyframes for icons */
-    @keyframes pulse-blue   { 0% { box-shadow: 0 0 0 0 rgba(78, 168, 222, 0.7); } 70% { box-shadow: 0 0 0 10px rgba(78, 168, 222, 0); } 100% { box-shadow: 0 0 0 0 rgba(78, 168, 222, 0); } }
-    @keyframes pulse-red    { 0% { box-shadow: 0 0 0 0 rgba(230, 57, 70, 0.7); } 70% { box-shadow: 0 0 0 10px rgba(230, 57, 70, 0); } 100% { box-shadow: 0 0 0 0 rgba(230, 57, 70, 0); } }
-    @keyframes pulse-green  { 0% { box-shadow: 0 0 0 0 rgba(42, 157, 143, 0.7); } 70% { box-shadow: 0 0 0 10px rgba(42, 157, 143, 0); } 100% { box-shadow: 0 0 0 0 rgba(42, 157, 143, 0); } }
-    @keyframes pulse-purple { 0% { box-shadow: 0 0 0 0 rgba(106, 76, 147, 0.7); } 70% { box-shadow: 0 0 0 10px rgba(106, 76, 147, 0); } 100% { box-shadow: 0 0 0 0 rgba(106, 76, 147, 0); } }
-
-    /* Alert Cards - Clean hover */
-    .alert-card {
-        background: #fff;
-        padding: 18px 22px;
-        border-radius: 14px;
-        transition: all 0.25s ease;
-        border-left: 5px solid #eef2f7; /* Default border */
-    }
-    .alert-card:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 8px 20px rgba(0,0,0,0.07);
-    }
-    
-    /* Severity-based borders for Alert Cards */
-    .alert-card.sev-critical { border-left-color: #e63946; }
-    .alert-card.sev-high    { border-left-color: #ff6b35; }
-    .alert-card.sev-medium  { border-left-color: #ffba08; }
-    .alert-card.sev-low     { border-left-color: #90be6d; }
-
-    /* Severity Badges */
-    .sev-badge {
-        padding: 5px 12px;
-        border-radius: 20px; /* Pill shape */
-        font-size: 11px;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.5px;
-    }
-    .sev-critical { background-color: rgba(230, 57, 70, 0.1); color:#e63946; }
-    .sev-high     { background-color: rgba(255, 107, 53, 0.1); color:#ff6b35; }
-    .sev-medium   { background-color: rgba(255, 186, 8, 0.15); color:#ffba08; }
-    .sev-low      { background-color: rgba(144, 190, 109, 0.15); color:#90be6d; }
-
-    /* Alert Footer */
-    .alert-footer {
-        display:flex;
-        justify-content:space-between;
-        font-size: 13px;
-        color:#6c757d;
-        border-top: 1px solid #eef2f7;
-        padding-top: 12px;
-        margin-top: 12px;
-    }
-    .alert-card .alert-footer { margin-top: 16px; }
-
-    .risk-tier-card {
-        height: 100%;
-        min-height: 170px;
-        padding: 22px 18px;
-        border: 1px solid transparent;
+    /* --- Filter Card & Aligned Grid (Light Pastel) --- */
+    .ba-filter-card {
+        background: linear-gradient(135deg, #ffffff 0%, #f7f9ff 60%, #fcf8ff 100%);
+        border: 1px solid #dbeafe;
         border-radius: 16px;
-        background: #fff;
-        box-shadow: 0 4px 16px rgba(0,0,0,.06);
+        padding: 16px 20px 18px 20px;
+        box-shadow: 0 8px 26px -10px rgba(79, 70, 229, 0.12), 0 2px 6px rgba(15, 23, 42, 0.03);
+        animation: baFadeUp 0.4s ease-out;
+    }
+
+    .ba-filter-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-bottom: 13px;
+        margin-bottom: 14px;
+        border-bottom: 1px solid #e0e7ff;
+    }
+
+    .ba-filter-heading {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .ba-filter-heading-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(135deg, #e0e7ff 0%, #dbeafe 100%);
+        color: #4338ca;
+        font-size: 0.9rem;
+        flex: 0 0 34px;
+        box-shadow: 0 2px 6px rgba(79, 70, 229, 0.14);
+    }
+
+    .ba-filter-title {
+        display: block;
+        font-size: 0.9rem;
+        font-weight: 700;
+        color: #0f172a;
+        line-height: 1.25;
+    }
+
+    .ba-filter-hint {
+        display: block;
+        font-size: 0.76rem;
+        color: #64748b;
+        line-height: 1.3;
+    }
+
+    .ba-filter-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .ba-filter-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        align-items: stretch;
+    }
+
+    .ba-filter-grid-recurrence {
+        grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    }
+
+    /* Turn each filter pill into a crisp stacked label+control field */
+    .ba-filter-grid .analysis-filter-pill {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: center;
+        gap: 4px;
+        min-height: 60px;
+        padding: 9px 12px;
+        border-radius: 11px;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        white-space: normal;
+        min-width: 0;
+    }
+
+    .ba-filter-grid .analysis-filter-pill > i:first-child {
+        position: absolute;
+        top: 11px;
+        left: 12px;
+        font-size: 0.74rem;
+        opacity: 0.9;
+    }
+
+    .ba-filter-grid .analysis-filter-pill label {
+        font-size: 0.68rem;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: #64748b;
+        padding-left: 18px;
+        line-height: 1.2;
+        margin: 0;
+    }
+
+    .ba-filter-grid .analysis-filter-control {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        height: 24px;
+        line-height: 24px;
+        font-size: 0.87rem;
+        font-weight: 600;
+        color: #0f172a;
+        padding: 0;
+        background: transparent;
+    }
+
+    .ba-filter-grid .ba-field-date {
+        grid-column: span 2;
+    }
+
+    .ba-filter-grid .analysis-filter-date-values {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+    }
+
+    .ba-filter-grid .analysis-filter-date {
+        width: 100%;
+        max-width: 100%;
+        font-size: 0.84rem;
+        font-weight: 600;
+    }
+
+    .ba-filter-grid .analysis-filter-date-separator {
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: #94a3b8;
+        text-transform: lowercase;
+    }
+
+    /* --- Compact Single-Row Pastel KPI Grid --- */
+    .ba-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 10px;
+        align-items: stretch;
+    }
+
+    .ba-kpi-card {
+        position: relative;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 12px 13px;
+        box-shadow: 0 6px 16px -8px rgba(15, 23, 42, 0.1), 0 1px 2px rgba(15, 23, 42, 0.03);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        min-width: 0;
+        transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+        animation: baFadeUp 0.45s ease-out both;
+    }
+
+    .ba-kpi-card::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 3.5px;
+        background: #cbd5e1;
+    }
+
+    .ba-kpi-card:hover {
+        transform: translateY(-3px);
+    }
+
+    .ba-accent-blue {
+        background: linear-gradient(145deg, #f7fbff 0%, #eef5ff 100%);
+        border-color: #d6e7ff;
+    }
+    .ba-accent-blue::before { background: linear-gradient(90deg, #93c5fd, #60a5fa); }
+    .ba-accent-blue:hover { box-shadow: 0 10px 22px -10px rgba(96, 165, 250, 0.28); border-color: #bfdbfe; }
+
+    .ba-accent-rose {
+        background: linear-gradient(145deg, #fff9fa 0%, #fff0f2 100%);
+        border-color: #ffe0e5;
+    }
+    .ba-accent-rose::before { background: linear-gradient(90deg, #fda4af, #fb7185); }
+    .ba-accent-rose:hover { box-shadow: 0 10px 22px -10px rgba(251, 113, 133, 0.25); border-color: #fecdd3; }
+
+    .ba-accent-teal {
+        background: linear-gradient(145deg, #f5fefa 0%, #e9faf5 100%);
+        border-color: #c6f3e8;
+    }
+    .ba-accent-teal::before { background: linear-gradient(90deg, #6ee7b7, #2dd4bf); }
+    .ba-accent-teal:hover { box-shadow: 0 10px 22px -10px rgba(45, 212, 191, 0.26); border-color: #99f6e4; }
+
+    .ba-accent-violet {
+        background: linear-gradient(145deg, #fbf9ff 0%, #f3efff 100%);
+        border-color: #e6ddff;
+    }
+    .ba-accent-violet::before { background: linear-gradient(90deg, #c4b5fd, #a78bfa); }
+    .ba-accent-violet:hover { box-shadow: 0 10px 22px -10px rgba(167, 139, 250, 0.26); border-color: #ddd6fe; }
+
+    .ba-accent-amber {
+        background: linear-gradient(145deg, #fffdf5 0%, #fff7df 100%);
+        border-color: #fcebb8;
+    }
+    .ba-accent-amber::before { background: linear-gradient(90deg, #fde68a, #fbbf24); }
+    .ba-accent-amber:hover { box-shadow: 0 10px 22px -10px rgba(251, 191, 36, 0.26); border-color: #fde68a; }
+
+    .ba-accent-indigo {
+        background: linear-gradient(145deg, #f8f9ff 0%, #eef0ff 100%);
+        border-color: #d9e0ff;
+    }
+    .ba-accent-indigo::before { background: linear-gradient(90deg, #a5b4fc, #818cf8); }
+    .ba-accent-indigo:hover { box-shadow: 0 10px 22px -10px rgba(129, 140, 248, 0.26); border-color: #c7d2fe; }
+
+    .ba-kpi-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-bottom: 8px;
+        min-width: 0;
+    }
+
+    .ba-kpi-label {
+        font-size: 0.62rem;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        color: #475569;
+        line-height: 1.25;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .ba-kpi-icon {
+        width: 28px;
+        height: 28px;
+        border-radius: 9px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.78rem;
+        flex: 0 0 28px;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    .ba-icon-blue   { background: #e8f2ff; color: #3b82f6; }
+    .ba-icon-rose   { background: #ffecef; color: #f43f5e; }
+    .ba-icon-teal   { background: #e4faf3; color: #14b8a6; }
+    .ba-icon-violet { background: #f1ebff; color: #8b5cf6; }
+    .ba-icon-amber  { background: #fff4d6; color: #d97706; }
+    .ba-icon-indigo { background: #ebeeff; color: #6366f1; }
+
+    .ba-kpi-value {
+        font-size: clamp(1.04rem, 1.32vw, 1.3rem);
+        font-weight: 800;
+        color: #0f172a;
+        line-height: 1.18;
+        letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums;
+        margin-bottom: 4px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .ba-kpi-unit {
+        font-size: 0.74rem;
+        font-weight: 600;
+        color: #475569;
+        margin-left: 3px;
+    }
+
+    .ba-kpi-caption {
+        font-size: 0.67rem;
+        color: #475569;
+        line-height: 1.3;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Risk Tier Card Variants (Pastel) */
+    .risk-tier-card.risk-critical { background: linear-gradient(145deg, #fff5f5 0%, #fee2e2 100%); border-color: #fecaca; }
+    .risk-tier-card.risk-high     { background: linear-gradient(145deg, #fff7ed 0%, #ffedd5 100%); border-color: #fed7aa; }
+    .risk-tier-card.risk-moderate { background: linear-gradient(145deg, #fffbeb 0%, #fef3c7 100%); border-color: #fde68a; }
+    .risk-tier-card.risk-normal   { background: linear-gradient(145deg, #ecfdf5 0%, #d1fae5 100%); border-color: #a7f3d0; }
+
+    .risk-tier-card.risk-critical::before { background: linear-gradient(90deg, #f87171, #dc2626); }
+    .risk-tier-card.risk-high::before     { background: linear-gradient(90deg, #fb923c, #ea580c); }
+    .risk-tier-card.risk-moderate::before { background: linear-gradient(90deg, #fbbf24, #d97706); }
+    .risk-tier-card.risk-normal::before   { background: linear-gradient(90deg, #34d399, #059669); }
+
+    .risk-icon-critical { background: #fee2e2; color: #dc2626; }
+    .risk-icon-high     { background: #ffedd5; color: #ea580c; }
+    .risk-icon-moderate { background: #fef3c7; color: #d97706; }
+    .risk-icon-normal   { background: #d1fae5; color: #059669; }
+
+    /* --- Section Header --- */
+    .ba-section-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .ba-section-title {
+        font-size: 1.18rem;
+        font-weight: 800;
+        letter-spacing: -0.015em;
+        color: #0f172a;
+    }
+
+    .ba-section-subtitle {
+        font-size: 0.84rem;
+        color: #64748b;
+    }
+
+    .ba-info-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 6px 13px;
+        border-radius: 999px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        font-size: 0.78rem;
+        font-weight: 500;
+        color: #475569;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+
+    /* --- Chart Cards (Pastel Header + Strong Presence) --- */
+    .ba-chart-card {
+        background: #ffffff;
+        border: 1px solid #dbe4f0;
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow: 0 10px 30px -10px rgba(30, 58, 138, 0.12), 0 2px 6px rgba(15, 23, 42, 0.03);
+        display: flex;
+        flex-direction: column;
+        transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+        animation: baFadeUp 0.5s ease-out both;
+    }
+
+    .ba-chart-card:hover {
+        transform: translateY(-3px);
+        border-color: #93c5fd;
+        box-shadow: 0 18px 36px -12px rgba(37, 99, 235, 0.2), 0 4px 10px rgba(15, 23, 42, 0.04);
+    }
+
+    .ba-chart-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 13px 18px;
+        background: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    .ba-hdr-blue   { background: linear-gradient(90deg, #eff6ff 0%, #f8fbff 100%); border-bottom-color: #dbeafe; }
+    .ba-hdr-indigo { background: linear-gradient(90deg, #eef2ff 0%, #f8f9ff 100%); border-bottom-color: #e0e7ff; }
+    .ba-hdr-teal   { background: linear-gradient(90deg, #f0fdfa 0%, #f7fefc 100%); border-bottom-color: #ccfbf1; }
+    .ba-hdr-amber  { background: linear-gradient(90deg, #fffbeb 0%, #fffdf5 100%); border-bottom-color: #fef3c7; }
+    .ba-hdr-rose   { background: linear-gradient(90deg, #fff1f2 0%, #fff8f9 100%); border-bottom-color: #ffe4e6; }
+    .ba-hdr-violet { background: linear-gradient(90deg, #f5f3ff 0%, #faf9ff 100%); border-bottom-color: #ede9fe; }
+
+    .ba-chart-header-left {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        min-width: 0;
+    }
+
+    .ba-chart-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.88rem;
+        flex: 0 0 34px;
+    }
+
+    .ba-chart-title {
+        font-size: 0.94rem;
+        font-weight: 700;
+        color: #0f172a;
+        line-height: 1.25;
+    }
+
+    .ba-chart-subtitle {
+        display: block;
+        font-size: 0.74rem;
+        color: #64748b;
+        line-height: 1.25;
+    }
+
+    .ba-chart-body {
+        padding: 16px 18px 18px 18px;
+        position: relative;
+        flex: 1 1 auto;
+    }
+
+    /* --- Pastel Chart Controls Strip & Pagination --- */
+    .ba-chart-controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 16px;
+        background: #fafbff;
+        border-bottom: 1px solid #eef2ff;
+    }
+
+    .ba-mini-search {
+        position: relative;
+        flex: 1 1 140px;
+        max-width: 230px;
+        min-width: 120px;
+    }
+
+    .ba-mini-search > i {
+        position: absolute;
+        left: 9px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #94a3b8;
+        font-size: 0.72rem;
+        pointer-events: none;
+    }
+
+    .ba-mini-search input {
+        width: 100%;
+        height: 30px;
+        padding: 0 10px 0 27px;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        background: #ffffff;
+        color: #1e293b;
+        font-size: 0.76rem;
+        font-weight: 500;
+        outline: none;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .ba-mini-search input:focus {
+        border-color: #93c5fd;
+        box-shadow: 0 0 0 3px rgba(147, 197, 253, 0.22);
+    }
+
+    .ba-mini-select {
+        height: 30px;
+        padding: 0 24px 0 9px;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        background: #ffffff;
+        color: #334155;
+        font-size: 0.75rem;
+        font-weight: 600;
+        outline: none;
+        cursor: pointer;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .ba-mini-select:focus {
+        border-color: #93c5fd;
+        box-shadow: 0 0 0 3px rgba(147, 197, 253, 0.22);
+    }
+
+    .ba-mini-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+    }
+
+    .ba-mini-pill {
+        height: 26px;
+        padding: 0 10px;
+        border: 1px solid #e2e8f0;
+        border-radius: 999px;
+        background: #ffffff;
+        color: #475569;
+        font-size: 0.72rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.14s ease;
+    }
+
+    .ba-mini-pill:hover {
+        border-color: #bfdbfe;
+        background: #eff6ff;
+        color: #1d4ed8;
+    }
+
+    .ba-mini-pill.is-active {
+        border-color: #93c5fd;
+        background: #dbeafe;
+        color: #1d4ed8;
+        box-shadow: 0 1px 4px rgba(59, 130, 246, 0.18);
+    }
+
+    .ba-mini-count {
+        margin-left: auto;
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: #eff6ff;
+        border: 1px solid #dbeafe;
+        color: #1d4ed8;
+        font-size: 0.72rem;
+        font-weight: 600;
+    }
+
+    .ba-chart-pager {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 9px 16px;
+        background: #f8faff;
+        border-top: 1px solid #eef2ff;
+        font-size: 0.74rem;
+        color: #64748b;
+    }
+
+    .ba-pager-left {
+        display: inline-flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .ba-pager-info {
+        padding: 2px 8px;
+        border-radius: 6px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        color: #334155;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .ba-pager-btns {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+    }
+
+    .ba-page-btn {
+        min-width: 26px;
+        height: 26px;
+        padding: 0 7px;
+        border: 1px solid #e2e8f0;
+        border-radius: 7px;
+        background: #ffffff;
+        color: #334155;
+        font-size: 0.73rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.14s ease;
+    }
+
+    .ba-page-btn:hover:not(:disabled):not(.is-active) {
+        background: #eff6ff;
+        border-color: #bfdbfe;
+        color: #1d4ed8;
+    }
+
+    .ba-page-btn.is-active {
+        background: #dbeafe;
+        border-color: #93c5fd;
+        color: #1d4ed8;
+    }
+
+    .ba-page-btn:disabled {
+        opacity: 0.45;
+        cursor: default;
+    }
+
+    .ba-page-dots {
+        padding: 0 3px;
+        color: #94a3b8;
+        font-weight: 700;
+    }
+
+    .ba-chart-empty-overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(255, 255, 255, 0.88);
+        color: #64748b;
+        font-size: 0.82rem;
+        font-weight: 600;
+        pointer-events: none;
+    }
+
+    /* --- Empty State Card --- */
+    .ba-empty-card {
+        background: #ffffff;
+        border: 1px dashed #cbd5e1;
+        border-radius: 16px;
+        padding: 40px 24px;
         text-align: center;
     }
-    .risk-tier-icon { font-size: 1.35rem; margin-bottom: 8px; }
-    .risk-tier-label { font-size: .9rem; font-weight: 700; }
-    .risk-tier-count { font-size: 2rem; line-height: 1.2; font-weight: 800; margin-top: 6px; }
-    .risk-tier-caption { font-size: .8rem; color: #6c757d; }
-    .risk-critical { color: #b42318; background: #fff5f4; border-color: #fecdca; }
-    .risk-high { color: #c4320a; background: #fff6ed; border-color: #fedf89; }
-    .risk-moderate { color: #9a6700; background: #fffaeb; border-color: #fedf89; }
-    .risk-normal { color: #067647; background: #ecfdf3; border-color: #abefc6; }
 
-    /* Responsive */
-    @media (max-width: 768px) {
-        .kpi-card, .alert-card { margin-bottom: 1rem; }
-        .col-md-2, .col-md-1 { margin-bottom: 0.5rem; }
-        .filter-form {
-            border-bottom: 1px solid #dee2e6;
-            padding-bottom: 1rem;
+    .ba-empty-icon {
+        width: 48px;
+        height: 48px;
+        margin: 0 auto 12px auto;
+        border-radius: 14px;
+        background: #f1f5f9;
+        color: #64748b;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.15rem;
+    }
+
+    /* --- Table Card (Light Pastel Accents) --- */
+    .ba-table-card {
+        background: #ffffff;
+        border: 1px solid #dbe4f0;
+        border-radius: 18px;
+        overflow: hidden;
+        box-shadow: 0 10px 28px -10px rgba(30, 58, 138, 0.1), 0 2px 6px rgba(15, 23, 42, 0.03);
+        animation: baFadeUp 0.55s ease-out both;
+    }
+
+    .ba-table-card-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 15px 20px;
+        background: linear-gradient(90deg, #f5f3ff 0%, #f8faff 100%);
+        border-bottom: 1px solid #e0e7ff;
+    }
+
+    .ba-email-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 38px;
+        padding: 0 16px;
+        border: 1px solid #a7f3d0;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
+        color: #047857;
+        font-size: 0.84rem;
+        font-weight: 600;
+        box-shadow: 0 2px 8px rgba(16, 185, 129, 0.14);
+        cursor: pointer;
+        transition: all 0.16s ease;
+    }
+
+    .ba-email-btn:hover {
+        background: linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%);
+        color: #065f46;
+        box-shadow: 0 4px 12px rgba(16, 185, 129, 0.22);
+        transform: translateY(-1px);
+    }
+
+    .ba-table thead th {
+        background: #f8fafc;
+        color: #475569;
+        font-size: 0.72rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        border-bottom: 1px solid #e2e8f0;
+        padding: 12px 14px;
+        white-space: nowrap;
+    }
+
+    .ba-table tbody td {
+        padding: 12px 14px;
+        font-size: 0.85rem;
+        color: #334155;
+        border-bottom: 1px solid #f1f5f9;
+        vertical-align: middle;
+    }
+
+    .ba-table tbody tr:last-child td {
+        border-bottom: 0;
+    }
+
+    .ba-table tbody tr:hover td {
+        background: #f8fafc;
+    }
+
+    .ba-code-chip {
+        display: inline-block;
+        padding: 1px 6px;
+        border-radius: 5px;
+        background: #f1f5f9;
+        border: 1px solid #e2e8f0;
+        color: #475569;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.72rem;
+        font-weight: 600;
+        margin-right: 4px;
+    }
+
+    /* Severity & Risk Pill Badges */
+    .ba-sev-badge {
+        display: inline-flex;
+        align-items: center;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        white-space: nowrap;
+        background: #f1f5f9;
+        color: #475569;
+    }
+
+    .sev-critical, .ba-risk-critical_recurrence {
+        background: #fef2f2;
+        color: #dc2626;
+        border: 1px solid #fecaca;
+    }
+
+    .sev-high, .ba-risk-high_recurrence_risk {
+        background: #fff7ed;
+        color: #ea580c;
+        border: 1px solid #fed7aa;
+    }
+
+    .sev-medium, .ba-risk-moderate_recurrence {
+        background: #fffbeb;
+        color: #b45309;
+        border: 1px solid #fde68a;
+    }
+
+    .sev-low, .ba-risk-normal {
+        background: #ecfdf5;
+        color: #059669;
+        border: 1px solid #a7f3d0;
+    }
+
+    /* Table Footer & Pagination */
+    .ba-table-card-footer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px 20px;
+        background: #f8fafc;
+        border-top: 1px solid #e2e8f0;
+    }
+
+    .ba-pagination .page-link {
+        border-radius: 8px;
+        margin: 0 2px;
+        border-color: #cbd5e1;
+        color: #334155;
+        font-weight: 600;
+        font-size: 0.8rem;
+        padding: 5px 12px;
+    }
+
+    .ba-pagination .page-link:hover {
+        background: #eff6ff;
+        border-color: #93c5fd;
+        color: #1d4ed8;
+    }
+
+    .ba-pagination .page-item.disabled .page-link {
+        background: #f1f5f9;
+        color: #64748b;
+    }
+
+    /* --- Responsive Breakpoints --- */
+    @media (max-width: 1199.98px) {
+        .ba-filter-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .ba-filter-grid .ba-field-date {
+            grid-column: span 2;
+        }
+    }
+
+    @media (max-width: 1099.98px) {
+        .ba-kpi-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+    }
+
+    @media (max-width: 767.98px) {
+        .ba-page-wrap {
+            padding: 72px 14px 28px 14px;
+        }
+        .ba-filter-card {
+            padding: 14px;
+        }
+        .ba-filter-grid {
+            grid-template-columns: 1fr;
+        }
+        .ba-filter-grid .ba-field-date {
+            grid-column: span 1;
+        }
+        .ba-filter-actions {
+            width: 100%;
+        }
+        .ba-filter-actions .analysis-filter-action {
+            flex: 1 1 0;
+        }
+        .ba-kpi-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @media (max-width: 420px) {
+        .ba-kpi-grid {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    @media (max-width: 575.98px) {
+        .ba-filter-grid .analysis-filter-date-values {
+            grid-template-columns: 1fr;
+            gap: 4px;
+        }
+        .ba-filter-grid .analysis-filter-date-separator {
+            display: none;
+        }
+        .ba-email-btn {
+            width: 100%;
+            justify-content: center;
         }
     }
 </style>
 
-<!-- CHART SCRIPT (Cleaner + Gradient Fill) -->
+<!-- ============================
+     CHART.JS RENDERING (STRONG GRADIENTS & EFFECTS)
+============================= -->
 <script>
+if (window.Chart) {
+    Chart.defaults.font.family = "'Inter', system-ui, -apple-system, sans-serif";
+    Chart.defaults.color = "#475569";
+    Chart.defaults.animation.duration = 950;
+    Chart.defaults.animation.easing = "easeOutQuart";
+    Chart.defaults.plugins.tooltip.backgroundColor = "rgba(15, 23, 42, 0.94)";
+    Chart.defaults.plugins.tooltip.titleFont = { size: 12, weight: "700" };
+    Chart.defaults.plugins.tooltip.bodyFont = { size: 12, weight: "600" };
+    Chart.defaults.plugins.tooltip.padding = 12;
+    Chart.defaults.plugins.tooltip.cornerRadius = 10;
+    Chart.defaults.plugins.tooltip.displayColors = true;
+    Chart.defaults.plugins.tooltip.boxPadding = 5;
+}
+
+const makeLinearGradient = (ctx, x0, y0, x1, y1, stops) => {
+    const g = ctx.createLinearGradient(x0, y0, x1, y1);
+    stops.forEach(([offset, color]) => g.addColorStop(offset, color));
+    return g;
+};
+
+/* Crisp drop-shadow glow behind lines & bars */
+const strongGlowPlugin = {
+    id: "strongGlowPlugin",
+    beforeDatasetDraw(chart, args) {
+        const ctx = chart.ctx;
+        const meta = chart.getDatasetMeta(args.index);
+        if (!meta || meta.hidden) return;
+        ctx.save();
+        if (chart.config.type === "line") {
+            ctx.shadowColor = "rgba(129, 140, 248, 0.28)";
+            ctx.shadowBlur = 12;
+            ctx.shadowOffsetY = 5;
+        } else if (chart.config.type === "bar") {
+            ctx.shadowColor = "rgba(96, 165, 250, 0.2)";
+            ctx.shadowBlur = 8;
+            ctx.shadowOffsetY = 3;
+        } else if (chart.config.type === "doughnut") {
+            ctx.shadowColor = "rgba(148, 163, 184, 0.22)";
+            ctx.shadowBlur = 12;
+            ctx.shadowOffsetY = 4;
+        }
+    },
+    afterDatasetDraw(chart) {
+        chart.ctx.restore();
+    }
+};
+
+/* Bold numeric value labels at the end of horizontal bars */
+const barValueLabelsPlugin = {
+    id: "barValueLabelsPlugin",
+    afterDatasetsDraw(chart) {
+        if (chart.config.type !== "bar" || chart.options.indexAxis !== "y") return;
+        const ctx = chart.ctx;
+        const dataset = chart.data.datasets[0];
+        const meta = chart.getDatasetMeta(0);
+        if (!dataset || !meta || meta.hidden) return;
+        ctx.save();
+        ctx.font = "700 11px 'Inter', system-ui, sans-serif";
+        ctx.fillStyle = "#1e293b";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        meta.data.forEach((bar, i) => {
+            const val = dataset.data[i];
+            if (val === null || val === undefined) return;
+            const label = Number.isFinite(Number(val)) ? Number(val).toLocaleString("en-IN", { maximumFractionDigits: 1 }) : String(val);
+            ctx.fillText(label, bar.x + 8, bar.y);
+        });
+        ctx.restore();
+    }
+};
+
+/* Bold center total inside doughnut ring */
+const doughnutCenterPlugin = {
+    id: "doughnutCenterPlugin",
+    afterDraw(chart, args, opts) {
+        if (chart.config.type !== "doughnut") return;
+        const meta = chart.getDatasetMeta(0);
+        if (!meta || !meta.data || !meta.data.length) return;
+        const { x, y } = meta.data[0];
+        const total = (chart.data.datasets[0].data || []).reduce((sum, v) => sum + (Number(v) || 0), 0);
+        const ctx = chart.ctx;
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.font = "800 24px 'Inter', system-ui, sans-serif";
+        ctx.fillStyle = "#0f172a";
+        ctx.fillText(total.toLocaleString("en-IN"), x, y - 6);
+        ctx.font = "600 10px 'Inter', system-ui, sans-serif";
+        ctx.fillStyle = "#64748b";
+        ctx.fillText((opts && opts.label) || "TOTAL", x, y + 16);
+        ctx.restore();
+    }
+};
+
+if (window.Chart) {
+    Chart.register(strongGlowPlugin, barValueLabelsPlugin, doughnutCenterPlugin);
+}
+
+/* Reusable pastel chart/list paginator */
+function renderBaPager(containerEl, opts) {
+    if (!containerEl) return;
+    const total = opts.total || 0;
+    const pageSize = opts.pageSize;
+    const currentPage = opts.currentPage;
+    const noun = opts.noun || "items";
+    const sizeChoices = opts.sizeChoices || [5, 8, 10, 15, "all"];
+
+    if (!total) {
+        containerEl.style.display = "none";
+        return;
+    }
+    containerEl.style.display = "flex";
+    const eff = pageSize === "all" ? Math.max(total, 1) : Number(pageSize);
+    const totalPages = Math.max(1, Math.ceil(total / eff));
+    const start = pageSize === "all" ? 0 : (currentPage - 1) * eff;
+    const end = Math.min(start + eff, total);
+
+    containerEl.innerHTML = "";
+
+    const left = document.createElement("div");
+    left.className = "ba-pager-left";
+
+    const info = document.createElement("span");
+    info.className = "ba-pager-info";
+    info.textContent = (pageSize === "all" || total <= eff)
+        ? `All ${total} ${noun}`
+        : `${start + 1}–${end} of ${total} ${noun}`;
+    left.appendChild(info);
+
+    if (total > Math.min(...sizeChoices.filter(v => typeof v === "number"))) {
+        const sizeSel = document.createElement("select");
+        sizeSel.className = "ba-mini-select";
+        sizeSel.style.height = "26px";
+        sizeSel.setAttribute("aria-label", `${noun} per page`);
+        sizeChoices.forEach(val => {
+            const o = document.createElement("option");
+            o.value = String(val);
+            o.textContent = val === "all" ? "Show All" : `${val} / page`;
+            if (String(pageSize) === String(val)) o.selected = true;
+            sizeSel.appendChild(o);
+        });
+        sizeSel.addEventListener("change", () => {
+            opts.onSizeChange(sizeSel.value === "all" ? "all" : parseInt(sizeSel.value, 10));
+        });
+        left.appendChild(sizeSel);
+    }
+    containerEl.appendChild(left);
+
+    if (totalPages > 1) {
+        const btns = document.createElement("div");
+        btns.className = "ba-pager-btns";
+
+        const addBtn = (label, page, disabled, active) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "ba-page-btn" + (active ? " is-active" : "");
+            b.textContent = label;
+            b.disabled = !!disabled;
+            if (!disabled && !active) b.addEventListener("click", () => opts.onPageChange(page));
+            btns.appendChild(b);
+        };
+
+        addBtn("«", currentPage - 1, currentPage === 1, false);
+        const pages = Array.from(new Set([1, totalPages, currentPage - 1, currentPage, currentPage + 1]))
+            .filter(p => p >= 1 && p <= totalPages)
+            .sort((a, b) => a - b);
+        let prev = 0;
+        pages.forEach(p => {
+            if (p - prev > 1) {
+                const d = document.createElement("span");
+                d.className = "ba-page-dots";
+                d.textContent = "…";
+                btns.appendChild(d);
+            }
+            addBtn(String(p), p, false, p === currentPage);
+            prev = p;
+        });
+        addBtn("»", currentPage + 1, currentPage === totalPages, false);
+        containerEl.appendChild(btns);
+    }
+}
+
+function setChartEmpty(canvasEl, isEmpty, message) {
+    if (!canvasEl || !canvasEl.parentElement) return;
+    const host = canvasEl.parentElement;
+    let ov = host.querySelector(".ba-chart-empty-overlay");
+    if (isEmpty) {
+        if (!ov) {
+            ov = document.createElement("div");
+            ov.className = "ba-chart-empty-overlay";
+            host.appendChild(ov);
+        }
+        ov.textContent = message || "No matching records";
+    } else if (ov) {
+        ov.remove();
+    }
+}
+
+function bindPagedController(config) {
+    let pageSize = config.defaultPageSize || 8;
+    let currentPage = 1;
+
+    const refresh = (resetPage) => {
+        if (resetPage) currentPage = 1;
+        const filtered = config.getItems();
+        const total = filtered.length;
+        const eff = pageSize === "all" ? Math.max(total, 1) : Number(pageSize);
+        const totalPages = Math.max(1, Math.ceil(total / eff));
+        if (currentPage > totalPages) currentPage = totalPages;
+        if (currentPage < 1) currentPage = 1;
+        const start = pageSize === "all" ? 0 : (currentPage - 1) * eff;
+        const slice = pageSize === "all" ? filtered : filtered.slice(start, start + eff);
+
+        config.onRender(slice, filtered, total);
+        if (config.pagerEl) {
+            renderBaPager(config.pagerEl, {
+                total,
+                pageSize,
+                currentPage,
+                noun: config.noun || "items",
+                sizeChoices: config.sizeChoices || [5, 8, 10, 15, "all"],
+                onPageChange: p => { currentPage = p; refresh(false); },
+                onSizeChange: s => { pageSize = s; currentPage = 1; refresh(false); }
+            });
+        }
+    };
+
+    (config.controls || []).forEach(el => {
+        if (!el) return;
+        const evt = el.tagName === "INPUT" ? "input" : "change";
+        el.addEventListener(evt, () => refresh(true));
+    });
+
+    refresh(true);
+    return { refresh };
+}
+
 {% if btype == "recurrence" %}
     const riskTierData = JSON.parse(document.getElementById("risk-tier-data").textContent) || [];
     const riskGroupData = JSON.parse(document.getElementById("risk-group-data").textContent) || [];
@@ -850,10 +1990,10 @@ function sendBreakdownEmail() {
     const subsystemRiskData = JSON.parse(document.getElementById("subsystem-risk-data").textContent) || [];
     const recurrenceProfileData = JSON.parse(document.getElementById("recurrence-profile-data").textContent) || [];
     const riskColors = {
-        CRITICAL_RECURRENCE: "#d92d20",
-        HIGH_RECURRENCE_RISK: "#f79009",
-        MODERATE_RECURRENCE: "#fdb022",
-        NORMAL: "#12b76a"
+        CRITICAL_RECURRENCE: "#f87171",
+        HIGH_RECURRENCE_RISK: "#fb923c",
+        MODERATE_RECURRENCE: "#fcd34d",
+        NORMAL: "#6ee7b7"
     };
     const riskNames = {
         CRITICAL_RECURRENCE: "Critical",
@@ -862,259 +2002,577 @@ function sendBreakdownEmail() {
         NORMAL: "Low"
     };
 
-    new Chart(document.getElementById("riskTierChart"), {
+    /* 1. Risk Tier Doughnut + Filter Pills */
+    const riskTierCanvas = document.getElementById("riskTierChart");
+    const riskTierChart = new Chart(riskTierCanvas, {
         type: "doughnut",
-        data: {
-            labels: riskTierData.map(item => riskNames[item.key] || item.label),
-            datasets: [{
-                data: riskTierData.map(item => item.count),
-                backgroundColor: riskTierData.map(item => riskColors[item.key]),
-                borderWidth: 2,
-                borderColor: "#fff"
-            }]
-        },
+        data: { labels: [], datasets: [{ data: [], backgroundColor: [], borderWidth: 4, borderColor: "#ffffff", hoverOffset: 12 }] },
         options: {
             responsive: true,
             maintainAspectRatio: false,
+            cutout: "64%",
             plugins: {
-                legend: { position: "bottom" },
+                doughnutCenterPlugin: { label: "{% if energy_type == 'solar' %}ASSETS{% else %}WTGS{% endif %}" },
+                legend: { position: "bottom", labels: { usePointStyle: true, pointStyleWidth: 10, padding: 14, font: { weight: "600", size: 12 } } },
                 tooltip: {
                     callbacks: {
-                        label: context => `${context.label}: ${context.parsed} {% if energy_type == "solar" %}assets{% else %}WTGs{% endif %}`
-                    }
-                }
-            }
-        }
-    });
-
-    new Chart(document.getElementById("riskGroupChart"), {
-        type: "bar",
-        data: {
-            labels: riskGroupData.map(item => item.label),
-            datasets: riskTierData.map(tier => ({
-                label: riskNames[tier.key] || tier.label,
-                data: riskGroupData.map(item => item[tier.key]),
-                backgroundColor: riskColors[tier.key],
-                borderRadius: 4
-            }))
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { position: "bottom" },
-                tooltip: {
-                    callbacks: {
-                        label: context => `${context.dataset.label}: ${context.parsed.y} {% if energy_type == "solar" %}assets{% else %}WTGs{% endif %}`
-                    }
-                }
-            },
-            scales: {
-                x: { stacked: true, grid: { display: false }, title: { display: true, text: "Provider" } },
-                y: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: "{% if energy_type == "solar" %}Assets{% else %}WTGs{% endif %}" } }
-            }
-        }
-    });
-
-    new Chart(document.getElementById("topWtgChart"), {
-        type: "bar",
-        data: {
-            labels: topWtgData.map(item => `${item.site} / ${item.wtg}`),
-            datasets: [{
-                label: "Breakdowns",
-                data: topWtgData.map(item => item.breakdowns_90d),
-                backgroundColor: topWtgData.map(item => riskColors[item.risk_tier]),
-                borderRadius: 4
-            }]
-        },
-        options: {
-            indexAxis: "y",
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-            scales: {
-                x: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: "Breakdowns" } },
-                y: { grid: { display: false }, title: { display: true, text: "WTG" } }
-            }
-        }
-    });
-
-    new Chart(document.getElementById("subsystemRiskChart"), {
-        type: "bar",
-        data: {
-            labels: subsystemRiskData.map(item => item.label),
-            datasets: [
-                ["CRITICAL_RECURRENCE", "Critical"],
-                ["HIGH_RECURRENCE_RISK", "High"],
-                ["MODERATE_RECURRENCE", "Moderate"]
-            ].map(([key, label]) => ({
-                label,
-                data: subsystemRiskData.map(item => item[key]),
-                backgroundColor: riskColors[key],
-                borderRadius: 3
-            }))
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { position: "bottom" } },
-            scales: {
-                x: { stacked: true, grid: { display: false }, title: { display: true, text: "Component" } },
-                y: { stacked: true, beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: "{% if energy_type == "solar" %}Assets{% else %}WTGs{% endif %}" } }
-            }
-        }
-    });
-
-    new Chart(document.getElementById("recurrenceProfileChart"), {
-        type: "bar",
-        data: {
-            labels: recurrenceProfileData.map(item => item.label),
-            datasets: [{
-                label: "{% if energy_type == "solar" %}Assets{% else %}WTGs{% endif %}",
-                data: recurrenceProfileData.map(item => item.count),
-                backgroundColor: ["#f79009", "#d92d20", "#fdb022", "#6941c6"],
-                borderRadius: 4
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            indexAxis: "y",
-            plugins: { legend: { display: false } },
-            scales: {
-                x: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: "{% if energy_type == "solar" %}Assets{% else %}WTGs{% endif %}" } },
-                y: { grid: { display: false }, title: { display: true, text: "Time period" } }
-            }
-        }
-    });
-{% else %}
-    const monthlyData = JSON.parse(document.getElementById("management-monthly-data").textContent);
-    const assetData = JSON.parse(document.getElementById("management-asset-data").textContent);
-    const componentData = JSON.parse(document.getElementById("management-component-data").textContent);
-    const profileData = {% if btype == "extended" %}JSON.parse(document.getElementById("management-duration-data").textContent){% else %}JSON.parse(document.getElementById("management-severity-data").textContent){% endif %};
-    const extendedView = {% if btype == "extended" %}true{% else %}false{% endif %};
-    const chartColors = ["#2563eb", "#0f766e", "#d97706", "#7c3aed", "#dc2626", "#0891b2", "#4d7c0f", "#c026d3", "#ea580c", "#475569"];
-    const rankingChartOptions = () => ({
-        indexAxis: "y",
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-            legend: { display: false },
-            tooltip: { displayColors: false }
-        },
-        scales: {
-            x: {
-                beginAtZero: true,
-                grid: { color: "#eef2f7" },
-                ticks: { precision: 0 },
-                title: {
-                    display: true,
-                    text: extendedView ? "Downtime (hours)" : "Repeat breakdowns"
-                }
-            },
-            y: { grid: { display: false } }
-        }
-    });
-
-    if (document.getElementById("managementTrendChart")) {
-    new Chart(document.getElementById("managementTrendChart"), {
-        type: "line",
-        data: {
-            labels: monthlyData.map(item => item.label),
-            datasets: [{
-                label: "Breakdowns",
-                data: monthlyData.map(item => item.count),
-                borderColor: "#2563eb",
-                backgroundColor: "rgba(37, 99, 235, 0.14)",
-                fill: true,
-                tension: 0.25,
-                pointRadius: 3
-            }]
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-            scales: {
-                x: { grid: { display: false }, title: { display: true, text: "Month" } },
-                y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: "#eef2f7" }, title: { display: true, text: "Breakdowns" } }
-            }
-        }
-    });
-
-    const assetValues = assetData.map(item => extendedView ? item.hours : item.count);
-    new Chart(document.getElementById("managementAssetChart"), {
-        type: "bar",
-        data: {
-            labels: assetData.map(item => item.label),
-            datasets: [{
-                label: extendedView ? "Downtime (hours)" : "Repeat breakdowns",
-                data: assetValues,
-                backgroundColor: chartColors[0],
-                borderRadius: 4
-            }]
-        },
-        options: rankingChartOptions()
-    });
-
-    const componentValues = componentData.map(item => extendedView ? item.hours : item.count);
-    new Chart(document.getElementById("managementComponentChart"), {
-        type: "bar",
-        data: {
-            labels: componentData.map(item => item.label),
-            datasets: [{
-                label: extendedView ? "Downtime (hours)" : "Repeat breakdowns",
-                data: componentValues,
-                backgroundColor: chartColors[1],
-                borderRadius: 4
-            }]
-        },
-        options: {
-            ...rankingChartOptions(),
-            plugins: {
-                ...rankingChartOptions().plugins,
-                tooltip: {
-                    ...rankingChartOptions().plugins.tooltip,
-                    callbacks: {
-                        afterBody: items => {
-                            const component = componentData[items[0].dataIndex];
-                            const dates = component && component.dates ? component.dates : [];
-                            return dates.length ? ["Occurrence dates:", ...dates] : [];
+                        label: context => {
+                            const sum = context.dataset.data.reduce((a, b) => a + (Number(b) || 0), 0) || 1;
+                            const pct = ((context.parsed / sum) * 100).toFixed(1);
+                            return ` ${context.label}: ${context.parsed.toLocaleString("en-IN")} {% if energy_type == "solar" %}assets{% else %}WTGs{% endif %} (${pct}%)`;
                         }
                     }
                 }
             }
         }
     });
+    const updateRiskTier = (selectedTier) => {
+        const rows = selectedTier === "ALL" ? riskTierData : riskTierData.filter(i => i.key === selectedTier);
+        riskTierChart.data.labels = rows.map(i => riskNames[i.key] || i.label);
+        riskTierChart.data.datasets[0].data = rows.map(i => i.count);
+        riskTierChart.data.datasets[0].backgroundColor = rows.map(i => riskColors[i.key]);
+        riskTierChart.update();
+        setChartEmpty(riskTierCanvas, !rows.length);
+    };
+    updateRiskTier("ALL");
+    document.querySelectorAll("#riskTierControls .ba-mini-pill").forEach(btn => {
+        btn.addEventListener("click", () => {
+            document.querySelectorAll("#riskTierControls .ba-mini-pill").forEach(b => b.classList.remove("is-active"));
+            btn.classList.add("is-active");
+            updateRiskTier(btn.dataset.tier || "ALL");
+        });
+    });
 
-    new Chart(document.getElementById("managementProfileChart"), {
-        type: "doughnut",
-        data: {
-            labels: profileData.map(item => item.label),
-            datasets: [{
-                data: profileData.map(item => item.count),
-                backgroundColor: chartColors,
-                borderColor: "#fff",
-                borderWidth: 2
-            }]
-        },
+    /* 2. Risk by Provider Stacked Bar + Search + Sort + Pagination */
+    const riskGroupCanvas = document.getElementById("riskGroupChart");
+    const riskGroupChart = new Chart(riskGroupCanvas, {
+        type: "bar",
+        data: { labels: [], datasets: riskTierData.map(tier => ({ label: riskNames[tier.key] || tier.label, data: [], backgroundColor: riskColors[tier.key], borderRadius: 6, borderSkipped: false, maxBarThickness: 44 })) },
         options: {
             responsive: true,
             maintainAspectRatio: false,
             plugins: {
-                legend: { position: "bottom" },
-                tooltip: {
-                    callbacks: {
-                        label: context => `${context.label}: ${context.parsed} {% if btype == "extended" %}outages{% else %}breakdowns{% endif %}`
-                    }
-                }
+                legend: { position: "bottom", labels: { usePointStyle: true, pointStyleWidth: 10, padding: 14, font: { weight: "600", size: 12 } } },
+                tooltip: { callbacks: { label: context => ` ${context.dataset.label}: ${context.parsed.y} {% if energy_type == "solar" %}assets{% else %}WTGs{% endif %}` } }
+            },
+            scales: {
+                x: { stacked: true, grid: { display: false }, ticks: { font: { weight: "600" } }, title: { display: true, text: "Provider", color: "#334155", font: { weight: "700" } } },
+                y: { stacked: true, beginAtZero: true, grid: { color: "#e2e8f0" }, border: { dash: [4, 4], display: false }, ticks: { precision: 0, font: { weight: "600" } }, title: { display: true, text: "{% if energy_type == "solar" %}Assets{% else %}WTGs{% endif %}", color: "#334155", font: { weight: "700" } } }
             }
         }
     });
+    const rgSearch = document.getElementById("riskGroupSearch");
+    const rgSort = document.getElementById("riskGroupSort");
+    bindPagedController({
+        defaultPageSize: 8,
+        sizeChoices: [5, 8, 12, "all"],
+        noun: "providers",
+        pagerEl: document.getElementById("riskGroupPager"),
+        controls: [rgSearch, rgSort],
+        getItems: () => {
+            const q = (rgSearch?.value || "").trim().toLowerCase();
+            const sumAll = item => riskTierData.reduce((s, t) => s + (Number(item[t.key]) || 0), 0);
+            const list = riskGroupData.filter(i => !q || String(i.label || "").toLowerCase().includes(q));
+            const mode = rgSort?.value || "total_desc";
+            return [...list].sort((a, b) => {
+                if (mode === "name_asc") return String(a.label).localeCompare(String(b.label));
+                if (mode === "crit_desc") return (Number(b.CRITICAL_RECURRENCE) || 0) - (Number(a.CRITICAL_RECURRENCE) || 0);
+                return sumAll(b) - sumAll(a);
+            });
+        },
+        onRender: slice => {
+            riskGroupChart.data.labels = slice.map(i => i.label);
+            riskTierData.forEach((tier, idx) => {
+                riskGroupChart.data.datasets[idx].data = slice.map(i => i[tier.key] || 0);
+            });
+            riskGroupChart.update();
+            setChartEmpty(riskGroupCanvas, !slice.length, "No matching providers");
+        }
+    });
+
+    /* 3. Highest-Risk WTGs Table + Search + Risk Filter + Sort + Pagination */
+    const topWtgTable = document.getElementById("topWtgTable");
+    const twtSearch = document.getElementById("topWtgTableSearch");
+    const twtRisk = document.getElementById("topWtgTableRisk");
+    const twtSort = document.getElementById("topWtgTableSort");
+    if (topWtgTable) {
+        const tbody = topWtgTable.querySelector("tbody");
+        const allRows = Array.from(tbody.querySelectorAll("tr")).filter(tr => !tr.classList.contains("ba-empty-row"));
+        if (allRows.length) {
+            bindPagedController({
+                defaultPageSize: 8,
+                sizeChoices: [5, 8, 10, 15, "all"],
+                noun: "{% if energy_type == 'solar' %}assets{% else %}WTGs{% endif %}",
+                pagerEl: document.getElementById("topWtgTablePager"),
+                controls: [twtSearch, twtRisk, twtSort],
+                getItems: () => {
+                    const q = (twtSearch?.value || "").trim().toLowerCase();
+                    const tier = twtRisk?.value || "";
+                    const mode = twtSort?.value || "desc";
+                    const filtered = allRows.filter(tr => {
+                        if (tier && tr.dataset.tier !== tier) return false;
+                        if (q && !`${tr.dataset.wtg} ${tr.dataset.site} ${tr.dataset.comp}`.includes(q)) return false;
+                        return true;
+                    });
+                    return filtered.sort((a, b) => {
+                        if (mode === "name_asc") return a.dataset.wtg.localeCompare(b.dataset.wtg);
+                        const diff = (Number(a.dataset.count) || 0) - (Number(b.dataset.count) || 0);
+                        return mode === "asc" ? diff : -diff;
+                    });
+                },
+                onRender: slice => {
+                    const vis = new Set(slice);
+                    allRows.forEach(tr => { tr.style.display = vis.has(tr) ? "" : "none"; });
+                    slice.forEach(tr => tbody.appendChild(tr));
+                }
+            });
+        }
+    }
+
+    /* 4. Top WTG 90d Bar Chart + Search + Risk Filter + Sort + Pagination */
+    const topWtgCanvas = document.getElementById("topWtgChart");
+    const topWtgChart = new Chart(topWtgCanvas, {
+        type: "bar",
+        data: { labels: [], datasets: [{ label: "Breakdowns", data: [], backgroundColor: [], borderRadius: 8, borderSkipped: false, maxBarThickness: 24 }] },
+        options: {
+            indexAxis: "y",
+            responsive: true,
+            maintainAspectRatio: false,
+            layout: { padding: { right: 34 } },
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { beginAtZero: true, grace: "12%", grid: { color: "#e2e8f0" }, border: { dash: [4, 4], display: false }, ticks: { precision: 0, font: { weight: "600" } }, title: { display: true, text: "Breakdowns", color: "#334155", font: { weight: "700" } } },
+                y: { grid: { display: false }, ticks: { color: "#1e293b", font: { weight: "600" } }, title: { display: true, text: "WTG", color: "#334155", font: { weight: "700" } } }
+            }
+        }
+    });
+    const twcSearch = document.getElementById("topWtgChartSearch");
+    const twcRisk = document.getElementById("topWtgChartRisk");
+    const twcSort = document.getElementById("topWtgChartSort");
+    bindPagedController({
+        defaultPageSize: 10,
+        sizeChoices: [5, 10, 15, "all"],
+        noun: "{% if energy_type == 'solar' %}assets{% else %}WTGs{% endif %}",
+        pagerEl: document.getElementById("topWtgChartPager"),
+        controls: [twcSearch, twcRisk, twcSort],
+        getItems: () => {
+            const q = (twcSearch?.value || "").trim().toLowerCase();
+            const tier = twcRisk?.value || "";
+            const mode = twcSort?.value || "desc";
+            const list = topWtgData.filter(i => {
+                if (tier && i.risk_tier !== tier) return false;
+                if (q && !`${i.site} / ${i.wtg}`.toLowerCase().includes(q)) return false;
+                return true;
+            });
+            return [...list].sort((a, b) => mode === "asc" ? a.breakdowns_90d - b.breakdowns_90d : b.breakdowns_90d - a.breakdowns_90d);
+        },
+        onRender: slice => {
+            topWtgChart.data.labels = slice.map(i => `${i.site} / ${i.wtg}`);
+            topWtgChart.data.datasets[0].data = slice.map(i => i.breakdowns_90d);
+            topWtgChart.data.datasets[0].backgroundColor = slice.map(i => riskColors[i.risk_tier]);
+            topWtgChart.update();
+            setChartEmpty(topWtgCanvas, !slice.length, "No matching WTGs");
+        }
+    });
+
+    /* 5. Subsystem Component Risk Stacked Bar + Search + Sort + Pagination */
+    const subCanvas = document.getElementById("subsystemRiskChart");
+    const subsystemRiskChart = new Chart(subCanvas, {
+        type: "bar",
+        data: {
+            labels: [],
+            datasets: [
+                ["CRITICAL_RECURRENCE", "Critical"],
+                ["HIGH_RECURRENCE_RISK", "High"],
+                ["MODERATE_RECURRENCE", "Moderate"]
+            ].map(([key, label]) => ({ label, data: [], backgroundColor: riskColors[key], borderRadius: 5, maxBarThickness: 40 }))
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: "bottom", labels: { usePointStyle: true, pointStyleWidth: 10, padding: 14, font: { weight: "600", size: 12 } } } },
+            scales: {
+                x: { stacked: true, grid: { display: false }, ticks: { font: { weight: "600" } }, title: { display: true, text: "Component", color: "#334155", font: { weight: "700" } } },
+                y: { stacked: true, beginAtZero: true, grid: { color: "#e2e8f0" }, border: { dash: [4, 4], display: false }, ticks: { precision: 0, font: { weight: "600" } }, title: { display: true, text: "{% if energy_type == "solar" %}Assets{% else %}WTGs{% endif %}", color: "#334155", font: { weight: "700" } } }
+            }
+        }
+    });
+    const subSearch = document.getElementById("subsystemSearch");
+    const subSort = document.getElementById("subsystemSort");
+    bindPagedController({
+        defaultPageSize: 8,
+        sizeChoices: [5, 8, 12, "all"],
+        noun: "components",
+        pagerEl: document.getElementById("subsystemPager"),
+        controls: [subSearch, subSort],
+        getItems: () => {
+            const q = (subSearch?.value || "").trim().toLowerCase();
+            const sumAll = i => (Number(i.CRITICAL_RECURRENCE) || 0) + (Number(i.HIGH_RECURRENCE_RISK) || 0) + (Number(i.MODERATE_RECURRENCE) || 0);
+            const list = subsystemRiskData.filter(i => !q || String(i.label || "").toLowerCase().includes(q));
+            const mode = subSort?.value || "total_desc";
+            return [...list].sort((a, b) => {
+                if (mode === "name_asc") return String(a.label).localeCompare(String(b.label));
+                if (mode === "crit_desc") return (Number(b.CRITICAL_RECURRENCE) || 0) - (Number(a.CRITICAL_RECURRENCE) || 0);
+                return sumAll(b) - sumAll(a);
+            });
+        },
+        onRender: slice => {
+            subsystemRiskChart.data.labels = slice.map(i => i.label);
+            subsystemRiskChart.data.datasets[0].data = slice.map(i => i.CRITICAL_RECURRENCE || 0);
+            subsystemRiskChart.data.datasets[1].data = slice.map(i => i.HIGH_RECURRENCE_RISK || 0);
+            subsystemRiskChart.data.datasets[2].data = slice.map(i => i.MODERATE_RECURRENCE || 0);
+            subsystemRiskChart.update();
+            setChartEmpty(subCanvas, !slice.length, "No matching components");
+        }
+    });
+
+    /* 6. Recurrence Time Period Bar + Search + Sort + Pagination */
+    const rpCanvas = document.getElementById("recurrenceProfileChart");
+    const recurrenceProfileChart = new Chart(rpCanvas, {
+        type: "bar",
+        data: { labels: [], datasets: [{ label: "{% if energy_type == "solar" %}Assets{% else %}WTGs{% endif %}", data: [], backgroundColor: ["#fdba74", "#fda4af", "#fde047", "#c4b5fd"], borderRadius: 8, borderSkipped: false, maxBarThickness: 30 }] },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            indexAxis: "y",
+            layout: { padding: { right: 34 } },
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { beginAtZero: true, grace: "12%", grid: { color: "#e2e8f0" }, border: { dash: [4, 4], display: false }, ticks: { precision: 0, font: { weight: "600" } }, title: { display: true, text: "{% if energy_type == "solar" %}Assets{% else %}WTGs{% endif %}", color: "#334155", font: { weight: "700" } } },
+                y: { grid: { display: false }, ticks: { color: "#1e293b", font: { weight: "600" } }, title: { display: true, text: "Time period", color: "#334155", font: { weight: "700" } } }
+            }
+        }
+    });
+    const rpSearch = document.getElementById("recProfileSearch");
+    const rpSort = document.getElementById("recProfileSort");
+    bindPagedController({
+        defaultPageSize: 8,
+        sizeChoices: [5, 8, 12, "all"],
+        noun: "periods",
+        pagerEl: document.getElementById("recProfilePager"),
+        controls: [rpSearch, rpSort],
+        getItems: () => {
+            const q = (rpSearch?.value || "").trim().toLowerCase();
+            const list = recurrenceProfileData.filter(i => !q || String(i.label || "").toLowerCase().includes(q));
+            const mode = rpSort?.value || "default";
+            if (mode === "desc") return [...list].sort((a, b) => b.count - a.count);
+            if (mode === "asc") return [...list].sort((a, b) => a.count - b.count);
+            return list;
+        },
+        onRender: slice => {
+            recurrenceProfileChart.data.labels = slice.map(i => i.label);
+            recurrenceProfileChart.data.datasets[0].data = slice.map(i => i.count);
+            recurrenceProfileChart.update();
+            setChartEmpty(rpCanvas, !slice.length, "No matching periods");
+        }
+    });
+{% else %}
+    const monthlyData = JSON.parse(document.getElementById("management-monthly-data").textContent) || [];
+    const assetData = JSON.parse(document.getElementById("management-asset-data").textContent) || [];
+    const componentData = JSON.parse(document.getElementById("management-component-data").textContent) || [];
+    const profileData = ({% if btype == "extended" %}JSON.parse(document.getElementById("management-duration-data").textContent){% else %}JSON.parse(document.getElementById("management-severity-data").textContent){% endif %}) || [];
+    const extendedView = {% if btype == "extended" %}true{% else %}false{% endif %};
+    const chartColors = ["#93c5fd", "#6ee7b7", "#fcd34d", "#c4b5fd", "#fda4af", "#7dd3fc", "#bef264", "#f0abfc", "#fdba74", "#cbd5e1"];
+    const rankingChartOptions = () => ({
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: { padding: { right: 44 } },
+        plugins: {
+            legend: { display: false },
+            tooltip: {
+                displayColors: false,
+                callbacks: {
+                    label: ctx => ` ${Number(ctx.parsed.x).toLocaleString("en-IN", { maximumFractionDigits: 1 })} ${extendedView ? "hours" : "breakdowns"}`
+                }
+            }
+        },
+        scales: {
+            x: {
+                beginAtZero: true,
+                grace: "14%",
+                grid: { color: "#e2e8f0", drawBorder: false },
+                ticks: { precision: 0, font: { weight: "600", size: 11 } },
+                title: {
+                    display: true,
+                    color: "#334155",
+                    font: { weight: "700", size: 11 },
+                    text: extendedView ? "Downtime (hours)" : "Repeat breakdowns"
+                }
+            },
+            y: {
+                grid: { display: false },
+                ticks: { color: "#1e293b", font: { weight: "600", size: 11 } }
+            }
+        }
+    });
+
+    if (document.getElementById("managementTrendChart")) {
+        /* 1. Monthly Trend Line + Range + Sort + Pagination */
+        const trendCanvas = document.getElementById("managementTrendChart");
+        const trendCtx = trendCanvas.getContext("2d");
+        const trendFill = makeLinearGradient(trendCtx, 0, 0, 0, 290, [
+            [0, "rgba(147, 197, 253, 0.34)"],
+            [0.55, "rgba(196, 181, 253, 0.14)"],
+            [1, "rgba(224, 231, 255, 0.01)"]
+        ]);
+        const trendStroke = makeLinearGradient(trendCtx, 0, 0, trendCanvas.parentElement.clientWidth || 600, 0, [
+            [0, "#60a5fa"],
+            [0.5, "#818cf8"],
+            [1, "#a78bfa"]
+        ]);
+        const trendChart = new Chart(trendCanvas, {
+            type: "line",
+            data: {
+                labels: [],
+                datasets: [{
+                    label: "Breakdowns",
+                    data: [],
+                    borderColor: trendStroke,
+                    borderWidth: 3,
+                    backgroundColor: trendFill,
+                    fill: true,
+                    tension: 0.32,
+                    pointRadius: 4,
+                    pointHoverRadius: 7,
+                    pointBackgroundColor: "#818cf8",
+                    pointHoverBackgroundColor: "#60a5fa",
+                    pointBorderColor: "#ffffff",
+                    pointBorderWidth: 2,
+                    pointHoverBorderWidth: 3
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { mode: "index", intersect: false },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { callbacks: { label: ctx => ` Breakdowns: ${Number(ctx.parsed.y).toLocaleString("en-IN")}` } }
+                },
+                scales: {
+                    x: { grid: { display: false }, ticks: { color: "#475569", font: { weight: "600", size: 11 } }, title: { display: true, text: "Month", color: "#334155", font: { weight: "700", size: 11 } } },
+                    y: { beginAtZero: true, grace: "10%", ticks: { precision: 0, color: "#475569", font: { weight: "600", size: 11 } }, grid: { color: "#e2e8f0" }, title: { display: true, text: "Breakdowns", color: "#334155", font: { weight: "700", size: 11 } } }
+                }
+            }
+        });
+        const trendRange = document.getElementById("trendRangeFilter");
+        const trendSort = document.getElementById("trendSortFilter");
+        bindPagedController({
+            defaultPageSize: 12,
+            sizeChoices: [6, 12, 24, "all"],
+            noun: "months",
+            pagerEl: document.getElementById("trendPager"),
+            controls: [trendRange, trendSort],
+            getItems: () => {
+                const r = trendRange?.value || "all";
+                let list = r === "all" ? [...monthlyData] : monthlyData.slice(-Number(r));
+                const s = trendSort?.value || "default";
+                if (s === "desc") list.sort((a, b) => b.count - a.count);
+                else if (s === "asc") list.sort((a, b) => a.count - b.count);
+                return list;
+            },
+            onRender: slice => {
+                trendChart.data.labels = slice.map(i => i.label);
+                trendChart.data.datasets[0].data = slice.map(i => i.count);
+                trendChart.update();
+                setChartEmpty(trendCanvas, !slice.length, "No monthly data");
+            }
+        });
+
+        /* 2. WTGs Bar Chart + Search + Sort + Pagination */
+        const assetCanvas = document.getElementById("managementAssetChart");
+        const assetCtx = assetCanvas.getContext("2d");
+        const assetGradient = makeLinearGradient(assetCtx, 0, 0, assetCanvas.parentElement.clientWidth || 420, 0, [
+            [0, "#c7d2fe"],
+            [0.55, "#93c5fd"],
+            [1, "#60a5fa"]
+        ]);
+        const assetHoverGradient = makeLinearGradient(assetCtx, 0, 0, assetCanvas.parentElement.clientWidth || 420, 0, [
+            [0, "#a5b4fc"],
+            [1, "#3b82f6"]
+        ]);
+        const assetChart = new Chart(assetCanvas, {
+            type: "bar",
+            data: { labels: [], datasets: [{ label: extendedView ? "Downtime (hours)" : "Repeat breakdowns", data: [], backgroundColor: assetGradient, hoverBackgroundColor: assetHoverGradient, borderRadius: 8, borderSkipped: false, maxBarThickness: 26 }] },
+            options: rankingChartOptions()
+        });
+        const assetSearch = document.getElementById("assetChartSearch");
+        const assetSort = document.getElementById("assetChartSort");
+        bindPagedController({
+            defaultPageSize: 8,
+            sizeChoices: [5, 8, 10, 15, "all"],
+            noun: "WTGs",
+            pagerEl: document.getElementById("assetPager"),
+            controls: [assetSearch, assetSort],
+            getItems: () => {
+                const q = (assetSearch?.value || "").trim().toLowerCase();
+                const valOf = i => extendedView ? i.hours : i.count;
+                const list = assetData.filter(i => !q || String(i.label || "").toLowerCase().includes(q));
+                const mode = assetSort?.value || "desc";
+                return [...list].sort((a, b) => {
+                    if (mode === "name_asc") return String(a.label).localeCompare(String(b.label));
+                    return mode === "asc" ? valOf(a) - valOf(b) : valOf(b) - valOf(a);
+                });
+            },
+            onRender: slice => {
+                assetChart.data.labels = slice.map(i => i.label);
+                assetChart.data.datasets[0].data = slice.map(i => extendedView ? i.hours : i.count);
+                assetChart.update();
+                setChartEmpty(assetCanvas, !slice.length, "No matching WTGs");
+            }
+        });
+
+        /* 3. Components Bar Chart + Search + Sort + Pagination */
+        const compCanvas = document.getElementById("managementComponentChart");
+        const compCtx = compCanvas.getContext("2d");
+        const compGradient = makeLinearGradient(compCtx, 0, 0, compCanvas.parentElement.clientWidth || 560, 0, [
+            [0, "#a7f3d0"],
+            [0.55, "#5eead4"],
+            [1, "#7dd3fc"]
+        ]);
+        const compHoverGradient = makeLinearGradient(compCtx, 0, 0, compCanvas.parentElement.clientWidth || 560, 0, [
+            [0, "#6ee7b7"],
+            [1, "#38bdf8"]
+        ]);
+        let activeComponentSlice = [];
+        const compChart = new Chart(compCanvas, {
+            type: "bar",
+            data: { labels: [], datasets: [{ label: extendedView ? "Downtime (hours)" : "Repeat breakdowns", data: [], backgroundColor: compGradient, hoverBackgroundColor: compHoverGradient, borderRadius: 8, borderSkipped: false, maxBarThickness: 26 }] },
+            options: {
+                ...rankingChartOptions(),
+                plugins: {
+                    ...rankingChartOptions().plugins,
+                    tooltip: {
+                        ...rankingChartOptions().plugins.tooltip,
+                        callbacks: {
+                            ...rankingChartOptions().plugins.tooltip.callbacks,
+                            afterBody: items => {
+                                const component = activeComponentSlice[items[0].dataIndex];
+                                const dates = component && component.dates ? component.dates : [];
+                                return dates.length ? ["", "Occurrence dates:", ...dates.slice(0, 10)] : [];
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        const compSearch = document.getElementById("componentChartSearch");
+        const compSort = document.getElementById("componentChartSort");
+        bindPagedController({
+            defaultPageSize: 8,
+            sizeChoices: [5, 8, 10, 15, "all"],
+            noun: "components",
+            pagerEl: document.getElementById("componentPager"),
+            controls: [compSearch, compSort],
+            getItems: () => {
+                const q = (compSearch?.value || "").trim().toLowerCase();
+                const valOf = i => extendedView ? i.hours : i.count;
+                const list = componentData.filter(i => !q || String(i.label || "").toLowerCase().includes(q));
+                const mode = compSort?.value || "desc";
+                return [...list].sort((a, b) => {
+                    if (mode === "name_asc") return String(a.label).localeCompare(String(b.label));
+                    return mode === "asc" ? valOf(a) - valOf(b) : valOf(b) - valOf(a);
+                });
+            },
+            onRender: slice => {
+                activeComponentSlice = slice;
+                compChart.data.labels = slice.map(i => i.label);
+                compChart.data.datasets[0].data = slice.map(i => extendedView ? i.hours : i.count);
+                compChart.update();
+                setChartEmpty(compCanvas, !slice.length, "No matching components");
+            }
+        });
+
+        /* 4. Severity / Duration Doughnut + Filter + Sort */
+        const profCanvas = document.getElementById("managementProfileChart");
+        const profFilter = document.getElementById("profileChartFilter");
+        const profSort = document.getElementById("profileChartSort");
+        if (profFilter) {
+            profileData.forEach(item => {
+                const opt = document.createElement("option");
+                opt.value = item.label;
+                opt.textContent = item.label;
+                profFilter.appendChild(opt);
+            });
+        }
+        const profChart = new Chart(profCanvas, {
+            type: "doughnut",
+            data: { labels: [], datasets: [{ data: [], backgroundColor: chartColors, borderColor: "#ffffff", borderWidth: 4, hoverOffset: 12 }] },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: "64%",
+                plugins: {
+                    doughnutCenterPlugin: { label: "{% if btype == 'extended' %}OUTAGES{% else %}EVENTS{% endif %}" },
+                    legend: { position: "bottom", labels: { usePointStyle: true, pointStyleWidth: 10, padding: 14, font: { weight: "600", size: 12 } } },
+                    tooltip: {
+                        callbacks: {
+                            label: context => {
+                                const sum = context.dataset.data.reduce((a, b) => a + (Number(b) || 0), 0) || 1;
+                                const pct = ((context.parsed / sum) * 100).toFixed(1);
+                                return ` ${context.label}: ${Number(context.parsed).toLocaleString("en-IN")} {% if btype == "extended" %}outages{% else %}breakdowns{% endif %} (${pct}%)`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        const updateProfileChart = () => {
+            const cat = profFilter?.value || "";
+            const mode = profSort?.value || "default";
+            let rows = cat ? profileData.filter(i => i.label === cat) : [...profileData];
+            if (mode === "desc") rows.sort((a, b) => b.count - a.count);
+            else if (mode === "asc") rows.sort((a, b) => a.count - b.count);
+            profChart.data.labels = rows.map(i => i.label);
+            profChart.data.datasets[0].data = rows.map(i => i.count);
+            profChart.data.datasets[0].backgroundColor = rows.map(i => {
+                const idx = profileData.findIndex(p => p.label === i.label);
+                return chartColors[idx >= 0 ? idx % chartColors.length : 0];
+            });
+            profChart.update();
+            setChartEmpty(profCanvas, !rows.length, "No matching data");
+        };
+        if (profFilter) profFilter.addEventListener("change", updateProfileChart);
+        if (profSort) profSort.addEventListener("change", updateProfileChart);
+        updateProfileChart();
+    }
+
+    /* 5. Entries Table Instant Filter (current page, preserves server pagination) */
+    const entriesTable = document.getElementById("entriesTable");
+    const entriesSearch = document.getElementById("entriesTableSearch");
+    const entriesSeverity = document.getElementById("entriesTableSeverity");
+    const entriesCountBadge = document.getElementById("entriesFilterCount");
+    if (entriesTable && (entriesSearch || entriesSeverity)) {
+        const entryRows = Array.from(entriesTable.querySelectorAll("tbody tr")).filter(tr => !tr.querySelector("td[colspan]"));
+        const applyEntriesFilter = () => {
+            const q = (entriesSearch?.value || "").trim().toLowerCase();
+            const sev = (entriesSeverity?.value || "").trim().toLowerCase();
+            let shown = 0;
+            entryRows.forEach(tr => {
+                const text = (tr.textContent || "").toLowerCase();
+                const sevBadge = tr.querySelector(".ba-sev-badge");
+                const rowSev = sevBadge ? sevBadge.textContent.trim().toLowerCase() : "";
+                const ok = (!q || text.includes(q)) && (!sev || rowSev === sev);
+                tr.style.display = ok ? "" : "none";
+                if (ok) shown += 1;
+            });
+            if (entriesCountBadge) {
+                if (q || sev) {
+                    entriesCountBadge.style.display = "inline-flex";
+                    entriesCountBadge.textContent = `${shown} of ${entryRows.length} shown`;
+                } else {
+                    entriesCountBadge.style.display = "none";
+                }
+            }
+        };
+        if (entriesSearch) entriesSearch.addEventListener("input", applyEntriesFilter);
+        if (entriesSeverity) entriesSeverity.addEventListener("change", applyEntriesFilter);
     }
 {% endif %}
 </script>
-{% include 'fotter.html' %}
 
+{% if energy_type != "solar" %}
+{% include 'fotter.html' %}
 {% endif %}
 {% endblock %}

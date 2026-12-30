@@ -13,17 +13,17 @@ def resolve_energy_context(request, default: str = "wind") -> str:
         explicit = (request.POST.get("energy") or "").strip().lower()
 
     if explicit in ("solar", "wind"):
-        if hasattr(request, "session"):
+        if hasattr(request, "session") and request.session.get("active_energy") != explicit:
             request.session["active_energy"] = explicit
         return explicit
 
     path = (getattr(request, "path", "") or "").lower()
     if path.startswith("/solar"):
-        if hasattr(request, "session"):
+        if hasattr(request, "session") and request.session.get("active_energy") != "solar":
             request.session["active_energy"] = "solar"
         return "solar"
     if path.startswith("/customer/wind") or path in ("/", "/core/", "/wind/"):
-        if hasattr(request, "session"):
+        if hasattr(request, "session") and request.session.get("active_energy") != "wind":
             request.session["active_energy"] = "wind"
         return "wind"
 

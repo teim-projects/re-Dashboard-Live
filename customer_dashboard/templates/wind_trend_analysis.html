@@ -773,22 +773,63 @@
   </div>
 
   <!-- ================= 7. CHARTS: SECTION B - HEATMAP MATRIX ================= -->
-  <div id="section-heatmap" class="trend-section">
-    <div class="chart-card">
-      <div class="chart-card-header">
+  <div id="section-heatmap" class="trend-section" data-no-uc>
+    <div class="chart-card" data-no-uc>
+      <div class="chart-card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
         <div>
           <h3 class="chart-card-title">
             <i class="fa-solid fa-calendar-check text-info"></i> 7. Machine Monthly Health Calendar
           </h3>
-          <div class="chart-card-desc">Easy monthly health check for all machines: Green = Good (≥95%), Yellow = Normal (90-95%), Red = Breakdown / Low (<90%)</div>
+          <div class="chart-card-desc">Easy monthly health check for all machines: Green = Good (≥95%), Yellow = Normal (90–95%), Red = Breakdown / Low (&lt;90%)</div>
         </div>
-        <div class="d-flex align-items-center gap-2">
+        <div class="d-flex flex-wrap align-items-center gap-2">
           <span class="badge badge-optimal px-2 py-1"><i class="fa-solid fa-circle me-1"></i>Good (≥ 95%)</span>
           <span class="badge badge-moderate px-2 py-1"><i class="fa-solid fa-circle me-1"></i>Normal (90 - 95%)</span>
-          <span class="badge badge-critical px-2 py-1"><i class="fa-solid fa-circle me-1"></i>Breakdown (< 90%)</span>
+          <span class="badge badge-critical px-2 py-1"><i class="fa-solid fa-circle me-1"></i>Breakdown (&lt; 90%)</span>
         </div>
       </div>
-      <div id="chartHeatmapMatrix" style="min-height: 480px;"></div>
+
+      <!-- Heatmap Filter & Sort Toolbar -->
+      <div class="d-flex flex-wrap align-items-center gap-2 px-3 py-2 border-bottom" style="background:#f8fafc;">
+        <div style="position:relative; flex:1 1 160px; max-width:240px;">
+          <i class="fa-solid fa-magnifying-glass" style="position:absolute; left:10px; top:50%; transform:translateY(-50%); font-size:11px; color:#94a3b8; pointer-events:none;"></i>
+          <input type="text" id="hmSearchInput" placeholder="Search turbine..." style="width:100%; height:30px; padding:0 10px 0 28px; border:1px solid #cbd5e1; border-radius:8px; font-size:12px; font-weight:500; outline:none; background:#fff; color:#1e293b;">
+        </div>
+        <select id="hmStatusFilter" aria-label="Filter turbine health status" style="height:30px; padding:0 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:12px; font-weight:600; background:#fff; color:#334155; cursor:pointer;">
+          <option value="all">All Turbines</option>
+          <option value="breakdown">Has Breakdown (&lt; 90%)</option>
+          <option value="normal">Has Normal (90–95%)</option>
+          <option value="good">All Good (≥ 95%)</option>
+        </select>
+        <select id="hmSortSelect" aria-label="Sort turbines" style="height:30px; padding:0 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:12px; font-weight:600; background:#fff; color:#334155; cursor:pointer;">
+          <option value="worst">Worst Avg First</option>
+          <option value="best">Best Avg First</option>
+          <option value="name_asc">Name: A → Z</option>
+        </select>
+        <select id="hmPageSize" aria-label="Rows per page" style="height:30px; padding:0 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:12px; font-weight:600; background:#fff; color:#334155; cursor:pointer;">
+          <option value="12" selected>12 / page</option>
+          <option value="18">18 / page</option>
+          <option value="25">25 / page</option>
+          <option value="40">40 / page</option>
+          <option value="all">Show All</option>
+        </select>
+        <span id="hmCountBadge" class="ms-auto badge bg-light text-dark border px-2 py-1" style="font-size:11px; font-weight:600;"></span>
+      </div>
+
+      <div class="p-3">
+        <div id="chartHeatmapMatrix" style="min-height: 280px; width: 100%;" data-no-uc></div>
+        <div id="hmEmptyState" class="text-center text-muted py-5 small fw-semibold" style="display:none; border:1px dashed #cbd5e1; border-radius:12px; background:#f8fafc;">
+          No turbines match the selected filter.
+        </div>
+      </div>
+
+      <!-- Heatmap Pagination Footer -->
+      <div id="hmPagerFooter" class="d-flex flex-wrap justify-content-between align-items-center gap-2 px-3 py-2 border-top" style="background:#f8fafc; font-size:12px; color:#64748b;">
+        <span id="hmPagerInfo" class="fw-semibold text-dark"></span>
+        <nav aria-label="Health Calendar pagination">
+          <ul class="pagination pagination-sm mb-0" id="hmPagerNav"></ul>
+        </nav>
+      </div>
     </div>
   </div>
 
@@ -1301,44 +1342,215 @@
       chartInstances.yearlyLoss.render();
     }
 
-    // NEW: Turbine vs Month Heatmap Matrix
+    // 7. Turbine vs Month Heatmap Matrix (Clean, Spacious, Filterable & Paginated)
     if (document.querySelector("#chartHeatmapMatrix") && chartsData.heatmap_series) {
-      const optHeatmap = {
-        series: chartsData.heatmap_series,
-        chart: {
-          height: 480,
-          type: "heatmap",
-          toolbar: { show: true },
-          fontFamily: "inherit"
-        },
-        dataLabels: {
-          enabled: true,
-          style: { fontSize: "10px", fontWeight: 700, colors: ["#1e293b"] },
-          formatter: v => v ? v.toFixed(0) + "%" : ""
-        },
-        plotOptions: {
-          heatmap: {
-            radius: 4,
-            enableShades: true,
-            colorScale: {
-              ranges: [
-                { from: 0, to: 89.9, name: "< 90% (Breakdown / Low)", color: "#fecdd3" },
-                { from: 90.0, to: 94.9, name: "90% - 95% (Normal)", color: "#fef08a" },
-                { from: 95.0, to: 100, name: "≥ 95% (Good / Healthy)", color: "#a7f3d0" }
-              ]
-            }
+      const hmHost = document.querySelector("#chartHeatmapMatrix");
+      const hmEmpty = document.getElementById("hmEmptyState");
+      const hmSearch = document.getElementById("hmSearchInput");
+      const hmStatus = document.getElementById("hmStatusFilter");
+      const hmSort = document.getElementById("hmSortSelect");
+      const hmSizeSel = document.getElementById("hmPageSize");
+      const hmCountBadge = document.getElementById("hmCountBadge");
+      const hmPagerInfo = document.getElementById("hmPagerInfo");
+      const hmPagerNav = document.getElementById("hmPagerNav");
+
+      const rawHmSeries = (chartsData.heatmap_series || []).map(row => {
+        const vals = (row.data || []).map(pt => {
+          const raw = (pt && typeof pt === "object") ? pt.y : pt;
+          const n = Number(raw);
+          return Number.isFinite(n) ? n : null;
+        });
+        const nonNull = vals.filter(v => v !== null && v > 0);
+        const avg = nonNull.length ? nonNull.reduce((a, b) => a + b, 0) / nonNull.length : -1;
+        const hasBreakdown = nonNull.some(v => v < 90);
+        const hasNormal = nonNull.some(v => v >= 90 && v < 95);
+        const allGood = nonNull.length > 0 && nonNull.every(v => v >= 95);
+        return {
+          name: row.name,
+          data: (row.data || []),
+          avg,
+          hasBreakdown,
+          hasNormal,
+          allGood
+        };
+      });
+
+      let hmPage = 1;
+
+      function getFilteredHm() {
+        const q = (hmSearch?.value || "").trim().toLowerCase();
+        const st = hmStatus?.value || "all";
+        const sort = hmSort?.value || "worst";
+        let list = rawHmSeries.filter(r => {
+          if (q && !String(r.name || "").toLowerCase().includes(q)) return false;
+          if (st === "breakdown" && !r.hasBreakdown) return false;
+          if (st === "normal" && !r.hasNormal) return false;
+          if (st === "good" && !r.allGood) return false;
+          return true;
+        });
+        list = [...list];
+        if (sort === "best") list.sort((a, b) => b.avg - a.avg);
+        else if (sort === "name_asc") list.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+        else list.sort((a, b) => a.avg - b.avg);
+        return list;
+      }
+
+      function renderHmPager(total, eff, totalPages, start, end) {
+        if (hmCountBadge) {
+          hmCountBadge.textContent = total + " turbine" + (total === 1 ? "" : "s");
+        }
+        if (hmPagerInfo) {
+          hmPagerInfo.textContent = !total
+            ? "0 turbines"
+            : (total <= eff ? `Showing all ${total} turbines` : `Showing ${start + 1}–${end} of ${total} turbines`);
+        }
+        if (!hmPagerNav) return;
+        hmPagerNav.innerHTML = "";
+        if (totalPages <= 1) return;
+
+        const addBtn = (label, page, disabled, active) => {
+          const li = document.createElement("li");
+          li.className = "page-item" + (disabled ? " disabled" : "") + (active ? " active" : "");
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "page-link";
+          btn.textContent = label;
+          if (!disabled && !active) {
+            btn.addEventListener("click", () => { hmPage = page; renderHeatmapPage(); });
           }
-        },
-        xaxis: { categories: monthNames, title: { text: "Months (Jan - Dec)" } },
-        yaxis: { title: { text: "Turbine" } },
-        tooltip: {
-          theme: "light",
-          y: { formatter: v => v.toFixed(1) + "% Availability" }
-        },
-        grid: { borderColor: "#f1f5f9" }
-      };
-      chartInstances.heatmapMatrix = new ApexCharts(document.querySelector("#chartHeatmapMatrix"), optHeatmap);
-      chartInstances.heatmapMatrix.render();
+          li.appendChild(btn);
+          hmPagerNav.appendChild(li);
+        };
+
+        addBtn("«", hmPage - 1, hmPage === 1, false);
+        const pages = Array.from(new Set([1, totalPages, hmPage - 1, hmPage, hmPage + 1]))
+          .filter(p => p >= 1 && p <= totalPages)
+          .sort((a, b) => a - b);
+        let prev = 0;
+        pages.forEach(p => {
+          if (p - prev > 1) {
+            const dots = document.createElement("li");
+            dots.className = "page-item disabled";
+            dots.innerHTML = '<span class="page-link">…</span>';
+            hmPagerNav.appendChild(dots);
+          }
+          addBtn(String(p), p, false, p === hmPage);
+          prev = p;
+        });
+        addBtn("»", hmPage + 1, hmPage === totalPages, false);
+      }
+
+      function renderHeatmapPage() {
+        const filtered = getFilteredHm();
+        const total = filtered.length;
+        const sizeVal = hmSizeSel?.value || "12";
+        const eff = sizeVal === "all" ? Math.max(total, 1) : parseInt(sizeVal, 10);
+        const totalPages = Math.max(1, Math.ceil(total / eff));
+        if (hmPage > totalPages) hmPage = totalPages;
+        if (hmPage < 1) hmPage = 1;
+        const start = sizeVal === "all" ? 0 : (hmPage - 1) * eff;
+        const slice = sizeVal === "all" ? filtered : filtered.slice(start, start + eff);
+        const end = Math.min(start + slice.length, total);
+
+        renderHmPager(total, eff, totalPages, start, end);
+
+        if (chartInstances.heatmapMatrix) {
+          try { chartInstances.heatmapMatrix.destroy(); } catch (e) {}
+          chartInstances.heatmapMatrix = null;
+        }
+        hmHost.innerHTML = "";
+
+        if (!slice.length) {
+          hmHost.style.display = "none";
+          if (hmEmpty) hmEmpty.style.display = "block";
+          return;
+        }
+        hmHost.style.display = "";
+        if (hmEmpty) hmEmpty.style.display = "none";
+
+        /* ApexCharts renders series bottom-to-top, reverse so #1 stays at top */
+        const orderedSlice = [...slice].reverse().map(r => ({ name: r.name, data: r.data }));
+        const rowPx = slice.length > 35 ? 24 : 34;
+        const chartHeight = Math.max(260, slice.length * rowPx + 120);
+
+        const optHeatmap = {
+          series: orderedSlice,
+          chart: {
+            height: chartHeight,
+            type: "heatmap",
+            toolbar: { show: true },
+            fontFamily: "'Inter', system-ui, -apple-system, sans-serif",
+            animations: { enabled: true, speed: 450 }
+          },
+          stroke: {
+            width: 3,
+            colors: ["#ffffff"]
+          },
+          dataLabels: {
+            enabled: true,
+            style: {
+              fontSize: slice.length > 35 ? "9px" : "11px",
+              fontWeight: 700,
+              colors: ["#0f172a"]
+            },
+            formatter: v => (v === null || v === undefined || Number.isNaN(Number(v)) || Number(v) <= 0) ? "–" : Math.round(Number(v)) + "%"
+          },
+          plotOptions: {
+            heatmap: {
+              radius: 6,
+              enableShades: false,
+              useFillColorAsStroke: false,
+              colorScale: {
+                ranges: [
+                  { from: 0, to: 89.99, name: "< 90% (Breakdown / Low)", color: "#fda4af" },
+                  { from: 90.0, to: 94.99, name: "90% - 95% (Normal)", color: "#fde68a" },
+                  { from: 95.0, to: 100.01, name: "≥ 95% (Good / Healthy)", color: "#86efac" }
+                ]
+              }
+            }
+          },
+          xaxis: {
+            categories: monthNames,
+            position: "top",
+            axisBorder: { show: false },
+            axisTicks: { show: false },
+            labels: { style: { fontSize: "12px", fontWeight: 700, colors: "#334155" } },
+            title: { text: "Months (Jan - Dec)", style: { fontSize: "12px", fontWeight: 700, color: "#475569" } }
+          },
+          yaxis: {
+            labels: {
+              minWidth: 68,
+              maxWidth: 110,
+              style: { fontSize: "11px", fontWeight: 700, colors: "#1e293b" }
+            },
+            title: { text: "Turbine", style: { fontSize: "12px", fontWeight: 700, color: "#475569" } }
+          },
+          legend: {
+            show: true,
+            position: "top",
+            horizontalAlign: "left",
+            fontSize: "12px",
+            fontWeight: 600,
+            markers: { radius: 4, width: 12, height: 12 },
+            itemMargin: { horizontal: 12, vertical: 6 }
+          },
+          tooltip: {
+            theme: "dark",
+            y: {
+              formatter: v => (v === null || v === undefined || Number.isNaN(Number(v))) ? "No data" : Number(v).toFixed(1) + "% Availability"
+            }
+          },
+          grid: { padding: { right: 12, left: 6 } }
+        };
+        chartInstances.heatmapMatrix = new ApexCharts(hmHost, optHeatmap);
+        chartInstances.heatmapMatrix.render();
+      }
+
+      if (hmSearch) hmSearch.addEventListener("input", () => { hmPage = 1; renderHeatmapPage(); });
+      if (hmStatus) hmStatus.addEventListener("change", () => { hmPage = 1; renderHeatmapPage(); });
+      if (hmSort) hmSort.addEventListener("change", () => { hmPage = 1; renderHeatmapPage(); });
+      if (hmSizeSel) hmSizeSel.addEventListener("change", () => { hmPage = 1; renderHeatmapPage(); });
+      renderHeatmapPage();
     }
 
     // 5. Machine-wise Generation Ranking (Pastel Sky with soft gradient)

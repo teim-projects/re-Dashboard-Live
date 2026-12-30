@@ -1963,7 +1963,7 @@ def _build_breakdown_management_visuals(alerts, btype):
         return sorted(
             rows,
             key=lambda row: (-row[sort_field], row["label"].casefold()),
-        )[:10]
+        )
 
     if month_counts:
         month_range = pd.period_range(
@@ -4200,6 +4200,42 @@ def solar_prescriptive_analysis(request):
     )
 
 
+def _bd_alerts_cache_key(request):
+    session_key = getattr(getattr(request, "session", None), "session_key", None) or "anon"
+    user_id = getattr(getattr(request, "user", None), "pk", None) or "anon"
+    return f"bd_alerts:{user_id}:{session_key}"
+
+
+def _store_bd_alerts(request, alerts):
+    """Store large alert lists in server cache instead of bloating the DB session row."""
+    import logging
+    from django.core.cache import cache
+
+    if hasattr(request, "session") and "bd_alerts" in request.session:
+        request.session.pop("bd_alerts", None)
+    try:
+        cache.set(_bd_alerts_cache_key(request), alerts, timeout=3600)
+    except Exception:
+        logging.getLogger(__name__).exception(
+            "Failed to cache bd_alerts for user=%s", getattr(request.user, "username", "")
+        )
+
+
+def _get_bd_alerts(request):
+    import logging
+    from django.core.cache import cache
+
+    try:
+        cached = cache.get(_bd_alerts_cache_key(request))
+        if cached is not None:
+            return cached
+    except Exception:
+        logging.getLogger(__name__).exception(
+            "Failed to read bd_alerts cache for user=%s", getattr(request.user, "username", "")
+        )
+    return request.session.get("bd_alerts", [])
+
+
 def _selected_energy_type(request, default="wind"):
     session = getattr(request, "session", None)
     selected = session.get("selected_energy_type") if session is not None else None
@@ -4207,7 +4243,7 @@ def _selected_energy_type(request, default="wind"):
         selected = request.GET.get("energy_type")
     selected = (selected or default).strip().lower()
     selected = selected if selected in {"wind", "solar"} else default
-    if session is not None:
+    if session is not None and session.get("selected_energy_type") != selected:
         session["selected_energy_type"] = selected
     return selected
 
@@ -4768,7 +4804,8 @@ def _breakdown_analysis(
     username = request.user.username.lower().strip()
     if energy_type_override is not None:
         energy_type = energy_type_override
-        request.session["selected_energy_type"] = energy_type
+        if request.session.get("selected_energy_type") != energy_type:
+            request.session["selected_energy_type"] = energy_type
     else:
         energy_type = _selected_energy_type(request)
     if energy_type not in {"wind", "solar"}:
@@ -4913,7 +4950,7 @@ def _breakdown_analysis(
         )
         cached_dashboard = _safe_view_cache_get(breakdown_cache_key)
         if cached_dashboard is not None:
-            request.session["bd_alerts"] = cached_dashboard["all_alerts"]
+            _store_bd_alerts(request, cached_dashboard["all_alerts"])
             return render(
                 request,
                 template_name,
@@ -4947,7 +4984,7 @@ def _breakdown_analysis(
         )
         cached_context = _safe_view_cache_get(recurrence_cache_key)
         if cached_context is not None:
-            request.session["bd_alerts"] = cached_context["alerts"]
+            _store_bd_alerts(request, cached_context["alerts"])
             return render(request, template_name, cached_context)
 
     predictive_cache_key = None
@@ -5907,7 +5944,7 @@ def _breakdown_analysis(
         affected_wtgs = len(chart_data)
         most_repetitive_wtg = max(chart_data, key=chart_data.get) if chart_data else None
         most_repetitions = chart_data.get(most_repetitive_wtg, 0)
-        request.session["bd_alerts"] = alerts
+        _store_bd_alerts(request, alerts)
         recurrence_context = {
             "alerts": alerts,
             "chart_data": chart_data,
@@ -5981,7 +6018,7 @@ def _breakdown_analysis(
             most_repetitive_wtg, most_repetitions = max(
                 chart_data.items(), key=lambda item: item[1]
             )
-        request.session["bd_alerts"] = alerts
+        _store_bd_alerts(request, alerts)
         page_alerts, alert_page_obj, alert_page_query = (
             _paginate_breakdown_alerts(request, alerts)
         )
@@ -6058,7 +6095,7 @@ def _breakdown_analysis(
     # -----------------------------------------------
     # 8️⃣ RENDER REPETITIVE BREAKDOWN DASHBOARD
     # -----------------------------------------------
-    request.session["bd_alerts"] = alerts
+    _store_bd_alerts(request, alerts)
     page_alerts, alert_page_obj, alert_page_query = (
         _paginate_breakdown_alerts(request, alerts)
     )
@@ -6214,7 +6251,7 @@ from django.contrib.auth.decorators import login_required
 @login_required
 def email_breakdown_alerts(request):
     try:
-        alerts = request.session.get("bd_alerts", [])
+        alerts = _get_bd_alerts(request)
         user = request.user
 
         if not alerts:

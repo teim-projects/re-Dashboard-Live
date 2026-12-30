@@ -1,9 +1,10 @@
 <style>
     .analysis-filter-shell {
-        padding: 10px 12px;
-        background: #f8fafc;
-        border: 1px solid #e8edf3;
+        padding: 14px 16px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
         border-radius: 16px;
+        box-shadow: 0 4px 16px -4px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.03);
     }
 
     .analysis-filter-toolbar {
@@ -14,25 +15,25 @@
     }
 
     .recurrence-risk-filter-toolbar {
-        flex-wrap: nowrap;
-        overflow-x: auto;
+        flex-wrap: wrap;
     }
 
     .recurrence-risk-filter-toolbar .analysis-filter-pill {
-        gap: 6px;
-        padding-right: 9px;
-        padding-left: 9px;
+        gap: 7px;
+        padding-right: 11px;
+        padding-left: 11px;
     }
 
     .recurrence-risk-filter-toolbar .analysis-filter-control {
-        max-width: 125px;
+        max-width: 145px;
     }
 
     .analysis-filter-actions {
-        flex: 1 0 100%;
-        display: flex;
-        justify-content: center;
-        gap: 10px;
+        margin-left: auto;
+        flex: 0 0 auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
     }
 
     .analysis-filter-pill {
@@ -41,35 +42,50 @@
         gap: 8px;
         min-height: 40px;
         padding: 0 13px;
-        color: #334155;
-        background: #fff;
-        border: 1px solid #dfe4ea;
-        border-radius: 999px;
-        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+        color: #1e293b;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
         white-space: nowrap;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+
+    .analysis-filter-pill:hover {
+        background: #ffffff;
+        border-color: #cbd5e1;
+    }
+
+    .analysis-filter-pill:focus-within {
+        background: #ffffff;
+        border-color: #3b82f6;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.14);
     }
 
     .analysis-filter-pill label {
         margin: 0;
-        color: #334155;
-        font-size: 0.9rem;
-        font-weight: 500;
+        color: #64748b;
+        font-size: 0.78rem;
+        font-weight: 600;
+        letter-spacing: 0.01em;
     }
 
     .analysis-filter-pill > i:first-child {
         flex: 0 0 auto;
+        font-size: 0.85rem;
     }
 
     .analysis-filter-control {
-        min-width: 46px;
-        max-width: 175px;
-        padding: 0 2px 0 0;
-        color: #334155;
+        min-width: 56px;
+        max-width: 180px;
+        padding: 0 4px 0 0;
+        color: #0f172a;
         background: transparent;
         border: 0;
         outline: 0;
-        font-size: 0.9rem;
+        font-size: 0.86rem;
+        font-weight: 600;
         text-overflow: ellipsis;
+        cursor: pointer;
     }
 
     .analysis-filter-control:focus {
@@ -77,20 +93,22 @@
     }
 
     .analysis-filter-date {
-        width: 132px;
+        width: 126px;
         min-width: 0;
         font-size: 0.82rem;
+        font-weight: 500;
     }
 
     .analysis-filter-date-values {
         display: inline-flex;
         align-items: center;
-        gap: 7px;
+        gap: 6px;
     }
 
     .analysis-filter-date-separator {
         color: #94a3b8;
-        font-size: 0.8rem;
+        font-size: 0.78rem;
+        font-weight: 500;
     }
 
     .analysis-filter-action {
@@ -98,44 +116,55 @@
         align-items: center;
         justify-content: center;
         gap: 7px;
-        min-height: 40px;
-        padding: 0 15px;
-        border: 1px solid;
-        border-radius: 999px;
-        background: #fff;
-        font-size: 0.9rem;
-        font-weight: 500;
+        height: 40px;
+        padding: 0 18px;
+        border: 1px solid transparent;
+        border-radius: 10px;
+        font-size: 0.85rem;
+        font-weight: 600;
         text-decoration: none;
-        transition: background-color 0.15s ease, color 0.15s ease;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: all 0.16s ease;
     }
 
     .analysis-filter-apply {
-        color: #0d6efd;
-        border-color: #0d6efd;
+        color: #1d4ed8;
+        background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+        border-color: #bfdbfe;
+        box-shadow: 0 2px 6px rgba(96, 165, 250, 0.16);
     }
 
     .analysis-filter-apply:hover {
-        color: #fff;
-        background: #0d6efd;
+        color: #1e40af;
+        background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+        box-shadow: 0 4px 10px rgba(96, 165, 250, 0.24);
+        transform: translateY(-1px);
     }
 
     .analysis-filter-reset {
-        color: #dc3545;
-        border-color: #dc3545;
+        color: #475569;
+        background: #ffffff;
+        border-color: #cbd5e1;
     }
 
     .analysis-filter-reset:hover {
-        color: #fff;
-        background: #dc3545;
+        color: #dc2626;
+        background: #fef2f2;
+        border-color: #fecaca;
+    }
+
+    @media (max-width: 991.98px) {
+        .analysis-filter-actions {
+            margin-left: 0;
+            width: 100%;
+            justify-content: flex-end;
+        }
     }
 
     @media (max-width: 575.98px) {
         .analysis-filter-shell {
-            padding: 10px;
-        }
-
-        .recurrence-risk-filter-toolbar {
-            flex-wrap: wrap;
+            padding: 12px;
         }
 
         .analysis-filter-pill {
@@ -144,21 +173,25 @@
         }
 
         .analysis-filter-control {
-            max-width: 55%;
+            max-width: 60%;
         }
 
         .analysis-filter-date {
-            width: 46%;
-            max-width: 46%;
+            width: 45%;
+            max-width: 45%;
         }
 
         .analysis-filter-date-values {
-            flex: 1 1 100%;
-            justify-content: center;
+            flex: 1 1 auto;
+            justify-content: flex-end;
+        }
+
+        .analysis-filter-actions {
+            justify-content: stretch;
         }
 
         .analysis-filter-action {
-            flex: 1 1 auto;
+            flex: 1 1 0;
         }
     }
 </style>

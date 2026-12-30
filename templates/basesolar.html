@@ -211,6 +211,7 @@
     }
   </style>
 
+  {% include "includes/universal_chart_controls.html" %}
   {% block style_css %}{% endblock %}
 </head>
 
@@ -222,7 +223,7 @@
   <div class="container-fluid">
     <div class="row">
       <!-- Sidebar -->
-      <div class="col-md-3 col-12 col-lg-2 col-xl-2 col-xxl-3 p-0 sidebar-column box1">
+      <div class="col-md-3 col-12 col-lg-2 col-xl-2 col-xxl-2 p-0 sidebar-column box1">
         <div class="fixed-panel" id="dashboardPanel">
           {% block fixedcontent %}
           <h4 class="text-center mt-2 mb-3 sidebar-heading" style="color: #000000; font-weight: 800; font-size: 1.35rem; letter-spacing: 0.5px;">
@@ -481,7 +482,7 @@
       </div>
 
       <!-- Main content -->
-      <div class="col-12 col-md-9 col-lg-10 col-xl-10 col-xxl-9 content-wrapper box1" style="padding: 0px;">
+      <div class="col-12 col-md-9 col-lg-10 col-xl-10 col-xxl-10 content-wrapper box1" style="padding: 0px;">
         {% block content %}{% endblock %}
       </div>
     </div>

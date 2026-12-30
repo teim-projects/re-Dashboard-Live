@@ -2,91 +2,372 @@
 {{ prescriptive_visualizations|json_script:"prescriptive-visualizations-data" }}
 
 <style>
+    .pa-viz-heading {
+        font-size: 1.08rem;
+        font-weight: 800;
+        letter-spacing: -0.015em;
+        color: #0f172a;
+        margin: 0;
+    }
+
+    .pa-viz-sub {
+        font-size: 0.82rem;
+        color: #64748b;
+        margin: 2px 0 0 0;
+    }
+
+    /* Clean Neutral Chart Cards (Sand pastel ONLY inside chart graphics) */
+    .pa-chart-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        overflow: hidden;
+        box-shadow: 0 2px 12px -4px rgba(15, 23, 42, 0.06);
+        display: flex;
+        flex-direction: column;
+        height: 100%;
+        transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    }
+
+    .pa-chart-card:hover {
+        transform: translateY(-2px);
+        border-color: #cbd5e1;
+        box-shadow: 0 12px 26px -12px rgba(15, 23, 42, 0.12);
+    }
+
+    .pa-chart-header {
+        padding: 14px 18px 12px 18px;
+        background: #ffffff;
+        border-bottom: 1px solid #f1f5f9;
+    }
+
+    .pa-chart-title {
+        font-size: 0.96rem;
+        font-weight: 700;
+        color: #0f172a;
+        margin: 0 0 3px 0;
+        line-height: 1.25;
+    }
+
+    .pa-chart-desc {
+        font-size: 0.78rem;
+        color: #64748b;
+        margin: 0;
+        line-height: 1.35;
+    }
+
+    .pa-chart-controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 16px;
+        background: #f8fafc;
+        border-bottom: 1px solid #f1f5f9;
+    }
+
+    .pa-chart-search {
+        position: relative;
+        flex: 1 1 130px;
+        max-width: 210px;
+        min-width: 110px;
+    }
+
+    .pa-chart-search i {
+        position: absolute;
+        left: 9px;
+        top: 50%;
+        transform: translateY(-50%);
+        font-size: 0.7rem;
+        color: #94a3b8;
+        pointer-events: none;
+    }
+
+    .pa-chart-search input {
+        width: 100%;
+        height: 28px;
+        padding: 0 9px 0 26px;
+        border: 1px solid #cbd5e1;
+        border-radius: 7px;
+        background: #ffffff;
+        color: #1e293b;
+        font-size: 0.75rem;
+        outline: none;
+    }
+
+    .pa-chart-select {
+        height: 28px;
+        padding: 0 8px;
+        border: 1px solid #cbd5e1;
+        border-radius: 7px;
+        background: #ffffff;
+        color: #334155;
+        font-size: 0.74rem;
+        font-weight: 600;
+        outline: none;
+        cursor: pointer;
+    }
+
+    .pa-chart-body {
+        position: relative;
+        padding: 16px 18px;
+        flex: 1 1 auto;
+    }
+
     .prescriptive-chart-frame {
         position: relative;
         width: 100%;
-        height: 320px;
+        height: 310px;
+    }
+
+    .pa-chart-empty {
+        height: 100%;
+        min-height: 240px;
+        border: 1px dashed #cbd5e1;
+        border-radius: 12px;
+        background: #f8fafc;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 24px;
+    }
+
+    .pa-chart-empty-icon {
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        color: #64748b;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1rem;
+        margin-bottom: 10px;
+    }
+
+    .pa-chart-note {
+        font-size: 0.74rem;
+        color: #64748b;
+        padding: 8px 18px 12px 18px;
+        margin: 0;
+        background: #ffffff;
+    }
+
+    .pa-chart-pager {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 16px;
+        background: #f8fafc;
+        border-top: 1px solid #f1f5f9;
+        font-size: 0.74rem;
+        color: #64748b;
+    }
+
+    .pa-chart-pager-btns {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+    }
+
+    .pa-chart-page-btn {
+        min-width: 24px;
+        height: 24px;
+        padding: 0 6px;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        background: #ffffff;
+        color: #334155;
+        font-size: 0.72rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .pa-chart-page-btn.is-active {
+        background: #0f172a;
+        border-color: #0f172a;
+        color: #ffffff;
+    }
+
+    .pa-chart-page-btn:disabled {
+        opacity: 0.45;
+        cursor: default;
     }
 </style>
 
-<section class="mb-4" aria-labelledby="prescriptiveVisualizationsTitle">
-    <h2 id="prescriptiveVisualizationsTitle" class="h5 fw-bold mb-3">
-        Prescriptive analysis visualisations
-    </h2>
-    <div class="row g-4 mb-4">
-        <div class="col-xl-6">
-            <div class="card shadow-sm h-100">
-                <div class="card-body">
-                    <h3 class="h6 fw-bold">Maintenance urgency matrix</h3>
-                    <p class="small text-muted">
-                        Earlier expected failures appear to the left; higher predicted repair downtime appears higher.
-                        Red points indicate at least 70% estimated 30-day failure risk.
-                    </p>
-                    {% if prescriptive_visualizations.urgency_matrix.points %}
-                    <div class="prescriptive-chart-frame">
-                        <canvas id="prescriptiveUrgencyMatrix" aria-label="Maintenance urgency matrix by expected days to failure and repair downtime"></canvas>
-                    </div>
-                    {% else %}
-                    <p class="text-muted mb-0">The urgency matrix needs both a days-to-failure estimate and a repair-downtime estimate.</p>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-        <div class="col-xl-6">
-            <div class="card shadow-sm h-100">
-                <div class="card-body">
-                    <h3 class="h6 fw-bold">Actionable workload by OEM provider</h3>
-                    <p class="small text-muted">Current component recommendations grouped by predicted urgency tier.</p>
-                    {% if prescriptive_visualizations.provider_workload.labels %}
-                    <div class="prescriptive-chart-frame">
-                        <canvas id="prescriptiveProviderWorkload" aria-label="Recommended maintenance workload by provider and urgency"></canvas>
-                    </div>
-                    {% else %}
-                    <p class="text-muted mb-0">No eligible component recommendations are available.</p>
-                    {% endif %}
-                </div>
-            </div>
+<section class="mb-4" aria-labelledby="prescriptiveVisualizationsTitle" data-no-uc>
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+        <div>
+            <h2 id="prescriptiveVisualizationsTitle" class="pa-viz-heading">
+                Prescriptive analysis visualisations
+            </h2>
+            <p class="pa-viz-sub">Urgency matrix, OEM workload, downtime exposure &amp; recommended actions.</p>
         </div>
     </div>
 
-    <div class="row g-4">
-        <div class="col-xl-7">
-            <div class="card shadow-sm h-100">
-                <div class="card-body">
-                    <h3 class="h6 fw-bold">Downtime exposure vs intervention effort</h3>
-                    <p class="small text-muted">
-                        Risk-weighted expected repair downtime by provider (30-day failure probability × predicted repair downtime).
-                        This is an exposure estimate, not guaranteed downtime savings.
+    <div class="row g-3 mb-3">
+        <!-- 1. Maintenance Urgency Matrix -->
+        <div class="col-xl-6">
+            <section class="pa-chart-card" data-no-uc>
+                <div class="pa-chart-header">
+                    <h3 class="pa-chart-title">Maintenance urgency matrix</h3>
+                    <p class="pa-chart-desc">
+                        Earlier expected failures appear left; higher predicted repair downtime appears higher.
+                        Clay-sand points indicate &ge;70% estimated 30-day failure risk.
                     </p>
-                    {% if prescriptive_visualizations.downtime_exposure.labels %}
-                    <div class="prescriptive-chart-frame">
-                        <canvas id="prescriptiveDowntimeExposure" aria-label="Risk-weighted expected repair downtime by provider"></canvas>
-                    </div>
-                    {% else %}
-                    <p class="text-muted mb-0">Downtime exposure is unavailable until both risk and repair-downtime estimates are available.</p>
-                    {% endif %}
-                    {% if not prescriptive_visualizations.downtime_exposure.effort_data_available %}
-                    <p class="small text-muted mt-2 mb-0">
-                        Preventive labor-hour and intervention-cost inputs are not present in the breakdown data, so a cost/effort comparison cannot be calculated.
-                    </p>
-                    {% endif %}
                 </div>
-            </div>
+                {% if prescriptive_visualizations.urgency_matrix.points %}
+                <div class="pa-chart-controls">
+                    <select id="paUrgencyTier" class="pa-chart-select" aria-label="Filter urgency tier">
+                        <option value="ALL">All Tiers</option>
+                        <option value="High">High</option>
+                        <option value="Medium">Medium</option>
+                        <option value="Low">Low</option>
+                        <option value="Unscored">Unscored</option>
+                    </select>
+                </div>
+                <div class="pa-chart-body">
+                    <div class="prescriptive-chart-frame">
+                        <canvas id="prescriptiveUrgencyMatrix" data-no-uc aria-label="Maintenance urgency matrix by expected days to failure and repair downtime"></canvas>
+                    </div>
+                </div>
+                {% else %}
+                <div class="pa-chart-body">
+                    <div class="pa-chart-empty">
+                        <div class="pa-chart-empty-icon"><i class="fa-solid fa-crosshairs"></i></div>
+                        <div class="fw-semibold text-dark small mb-1">Urgency matrix unavailable</div>
+                        <div class="small text-muted" style="max-width:340px;">
+                            Both a days-to-failure estimate and a repair-downtime estimate are required to plot this matrix.
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </section>
         </div>
-        <div class="col-xl-5">
-            <div class="card shadow-sm h-100">
-                <div class="card-body">
-                    <h3 class="h6 fw-bold">Recommended action breakdown</h3>
-                    <p class="small text-muted">Interventions grouped into immediate inspection, preventive inspection, routine monitoring, and manual review.</p>
-                    {% if prescriptive_visualizations.action_breakdown %}
-                    <div class="prescriptive-chart-frame">
-                        <canvas id="prescriptiveActionBreakdown" aria-label="Breakdown of recommended maintenance actions"></canvas>
-                    </div>
-                    {% else %}
-                    <p class="text-muted mb-0">No recommended actions are available.</p>
-                    {% endif %}
+
+        <!-- 2. Actionable Workload by OEM Provider -->
+        <div class="col-xl-6">
+            <section class="pa-chart-card" data-no-uc>
+                <div class="pa-chart-header">
+                    <h3 class="pa-chart-title">Actionable workload by OEM provider</h3>
+                    <p class="pa-chart-desc">Current component recommendations grouped by predicted urgency tier.</p>
                 </div>
-            </div>
+                {% if prescriptive_visualizations.provider_workload.labels %}
+                <div class="pa-chart-controls">
+                    <div class="pa-chart-search">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" id="paWorkloadSearch" placeholder="Search provider...">
+                    </div>
+                    <select id="paWorkloadSort" class="pa-chart-select" aria-label="Sort providers">
+                        <option value="total_desc">Total: High → Low</option>
+                        <option value="total_asc">Total: Low → High</option>
+                        <option value="name_asc">Name: A → Z</option>
+                    </select>
+                </div>
+                <div class="pa-chart-body">
+                    <div class="prescriptive-chart-frame">
+                        <canvas id="prescriptiveProviderWorkload" data-no-uc aria-label="Recommended maintenance workload by provider and urgency"></canvas>
+                    </div>
+                </div>
+                <div class="pa-chart-pager" id="paWorkloadPager" style="display:none;"></div>
+                {% else %}
+                <div class="pa-chart-body">
+                    <div class="pa-chart-empty">
+                        <div class="pa-chart-empty-icon"><i class="fa-solid fa-chart-column"></i></div>
+                        <div class="fw-semibold text-dark small mb-1">No workload data</div>
+                        <div class="small text-muted">No eligible component recommendations are available.</div>
+                    </div>
+                </div>
+                {% endif %}
+            </section>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <!-- 3. Downtime Exposure vs Intervention Effort -->
+        <div class="col-xl-7">
+            <section class="pa-chart-card" data-no-uc>
+                <div class="pa-chart-header">
+                    <h3 class="pa-chart-title">Downtime exposure vs intervention effort</h3>
+                    <p class="pa-chart-desc">
+                        Risk-weighted expected repair downtime by provider (30-day failure probability &times; predicted repair downtime).
+                    </p>
+                </div>
+                {% if prescriptive_visualizations.downtime_exposure.labels %}
+                <div class="pa-chart-controls">
+                    <div class="pa-chart-search">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                        <input type="text" id="paExposureSearch" placeholder="Search provider...">
+                    </div>
+                    <select id="paExposureSort" class="pa-chart-select" aria-label="Sort exposure">
+                        <option value="desc">High → Low</option>
+                        <option value="asc">Low → High</option>
+                        <option value="name_asc">Name: A → Z</option>
+                    </select>
+                </div>
+                <div class="pa-chart-body">
+                    <div class="prescriptive-chart-frame">
+                        <canvas id="prescriptiveDowntimeExposure" data-no-uc aria-label="Risk-weighted expected repair downtime by provider"></canvas>
+                    </div>
+                </div>
+                <div class="pa-chart-pager" id="paExposurePager" style="display:none;"></div>
+                {% else %}
+                <div class="pa-chart-body">
+                    <div class="pa-chart-empty">
+                        <div class="pa-chart-empty-icon"><i class="fa-solid fa-hourglass-half"></i></div>
+                        <div class="fw-semibold text-dark small mb-1">Downtime exposure unavailable</div>
+                        <div class="small text-muted" style="max-width:360px;">
+                            Both risk probability and repair-downtime estimates are needed to calculate exposure.
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+                {% if not prescriptive_visualizations.downtime_exposure.effort_data_available %}
+                <p class="pa-chart-note">
+                    <i class="fa-regular fa-circle-info me-1"></i>Preventive labor-hour and intervention-cost inputs are not present in the breakdown data, so a cost/effort comparison cannot be calculated.
+                </p>
+                {% endif %}
+            </section>
+        </div>
+
+        <!-- 4. Recommended Action Breakdown -->
+        <div class="col-xl-5">
+            <section class="pa-chart-card" data-no-uc>
+                <div class="pa-chart-header">
+                    <h3 class="pa-chart-title">Recommended action breakdown</h3>
+                    <p class="pa-chart-desc">Grouped into immediate inspection, preventive inspection, routine monitoring &amp; manual review.</p>
+                </div>
+                {% if prescriptive_visualizations.action_breakdown %}
+                <div class="pa-chart-controls">
+                    <select id="paActionFilter" class="pa-chart-select" aria-label="Filter action category">
+                        <option value="">All Actions</option>
+                    </select>
+                    <select id="paActionSort" class="pa-chart-select" aria-label="Sort actions">
+                        <option value="default">Default Order</option>
+                        <option value="desc">High → Low</option>
+                        <option value="asc">Low → High</option>
+                    </select>
+                </div>
+                <div class="pa-chart-body">
+                    <div class="prescriptive-chart-frame">
+                        <canvas id="prescriptiveActionBreakdown" data-no-uc aria-label="Breakdown of recommended maintenance actions"></canvas>
+                    </div>
+                </div>
+                {% else %}
+                <div class="pa-chart-body">
+                    <div class="pa-chart-empty">
+                        <div class="pa-chart-empty-icon"><i class="fa-solid fa-chart-pie"></i></div>
+                        <div class="fw-semibold text-dark small mb-1">No recommended actions</div>
+                        <div class="small text-muted">No recommended actions are available for the selected filters.</div>
+                    </div>
+                </div>
+                {% endif %}
+            </section>
         </div>
     </div>
 </section>
@@ -96,146 +377,394 @@ document.addEventListener("DOMContentLoaded", function () {
     const dataElement = document.getElementById("prescriptive-visualizations-data");
     if (!dataElement || typeof Chart === "undefined") return;
     const data = JSON.parse(dataElement.textContent || "{}");
+
+    /* Light Sand Pastel Palette (ONLY for chart series!) */
+    const SAND_TIERS = {
+        High: "#e2b29f",     /* Soft terracotta sand */
+        Medium: "#ebd4a2",   /* Warm wheat sand */
+        Low: "#c8d6c3",      /* Dusty sage sand */
+        Unscored: "#d8cfc4"  /* Warm linen taupe */
+    };
+    const SAND_TIER_BORDERS = {
+        High: "#cc927b",
+        Medium: "#d4b572",
+        Low: "#9fb598",
+        Unscored: "#bab0a3"
+    };
+    const SAND_LIST = [
+        "#e6cfb0", /* Warm champagne sand */
+        "#e2b29f", /* Light terracotta sand */
+        "#ebd4a2", /* Golden wheat sand */
+        "#c8d6c3", /* Soft sage sand */
+        "#d8cfc4", /* Linen taupe */
+        "#dfc3ad", /* Peach dune */
+        "#d9d2b6", /* Soft oat */
+        "#cbbda8"  /* Desert stone */
+    ];
+
+    function mapSandColor(label, fallbackIndex) {
+        const s = String(label || "").toLowerCase();
+        if (s.includes("high") || s.includes("immediate") || s.includes("critical")) return SAND_TIERS.High;
+        if (s.includes("medium") || s.includes("preventive") || s.includes("moderate")) return SAND_TIERS.Medium;
+        if (s.includes("low") || s.includes("routine")) return SAND_TIERS.Low;
+        if (s.includes("unscored") || s.includes("manual") || s.includes("review")) return SAND_TIERS.Unscored;
+        return SAND_LIST[fallbackIndex % SAND_LIST.length];
+    }
+
+    /* Subtle depth shadow inside chart canvas + center total + bar value labels */
+    const sandGlowPlugin = {
+        id: "sandGlowPlugin",
+        beforeDatasetDraw(chart, args) {
+            if (!chart.canvas || !chart.canvas.id || !chart.canvas.id.startsWith("prescriptive")) return;
+            const ctx = chart.ctx;
+            ctx.save();
+            ctx.shadowColor = "rgba(148, 122, 92, 0.22)";
+            ctx.shadowBlur = 10;
+            ctx.shadowOffsetY = 3;
+        },
+        afterDatasetDraw(chart) {
+            if (!chart.canvas || !chart.canvas.id || !chart.canvas.id.startsWith("prescriptive")) return;
+            chart.ctx.restore();
+        }
+    };
+
+    const sandCenterTotalPlugin = {
+        id: "sandCenterTotalPlugin",
+        afterDraw(chart) {
+            if (chart.canvas.id !== "prescriptiveActionBreakdown") return;
+            const meta = chart.getDatasetMeta(0);
+            if (!meta || !meta.data || !meta.data.length) return;
+            const { x, y } = meta.data[0];
+            const total = (chart.data.datasets[0].data || []).reduce((s, v) => s + (Number(v) || 0), 0);
+            const ctx = chart.ctx;
+            ctx.save();
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.font = "800 22px 'Inter', system-ui, sans-serif";
+            ctx.fillStyle = "#0f172a";
+            ctx.fillText(total.toLocaleString("en-IN"), x, y - 6);
+            ctx.font = "600 10px 'Inter', system-ui, sans-serif";
+            ctx.fillStyle = "#64748b";
+            ctx.fillText("ACTIONS", x, y + 14);
+            ctx.restore();
+        }
+    };
+
+    const sandBarValuePlugin = {
+        id: "sandBarValuePlugin",
+        afterDatasetsDraw(chart) {
+            if (chart.canvas.id !== "prescriptiveDowntimeExposure") return;
+            const meta = chart.getDatasetMeta(0);
+            const ds = chart.data.datasets[0];
+            if (!meta || !ds || meta.hidden) return;
+            const ctx = chart.ctx;
+            ctx.save();
+            ctx.font = "700 11px 'Inter', system-ui, sans-serif";
+            ctx.fillStyle = "#334155";
+            ctx.textAlign = "left";
+            ctx.textBaseline = "middle";
+            meta.data.forEach((bar, i) => {
+                const v = ds.data[i];
+                if (v == null) return;
+                ctx.fillText(Number(v).toLocaleString("en-IN", { maximumFractionDigits: 1 }) + " h", bar.x + 8, bar.y);
+            });
+            ctx.restore();
+        }
+    };
+
     const commonOptions = {
         responsive: true,
         maintainAspectRatio: false,
-        animation: false,
-        plugins: { legend: { position: "bottom" } }
-    };
-    const makeChart = (id, config) => {
-        const element = document.getElementById(id);
-        if (element) new Chart(element, config);
-    };
-    const tierColors = {
-        High: "#dc3545",
-        Medium: "#f0ad00",
-        Low: "#198754",
-        Unscored: "#6c757d"
+        animation: { duration: 750, easing: "easeOutQuart" },
+        plugins: {
+            legend: { position: "bottom", labels: { usePointStyle: true, pointStyleWidth: 10, padding: 14, color: "#334155", font: { weight: "600", size: 11 } } },
+            tooltip: {
+                backgroundColor: "rgba(15, 23, 42, 0.92)",
+                padding: 10,
+                cornerRadius: 8
+            }
+        }
     };
 
+    function renderPager(pagerEl, total, pageSize, currentPage, noun, onPage, onSize) {
+        if (!pagerEl) return;
+        if (!total || total <= 6) {
+            pagerEl.style.display = "none";
+            return;
+        }
+        pagerEl.style.display = "flex";
+        const eff = pageSize === "all" ? Math.max(total, 1) : Number(pageSize);
+        const totalPages = Math.max(1, Math.ceil(total / eff));
+        const start = pageSize === "all" ? 0 : (currentPage - 1) * eff;
+        const end = Math.min(start + eff, total);
+
+        pagerEl.innerHTML = "";
+        const left = document.createElement("div");
+        left.className = "d-inline-flex align-items-center gap-2";
+        const info = document.createElement("span");
+        info.textContent = (pageSize === "all" || total <= eff) ? `All ${total} ${noun}` : `${start + 1}–${end} of ${total} ${noun}`;
+        left.appendChild(info);
+
+        const sel = document.createElement("select");
+        sel.className = "pa-chart-select";
+        sel.style.height = "24px";
+        [6, 10, 15, "all"].forEach(v => {
+            const o = document.createElement("option");
+            o.value = String(v);
+            o.textContent = v === "all" ? "All" : `${v}/pg`;
+            if (String(pageSize) === String(v)) o.selected = true;
+            sel.appendChild(o);
+        });
+        sel.addEventListener("change", () => onSize(sel.value === "all" ? "all" : parseInt(sel.value, 10)));
+        left.appendChild(sel);
+        pagerEl.appendChild(left);
+
+        if (totalPages > 1) {
+            const btns = document.createElement("div");
+            btns.className = "pa-chart-pager-btns";
+            const addBtn = (lbl, p, dis, act) => {
+                const b = document.createElement("button");
+                b.type = "button";
+                b.className = "pa-chart-page-btn" + (act ? " is-active" : "");
+                b.textContent = lbl;
+                b.disabled = dis;
+                if (!dis && !act) b.addEventListener("click", () => onPage(p));
+                btns.appendChild(b);
+            };
+            addBtn("«", currentPage - 1, currentPage === 1, false);
+            for (let p = 1; p <= totalPages; p++) {
+                if (p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1) {
+                    addBtn(String(p), p, false, p === currentPage);
+                }
+            }
+            addBtn("»", currentPage + 1, currentPage === totalPages, false);
+            pagerEl.appendChild(btns);
+        }
+    }
+
+    /* 1. Urgency Matrix Scatter (Light Sand Pastel) */
     const urgencyMatrix = data.urgency_matrix || {};
     const urgencyPoints = urgencyMatrix.points || [];
-    if (urgencyPoints.length) {
+    const urgencyEl = document.getElementById("prescriptiveUrgencyMatrix");
+    if (urgencyEl && urgencyPoints.length) {
         const tiers = ["High", "Medium", "Low", "Unscored"];
-        makeChart("prescriptiveUrgencyMatrix", {
+        const urgencyChart = new Chart(urgencyEl, {
             type: "scatter",
+            plugins: [sandGlowPlugin],
             data: {
                 datasets: tiers.map((tier) => ({
                     label: tier,
                     data: urgencyPoints
                         .filter((point) => point.tier === tier)
-                        .map((point) => ({
-                            x: point.x,
-                            y: point.y,
-                            asset: point.asset,
-                            component: point.component,
-                            probability: point.probability
-                        })),
-                    backgroundColor: tierColors[tier],
-                    pointRadius: 6,
-                    pointHoverRadius: 8
+                        .map((point) => ({ x: point.x, y: point.y, asset: point.asset, component: point.component, probability: point.probability })),
+                    backgroundColor: SAND_TIERS[tier],
+                    borderColor: SAND_TIER_BORDERS[tier],
+                    borderWidth: 1.5,
+                    pointRadius: 7,
+                    pointHoverRadius: 9
                 }))
             },
             options: {
                 ...commonOptions,
                 scales: {
-                    x: {
-                        beginAtZero: true,
-                        title: { display: true, text: "Expected days until next failure" }
-                    },
-                    y: {
-                        beginAtZero: true,
-                        title: { display: true, text: "Estimated repair downtime (hours)" }
-                    }
+                    x: { beginAtZero: true, grid: { color: "#f1f5f9" }, title: { display: true, text: "Expected days until next failure", color: "#475569", font: { weight: "600" } } },
+                    y: { beginAtZero: true, grid: { color: "#f1f5f9" }, title: { display: true, text: "Estimated repair downtime (hours)", color: "#475569", font: { weight: "600" } } }
                 },
                 plugins: {
                     ...commonOptions.plugins,
                     tooltip: {
+                        ...commonOptions.plugins.tooltip,
                         callbacks: {
                             label: (context) => {
-                                const point = context.raw;
-                                const risk = point.probability == null
-                                    ? "unscored"
-                                    : `${Math.round(point.probability * 100)}%`;
-                                return `${point.asset} · ${point.component}: ${point.x} days, ${point.y} h downtime, ${risk} risk`;
+                                const p = context.raw;
+                                const risk = p.probability == null ? "unscored" : `${Math.round(p.probability * 100)}%`;
+                                return `${p.asset} · ${p.component}: ${p.x} days, ${p.y} h downtime, ${risk} risk`;
                             }
                         }
                     }
                 }
             }
         });
+        const tierFilter = document.getElementById("paUrgencyTier");
+        if (tierFilter) {
+            tierFilter.addEventListener("change", () => {
+                const chosen = tierFilter.value;
+                urgencyChart.data.datasets.forEach(ds => {
+                    ds.hidden = chosen !== "ALL" && ds.label !== chosen;
+                });
+                urgencyChart.update();
+            });
+        }
     }
 
+    /* 2. Actionable Workload Stacked Bar (Light Sand Pastel) */
     const workload = data.provider_workload || {};
-    if ((workload.labels || []).length) {
-        makeChart("prescriptiveProviderWorkload", {
+    const workloadEl = document.getElementById("prescriptiveProviderWorkload");
+    if (workloadEl && (workload.labels || []).length) {
+        const rawLabels = workload.labels || [];
+        const rawDatasets = (workload.datasets || []).map((ds, i) => ({
+            label: ds.label,
+            data: ds.data || [],
+            backgroundColor: mapSandColor(ds.label, i),
+            borderColor: "#ffffff",
+            borderWidth: 1.5,
+            borderRadius: 6,
+            borderSkipped: false,
+            maxBarThickness: 56
+        }));
+        const workloadChart = new Chart(workloadEl, {
             type: "bar",
-            data: {
-                labels: workload.labels,
-                datasets: (workload.datasets || []).map((dataset) => ({
-                    label: dataset.label,
-                    data: dataset.data,
-                    backgroundColor: dataset.color,
-                    borderRadius: 3
-                }))
-            },
+            plugins: [sandGlowPlugin],
+            data: { labels: [], datasets: rawDatasets.map(ds => ({ ...ds, data: [] })) },
             options: {
                 ...commonOptions,
                 scales: {
-                    x: { stacked: true },
-                    y: {
-                        stacked: true,
-                        beginAtZero: true,
-                        title: { display: true, text: "Recommended interventions" }
-                    }
+                    x: { stacked: true, grid: { display: false }, ticks: { color: "#334155", font: { weight: "600" } } },
+                    y: { stacked: true, beginAtZero: true, grid: { color: "#f1f5f9" }, title: { display: true, text: "Recommended interventions", color: "#475569", font: { weight: "600" } } }
                 }
             }
         });
+
+        const wSearch = document.getElementById("paWorkloadSearch");
+        const wSort = document.getElementById("paWorkloadSort");
+        const wPager = document.getElementById("paWorkloadPager");
+        let wSize = 8, wPage = 1;
+
+        function renderWorkload() {
+            const q = (wSearch?.value || "").trim().toLowerCase();
+            const mode = wSort?.value || "total_desc";
+            let indices = rawLabels.map((lbl, i) => ({ i, lbl, total: rawDatasets.reduce((s, d) => s + (Number(d.data[i]) || 0), 0) }))
+                .filter(item => !q || String(item.lbl).toLowerCase().includes(q));
+            if (mode === "total_asc") indices.sort((a, b) => a.total - b.total);
+            else if (mode === "name_asc") indices.sort((a, b) => String(a.lbl).localeCompare(String(b.lbl)));
+            else indices.sort((a, b) => b.total - a.total);
+
+            const total = indices.length;
+            const eff = wSize === "all" ? Math.max(total, 1) : Number(wSize);
+            const maxP = Math.max(1, Math.ceil(total / eff));
+            if (wPage > maxP) wPage = maxP;
+            const start = wSize === "all" ? 0 : (wPage - 1) * eff;
+            const slice = wSize === "all" ? indices : indices.slice(start, start + eff);
+
+            workloadChart.data.labels = slice.map(it => it.lbl);
+            rawDatasets.forEach((ds, idx) => {
+                workloadChart.data.datasets[idx].data = slice.map(it => ds.data[it.i] || 0);
+            });
+            workloadChart.update();
+            renderPager(wPager, total, wSize, wPage, "providers", p => { wPage = p; renderWorkload(); }, s => { wSize = s; wPage = 1; renderWorkload(); });
+        }
+        if (wSearch) wSearch.addEventListener("input", () => { wPage = 1; renderWorkload(); });
+        if (wSort) wSort.addEventListener("change", () => { wPage = 1; renderWorkload(); });
+        renderWorkload();
     }
 
+    /* 3. Downtime Exposure Horizontal Bar (Warm Sand Gradient) */
     const exposure = data.downtime_exposure || {};
-    if ((exposure.labels || []).length) {
-        makeChart("prescriptiveDowntimeExposure", {
+    const expEl = document.getElementById("prescriptiveDowntimeExposure");
+    if (expEl && (exposure.labels || []).length) {
+        const expCtx = expEl.getContext("2d");
+        const sandGrad = expCtx.createLinearGradient(0, 0, expEl.parentElement.clientWidth || 500, 0);
+        sandGrad.addColorStop(0, "#f2e5d0");
+        sandGrad.addColorStop(0.55, "#e5cba5");
+        sandGrad.addColorStop(1, "#d5b084");
+
+        const rawItems = (exposure.labels || []).map((lbl, i) => ({ label: lbl, value: Number((exposure.values || [])[i]) || 0 }));
+        const expChart = new Chart(expEl, {
             type: "bar",
+            plugins: [sandGlowPlugin, sandBarValuePlugin],
             data: {
-                labels: exposure.labels,
+                labels: [],
                 datasets: [{
                     label: "Risk-weighted expected downtime (hours)",
-                    data: exposure.values,
-                    backgroundColor: "#3178c6",
-                    borderRadius: 4
+                    data: [],
+                    backgroundColor: sandGrad,
+                    borderColor: "#c99f6f",
+                    borderWidth: 1,
+                    borderRadius: 8,
+                    borderSkipped: false,
+                    maxBarThickness: 28
                 }]
             },
             options: {
                 ...commonOptions,
                 indexAxis: "y",
+                layout: { padding: { right: 52 } },
+                plugins: { ...commonOptions.plugins, legend: { display: false } },
                 scales: {
-                    x: {
-                        beginAtZero: true,
-                        title: { display: true, text: "Expected downtime exposure (hours)" }
-                    }
+                    x: { beginAtZero: true, grace: "14%", grid: { color: "#f1f5f9" }, title: { display: true, text: "Expected downtime exposure (hours)", color: "#475569", font: { weight: "600" } } },
+                    y: { grid: { display: false }, ticks: { color: "#334155", font: { weight: "600" } } }
                 }
             }
         });
+
+        const eSearch = document.getElementById("paExposureSearch");
+        const eSort = document.getElementById("paExposureSort");
+        const ePager = document.getElementById("paExposurePager");
+        let eSize = 8, ePage = 1;
+
+        function renderExposure() {
+            const q = (eSearch?.value || "").trim().toLowerCase();
+            const mode = eSort?.value || "desc";
+            let list = rawItems.filter(it => !q || String(it.label).toLowerCase().includes(q));
+            if (mode === "asc") list.sort((a, b) => a.value - b.value);
+            else if (mode === "name_asc") list.sort((a, b) => String(a.label).localeCompare(String(b.label)));
+            else list.sort((a, b) => b.value - a.value);
+
+            const total = list.length;
+            const eff = eSize === "all" ? Math.max(total, 1) : Number(eSize);
+            const maxP = Math.max(1, Math.ceil(total / eff));
+            if (ePage > maxP) ePage = maxP;
+            const start = eSize === "all" ? 0 : (ePage - 1) * eff;
+            const slice = eSize === "all" ? list : list.slice(start, start + eff);
+
+            expChart.data.labels = slice.map(it => it.label);
+            expChart.data.datasets[0].data = slice.map(it => it.value);
+            expChart.update();
+            renderPager(ePager, total, eSize, ePage, "providers", p => { ePage = p; renderExposure(); }, s => { eSize = s; ePage = 1; renderExposure(); });
+        }
+        if (eSearch) eSearch.addEventListener("input", () => { ePage = 1; renderExposure(); });
+        if (eSort) eSort.addEventListener("change", () => { ePage = 1; renderExposure(); });
+        renderExposure();
     }
 
+    /* 4. Recommended Action Breakdown Doughnut (Light Sand Pastel) */
     const actions = data.action_breakdown || [];
-    if (actions.length) {
-        makeChart("prescriptiveActionBreakdown", {
+    const actEl = document.getElementById("prescriptiveActionBreakdown");
+    if (actEl && actions.length) {
+        const aFilter = document.getElementById("paActionFilter");
+        const aSort = document.getElementById("paActionSort");
+        if (aFilter) {
+            actions.forEach(a => {
+                const o = document.createElement("option");
+                o.value = a.label;
+                o.textContent = `${a.label} (${a.count})`;
+                aFilter.appendChild(o);
+            });
+        }
+        const actChart = new Chart(actEl, {
             type: "doughnut",
+            plugins: [sandGlowPlugin, sandCenterTotalPlugin],
             data: {
-                labels: actions.map((action) => `${action.label} (${action.count})`),
-                datasets: [{
-                    data: actions.map((action) => action.count),
-                    backgroundColor: actions.map((action) => action.color),
-                    borderWidth: 0
-                }]
+                labels: [],
+                datasets: [{ data: [], backgroundColor: [], borderColor: "#ffffff", borderWidth: 4, hoverOffset: 10 }]
             },
-            options: {
-                ...commonOptions,
-                cutout: "62%"
-            }
+            options: { ...commonOptions, cutout: "65%" }
         });
+
+        function renderActions() {
+            const chosen = aFilter?.value || "";
+            const mode = aSort?.value || "default";
+            let rows = chosen ? actions.filter(a => a.label === chosen) : [...actions];
+            if (mode === "desc") rows.sort((a, b) => b.count - a.count);
+            else if (mode === "asc") rows.sort((a, b) => a.count - b.count);
+            actChart.data.labels = rows.map(a => `${a.label} (${a.count})`);
+            actChart.data.datasets[0].data = rows.map(a => a.count);
+            actChart.data.datasets[0].backgroundColor = rows.map((a, i) => mapSandColor(a.label, i));
+            actChart.update();
+        }
+        if (aFilter) aFilter.addEventListener("change", renderActions);
+        if (aSort) aSort.addEventListener("change", renderActions);
+        renderActions();
     }
 });
 </script>
