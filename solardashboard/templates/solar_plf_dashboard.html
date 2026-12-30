@@ -6,7 +6,26 @@
 {% block style_css %}
 {% include "includes/solar_theme_css.html" %}
 <style>
+  .plf-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+  @media (max-width: 1199.98px) {
+    .plf-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 767.98px) {
+    .plf-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 479.98px) {
+    .plf-kpi-grid { grid-template-columns: 1fr; }
+  }
   .plf-kpi-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 1.1rem 1.15rem;
     position: relative;
     overflow: hidden;
     border-top: 3px solid transparent;
@@ -16,17 +35,61 @@
     transform: translateY(-2px);
     box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
   }
+  .plf-kpi-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 40px;
+    margin-bottom: 0.75rem;
+  }
+  .plf-kpi-title {
+    font-size: 0.73rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: #64748b;
+    line-height: 1.25;
+  }
+  .plf-kpi-card .kpi-icon-bubble {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    font-size: 1.05rem;
+    flex-shrink: 0;
+  }
+  .plf-kpi-bottom {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .plf-kpi-value {
+    font-size: clamp(1.25rem, 1.45vw, 1.65rem);
+    line-height: 1.15;
+    margin: 0;
+    white-space: nowrap;
+  }
+  .plf-kpi-meta {
+    margin-top: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .plf-kpi-cyan   { border-top-color: #06b6d4; }
   .plf-kpi-green  { border-top-color: #10b981; }
   .plf-kpi-indigo { border-top-color: #6366f1; }
   .plf-kpi-amber  { border-top-color: #f59e0b; }
+  .plf-kpi-violet { border-top-color: #8b5cf6; }
 
   .plf-progress-track {
     height: 6px;
     border-radius: 999px;
     background: #e2e8f0;
     overflow: hidden;
-    margin-top: 0.6rem;
+    margin-top: 0.65rem;
   }
   .plf-progress-fill {
     height: 100%;
@@ -85,61 +148,75 @@
 
   {% include "includes/solar_filter_bar.html" %}
 
-  <!-- 4-CARD KPI DECK -->
-  <div class="row g-3 mb-4">
-    <div class="col-xl-3 col-md-6">
-      <div class="kpi-card plf-kpi-card plf-kpi-cyan h-100">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <span class="text-muted small fw-bold text-uppercase">Avg Daily PLF</span>
-          <div class="kpi-icon-bubble bg-info-subtle text-info"><i class="fa-solid fa-sun"></i></div>
-        </div>
-        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpiDaily">0.00%</h3>
+  <!-- 5-CARD KPI DECK -->
+  <div class="plf-kpi-grid">
+    <div class="kpi-card plf-kpi-card plf-kpi-cyan">
+      <div class="plf-kpi-head">
+        <span class="plf-kpi-title">Avg Daily PLF</span>
+        <div class="kpi-icon-bubble bg-info-subtle text-info"><i class="fa-solid fa-sun"></i></div>
+      </div>
+      <div class="plf-kpi-bottom">
+        <h3 class="fw-bold text-dark font-monospace plf-kpi-value" id="kpiDaily">0.00%</h3>
         <div class="plf-progress-track">
           <div id="barDaily" class="plf-progress-fill" style="background:#06b6d4;"></div>
         </div>
-        <small class="text-info fw-semibold mt-2 d-block">Daily Yield Load Factor</small>
+        <small class="text-info plf-kpi-meta d-block" title="Daily Yield Load Factor">Daily Yield Load Factor</small>
       </div>
     </div>
 
-    <div class="col-xl-3 col-md-6">
-      <div class="kpi-card plf-kpi-card plf-kpi-green h-100">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <span class="text-muted small fw-bold text-uppercase">Avg Monthly PLF</span>
-          <div class="kpi-icon-bubble bg-success-subtle text-success"><i class="fa-solid fa-calendar-days"></i></div>
-        </div>
-        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpiMonthly">0.00%</h3>
+    <div class="kpi-card plf-kpi-card plf-kpi-green">
+      <div class="plf-kpi-head">
+        <span class="plf-kpi-title">Avg Monthly PLF</span>
+        <div class="kpi-icon-bubble bg-success-subtle text-success"><i class="fa-solid fa-calendar-days"></i></div>
+      </div>
+      <div class="plf-kpi-bottom">
+        <h3 class="fw-bold text-dark font-monospace plf-kpi-value" id="kpiMonthly">0.00%</h3>
         <div class="plf-progress-track">
           <div id="barMonthly" class="plf-progress-fill" style="background:#10b981;"></div>
         </div>
-        <small class="text-success fw-semibold mt-2 d-block">Monthly Average Load Factor</small>
+        <small class="text-success plf-kpi-meta d-block" title="Monthly Average Load Factor">Monthly Avg Load Factor</small>
       </div>
     </div>
 
-    <div class="col-xl-3 col-md-6">
-      <div class="kpi-card plf-kpi-card plf-kpi-indigo h-100">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <span class="text-muted small fw-bold text-uppercase">Avg Yearly PLF</span>
-          <div class="kpi-icon-bubble bg-primary-subtle text-primary"><i class="fa-solid fa-chart-column"></i></div>
-        </div>
-        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpiYearly">0.00%</h3>
+    <div class="kpi-card plf-kpi-card plf-kpi-indigo">
+      <div class="plf-kpi-head">
+        <span class="plf-kpi-title">Avg Yearly PLF</span>
+        <div class="kpi-icon-bubble bg-primary-subtle text-primary"><i class="fa-solid fa-chart-column"></i></div>
+      </div>
+      <div class="plf-kpi-bottom">
+        <h3 class="fw-bold text-dark font-monospace plf-kpi-value" id="kpiYearly">0.00%</h3>
         <div class="plf-progress-track">
           <div id="barYearly" class="plf-progress-fill" style="background:#6366f1;"></div>
         </div>
-        <small class="text-primary fw-semibold mt-2 d-block">Annualised Plant Load Factor</small>
+        <small class="text-primary plf-kpi-meta d-block" title="Annualised Plant Load Factor">Annualised Load Factor</small>
       </div>
     </div>
 
-    <div class="col-xl-3 col-md-6">
-      <div class="kpi-card plf-kpi-card plf-kpi-amber h-100">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <span class="text-muted small fw-bold text-uppercase">Peak Daily PLF</span>
-          <div class="kpi-icon-bubble bg-warning-subtle text-warning"><i class="fa-solid fa-bolt"></i></div>
-        </div>
-        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpiPeak">0.00%</h3>
+    <div class="kpi-card plf-kpi-card plf-kpi-amber">
+      <div class="plf-kpi-head">
+        <span class="plf-kpi-title">Peak Daily PLF</span>
+        <div class="kpi-icon-bubble bg-warning-subtle text-warning"><i class="fa-solid fa-bolt"></i></div>
+      </div>
+      <div class="plf-kpi-bottom">
+        <h3 class="fw-bold text-dark font-monospace plf-kpi-value" id="kpiPeak">0.00%</h3>
         <div class="plf-progress-track">
           <div id="barPeak" class="plf-progress-fill" style="background:#f59e0b;"></div>
         </div>
-        <small class="text-warning fw-semibold mt-2 d-block">Maximum Recorded Daily PLF</small>
+        <small class="text-warning plf-kpi-meta d-block" title="Maximum Recorded Daily PLF">Max Recorded Daily PLF</small>
+      </div>
+    </div>
+
+    <div class="kpi-card plf-kpi-card plf-kpi-violet" title="CUF (%) = Actual generation / (Plant capacity × Total hours) × 100">
+      <div class="plf-kpi-head">
+        <span class="plf-kpi-title">CUF (%)</span>
+        <div class="kpi-icon-bubble" style="background:#ede9fe;color:#7c3aed;"><i class="fa-solid fa-gauge-simple-high"></i></div>
+      </div>
+      <div class="plf-kpi-bottom">
+        <h3 class="fw-bold text-dark font-monospace plf-kpi-value" id="kpiCUF">--</h3>
+        <div class="plf-progress-track">
+          <div id="barCUF" class="plf-progress-fill" style="background:#8b5cf6;"></div>
+        </div>
+        <small class="plf-kpi-meta d-block" id="kpiCUFMeta" style="color:#7c3aed;" title="Actual Gen / (Cap × Hrs)">Actual Gen / (Cap × Hrs)</small>
       </div>
     </div>
   </div>
@@ -226,6 +303,7 @@
               <th class="text-end">Daily PLF (%)</th>
               <th class="text-end">Monthly PLF (%)</th>
               <th class="text-end">Yearly PLF (%)</th>
+              <th class="text-end">CUF (%)</th>
             </tr>
           </thead>
           <tbody id="plfLogBody"></tbody>
@@ -257,11 +335,11 @@ const plfPaginator = SolarTablePaginator.create({
   paginationNavId: "plfLogPagination",
   csvBtnId: "plfLogCsvBtn",
   csvFilename: "solar_plf_performance.csv",
-  csvHeaders: ["Date", "Site", "Solar Location", "Quarter", "Daily PLF (%)", "Monthly PLF (%)", "Yearly PLF (%)"],
-  getCsvRow: (r) => [r.date, r.site, r.location || r.site, r.quarter, r.daily_plf ?? "", r.monthly_plf ?? "", r.yearly_plf ?? ""],
+  csvHeaders: ["Date", "Site", "Solar Location", "Quarter", "Daily PLF (%)", "Monthly PLF (%)", "Yearly PLF (%)", "CUF (%)"],
+  getCsvRow: (r) => [r.date, r.site, r.location || r.site, r.quarter, r.daily_plf ?? "", r.monthly_plf ?? "", r.yearly_plf ?? "", r.cuf ?? ""],
   getSearchText: (r) => `${r.date} ${r.site} ${r.location || ""} ${r.quarter}`,
   defaultPageSize: 10,
-  emptyColspan: 7,
+  emptyColspan: 8,
   emptyMessage: "No PLF records found.",
   renderRow: (r, _idx, esc) => {
     const dVal = r.daily_plf;
@@ -277,6 +355,7 @@ const plfPaginator = SolarTablePaginator.create({
         <td class="text-end">${dPill}</td>
         <td class="text-end font-monospace text-success fw-semibold">${r.monthly_plf != null ? Number(r.monthly_plf).toFixed(2) + "%" : "-"}</td>
         <td class="text-end font-monospace text-primary fw-semibold">${r.yearly_plf != null ? Number(r.yearly_plf).toFixed(2) + "%" : "-"}</td>
+        <td class="text-end font-monospace fw-semibold" style="color:#7c3aed;">${r.cuf != null ? Number(r.cuf).toFixed(2) + "%" : "-"}</td>
       </tr>`;
   },
 });
@@ -335,6 +414,26 @@ async function loadAndRender() {
 
   document.getElementById("kpiPeak").textContent = peak.toFixed(2) + "%";
   document.getElementById("barPeak").style.width = Math.min(100, peak * 2) + "%";
+
+  const cufVal = kpis.cuf;
+  const cufEl = document.getElementById("kpiCUF");
+  const cufBar = document.getElementById("barCUF");
+  const cufMetaEl = document.getElementById("kpiCUFMeta");
+  if (cufVal != null) {
+    cufEl.textContent = Number(cufVal).toFixed(2) + "%";
+    cufBar.style.width = Math.min(100, Math.max(0, Number(cufVal) * 2.5)) + "%";
+    const capText = kpis.cuf_capacity_kwp ? `${Number(kpis.cuf_capacity_kwp).toLocaleString()} kWp` : "-";
+    const hrsText = kpis.cuf_total_hours ? `${Number(kpis.cuf_total_hours).toLocaleString()} hrs` : "-";
+    const srcTag = kpis.capacity_source === "derived_from_plf" ? " (derived)" : "";
+    const cufMetaText = `${capText}${srcTag} • ${hrsText}`;
+    cufMetaEl.textContent = cufMetaText;
+    cufMetaEl.title = cufMetaText;
+  } else {
+    cufEl.textContent = "N/A";
+    cufBar.style.width = "0%";
+    cufMetaEl.textContent = "Actual Gen / (Cap × Hrs)";
+    cufMetaEl.title = "Actual Gen / (Cap × Hrs)";
+  }
 
   const siteCount = Number(kpis.site_count || (data.sites || []).length || 0);
   const locCount = Number(kpis.location_count || (data.locations || []).length || 0);

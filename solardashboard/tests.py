@@ -125,7 +125,8 @@ class SolarDataServiceTests(unittest.TestCase):
             }
         ]
 
-        with patch("solardashboard.data_service._fetch_solar_rows", return_value=sample_rows):
+        with patch("solardashboard.data_service._fetch_solar_rows", return_value=sample_rows), \
+             patch("solardashboard.data_service._load_solar_capacity_lookup", return_value=({}, {})):
             gen = get_solar_generation_data(user)
             self.assertEqual(gen["kpis"]["daily"], 4784.0)
             self.assertEqual(gen["sites"], ["Site 1"])
@@ -255,7 +256,8 @@ class SolarUnifiedWindFiltersTests(unittest.TestCase):
             }
             for i in range(1200)
         ]
-        with patch("solardashboard.data_service._fetch_solar_rows", return_value=many_rows):
+        with patch("solardashboard.data_service._fetch_solar_rows", return_value=many_rows), \
+             patch("solardashboard.data_service._load_solar_capacity_lookup", return_value=({}, {})):
             data = get_solar_generation_data(self.user)
             self.assertEqual(data["kpis"]["daily"], 120000.0)
             self.assertEqual(len(data["years"]), 4)
@@ -538,7 +540,8 @@ class SolarWindSeparationTests(unittest.TestCase):
             for i in range(600)
         ]
 
-        with patch("solardashboard.data_service._fetch_solar_rows", return_value=fake_rows):
+        with patch("solardashboard.data_service._fetch_solar_rows", return_value=fake_rows), \
+             patch("solardashboard.data_service._load_solar_capacity_lookup", return_value=({}, {})):
             exec_data = data_service.get_solar_executive_dashboard_data(self.user)
             self.assertEqual(len(exec_data["recent_rows"]), 600)
             self.assertIn("recent_rows_json", exec_data)
@@ -933,3 +936,128 @@ class SolarWeatherBreakdownApiTests(SimpleTestCase):
             selected_payload["weather_data"],
             [{"label": "Cloudy", "value": 3.25}],
         )
+
+
+class SolarPRSpecificYieldCUFTests(unittest.TestCase):
+    def setUp(self):
+        self.user = User(username="solar_user", is_staff=False, is_superuser=False)
+        self.factory = RequestFactory()
+
+    def test_pr_specific_yield_and_cuf_with_derived_capacity(self):
+        rows = [
+            {
+                "dt": date(2025, 11, 10),
+                "site_clean": "Zaheerabad",
+                "location_clean": "Z17",
+                "daily_gen": 11990.0,
+                "monthly_gen": 11990.0,
+                "yearly_gen": 11990.0,
+                "daily_plf": 16.6528,
+                "monthly_plf": 15.0,
+                "yearly_plf": 14.0,
+                "tilted_radiation": "6.82",
+                "horizontal_radiation": "5.72",
+                "radiation": "5.72",
+            },
+            {
+                "dt": date(2025, 11, 9),
+                "site_clean": "Zaheerabad",
+                "location_clean": "Z17",
+                "daily_gen": 6210.0,
+                "monthly_gen": 18200.0,
+                "yearly_gen": 18200.0,
+                "daily_plf": 8.625,
+                "monthly_plf": 12.0,
+                "yearly_plf": 13.5,
+                "tilted_radiation": "3,44",  # comma decimal typo -> 3.44
+                "horizontal_radiation": "3.11",
+                "radiation": "3.11",
+            },
+            {
+                "dt": date(2025, 11, 8),
+                "site_clean": "Zaheerabad",
+                "location_clean": "Z17",
+                "daily_gen": 9000.0,
+                "monthly_gen": 27200.0,
+                "yearly_gen": 27200.0,
+                "daily_plf": 12.5,
+                "monthly_plf": 12.5,
+                "yearly_plf": 13.0,
+                "tilted_radiation": "s",  # invalid -> falls back to horizontal 4.5
+                "horizontal_radiation": "4.5",
+                "radiation": "4.5",
+            },
+        ]
+
+        with patch("solardashboard.data_service._fetch_solar_rows", return_value=rows), \
+             patch("solardashboard.data_service._load_solar_capacity_lookup", return_value=({}, {})):
+            gen = get_solar_generation_data(self.user)
+            k = gen["kpis"]
+            self.assertAlmostEqual(k["installed_capacity_kwp"], 3000.0, places=1)
+            self.assertEqual(k["capacity_source"], "derived_from_plf")
+            # Specific Yield = (11990 + 6210 + 9000) / 3000 = 27200 / 3000 = 9.07
+            self.assertAlmostEqual(k["specific_yield"], 9.07, places=2)
+            # Energy-weighted PR = 27200 / (3000 * (6.82 + 3.44 + 4.5)) * 100 = 61.43%
+            self.assertAlmostEqual(k["pr"], 61.43, places=1)
+            self.assertEqual(k["pr_source"], "Tilted (POA)")
+            self.assertEqual(k["pr_records"], 3)
+            self.assertAlmostEqual(gen["table_rows"][0]["pr"], 58.60, places=1)
+            self.assertAlmostEqual(gen["table_rows"][1]["pr"], 60.17, places=1)
+            self.assertAlmostEqual(gen["table_rows"][2]["pr"], 66.67, places=1)
+
+            plf = get_solar_plf_data(self.user)
+            pk = plf["kpis"]
+            # CUF = 27200 / (3000 * 3 * 24) * 100 = 12.59%
+            self.assertAlmostEqual(pk["cuf"], 12.59, places=2)
+            self.assertEqual(pk["cuf_total_hours"], 72)
+            self.assertAlmostEqual(pk["cuf_capacity_kwp"], 3000.0, places=1)
+            self.assertEqual(pk["capacity_source"], "derived_from_plf")
+            self.assertAlmostEqual(plf["table_rows"][0]["cuf"], 16.65, places=2)
+
+    def test_explicit_installation_summary_capacity_overrides_derivation(self):
+        rows = [
+            {
+                "dt": date(2025, 11, 10),
+                "site_clean": "Site A",
+                "location_clean": "INV-1",
+                "daily_gen": 1000.0,
+                "monthly_gen": 1000.0,
+                "yearly_gen": 1000.0,
+                "daily_plf": 20.0,
+                "tilted_radiation": 5.0,
+            }
+        ]
+        # Explicit 0.5 MW = 500 kWp
+        with patch("solardashboard.data_service._fetch_solar_rows", return_value=rows), \
+             patch("solardashboard.data_service._load_solar_capacity_lookup", return_value=({"inv-1": 500.0}, {})):
+            gen = get_solar_generation_data(self.user)
+            self.assertEqual(gen["kpis"]["capacity_source"], "installation_summary")
+            self.assertEqual(gen["kpis"]["installed_capacity_kwp"], 500.0)
+            self.assertEqual(gen["kpis"]["specific_yield"], 2.0)  # 1000 / 500
+            self.assertEqual(gen["kpis"]["pr"], 40.0)  # 1000 / (500 * 5) * 100
+
+            plf = get_solar_plf_data(self.user)
+            self.assertAlmostEqual(plf["kpis"]["cuf"], 8.33, places=2)  # 1000 / (500 * 24) * 100
+
+    def test_energy_and_plf_templates_render_new_kpi_cards(self):
+        opts = {
+            "providers": [],
+            "customers": [],
+            "states": [],
+            "sites": [],
+            "locations": [],
+        }
+        with patch("solardashboard.data_service.get_solar_filter_options", return_value=opts):
+            req_energy = _attach_session(self.factory.get("/solar_dashboard_genration"))
+            req_energy.user = self.user
+            html_energy = solar_views.solar_dashboard_genration(req_energy).content.decode("utf-8")
+            self.assertIn("kpiPR", html_energy)
+            self.assertIn("kpiSpecificYield", html_energy)
+            self.assertIn("Performance Ratio (PR)", html_energy)
+            self.assertIn("Specific Yield", html_energy)
+
+            req_plf = _attach_session(self.factory.get("/solar_plf_dashboard/"))
+            req_plf.user = self.user
+            html_plf = solar_views.solar_plf_dashboard(req_plf).content.decode("utf-8")
+            self.assertIn("kpiCUF", html_plf)
+            self.assertIn("CUF (%)", html_plf)

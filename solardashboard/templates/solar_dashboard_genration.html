@@ -5,6 +5,110 @@
 
 {% block style_css %}
 {% include "includes/solar_theme_css.html" %}
+<style>
+  .energy-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.9rem;
+    margin-bottom: 1.5rem;
+  }
+  @media (max-width: 1199.98px) {
+    .energy-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (max-width: 767.98px) {
+    .energy-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 479.98px) {
+    .energy-kpi-grid { grid-template-columns: 1fr; }
+  }
+  .energy-kpi-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding: 1.05rem 1.1rem;
+    border-top: 3px solid transparent;
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+  }
+  .energy-kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.08);
+  }
+  .energy-kpi-accent-green  { border-top-color: #10b981; }
+  .energy-kpi-accent-blue   { border-top-color: #3b82f6; }
+  .energy-kpi-accent-amber  { border-top-color: #f59e0b; }
+  .energy-kpi-accent-indigo { border-top-color: #6366f1; }
+  .energy-kpi-accent-teal   { border-top-color: #0d9488; }
+
+  .energy-kpi-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 38px;
+    margin-bottom: 0.7rem;
+  }
+  .energy-kpi-title {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: #64748b;
+    line-height: 1.25;
+  }
+  .energy-kpi-card .kpi-icon-bubble {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    font-size: 1rem;
+    flex-shrink: 0;
+  }
+  .energy-kpi-body {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .energy-kpi-value-row {
+    display: flex;
+    align-items: baseline;
+    gap: 0.3rem;
+    flex-wrap: nowrap;
+    min-height: 32px;
+  }
+  .energy-kpi-value {
+    font-size: clamp(1.15rem, 1.35vw, 1.5rem);
+    line-height: 1.15;
+    margin: 0;
+    white-space: nowrap;
+  }
+  .energy-kpi-unit {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #64748b;
+    white-space: nowrap;
+  }
+  .energy-progress-track {
+    height: 5px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    overflow: hidden;
+    margin-top: 0.6rem;
+  }
+  .energy-progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    width: 0%;
+    transition: width 0.4s ease;
+  }
+  .energy-kpi-meta {
+    margin-top: 0.5rem;
+    font-size: 0.73rem;
+    font-weight: 600;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+</style>
 {% endblock %}
 
 {% block content %}
@@ -27,38 +131,90 @@
 
   {% include "includes/solar_filter_bar.html" %}
 
-  <!-- KPI CARDS -->
-  <div class="row g-3 mb-4">
-    <div class="col-md-4">
-      <div class="kpi-card">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <span class="text-muted small fw-bold text-uppercase">Sum Daily Generation</span>
-          <div class="kpi-icon-bubble bg-success-subtle text-success"><i class="fa-solid fa-bolt-lightning"></i></div>
+  <!-- 5-CARD SINGLE-ROW KPI DECK -->
+  <div class="energy-kpi-grid">
+    <div class="kpi-card energy-kpi-card energy-kpi-accent-green" title="Sum of filtered daily generation (kWh)">
+      <div class="energy-kpi-head">
+        <span class="energy-kpi-title">Sum Daily Gen</span>
+        <div class="kpi-icon-bubble bg-success-subtle text-success"><i class="fa-solid fa-bolt-lightning"></i></div>
+      </div>
+      <div class="energy-kpi-body">
+        <div class="energy-kpi-value-row">
+          <h3 class="fw-bold text-dark font-monospace energy-kpi-value" id="kpiDaily">0</h3>
+          <span class="energy-kpi-unit">kWh</span>
         </div>
-        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpiDaily">0</h3>
-        <small class="text-success fw-semibold mt-1 d-block"><i class="fa-solid fa-circle-check me-1"></i>kWh Filtered Daily Sum</small>
+        <div class="energy-progress-track">
+          <div class="energy-progress-fill" style="width: 100%; background: #10b981;"></div>
+        </div>
+        <small class="text-success energy-kpi-meta d-block" title="Filtered Daily Sum"><i class="fa-solid fa-circle-check me-1"></i>Filtered Daily Sum</small>
       </div>
     </div>
 
-    <div class="col-md-4">
-      <div class="kpi-card">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <span class="text-muted small fw-bold text-uppercase">Sum Monthly Generation</span>
-          <div class="kpi-icon-bubble bg-primary-subtle text-primary"><i class="fa-solid fa-calendar-days"></i></div>
+    <div class="kpi-card energy-kpi-card energy-kpi-accent-blue" title="Cumulative monthly generation (kWh)">
+      <div class="energy-kpi-head">
+        <span class="energy-kpi-title">Sum Monthly Gen</span>
+        <div class="kpi-icon-bubble bg-primary-subtle text-primary"><i class="fa-solid fa-calendar-days"></i></div>
+      </div>
+      <div class="energy-kpi-body">
+        <div class="energy-kpi-value-row">
+          <h3 class="fw-bold text-dark font-monospace energy-kpi-value" id="kpiMonthly">0</h3>
+          <span class="energy-kpi-unit">kWh</span>
         </div>
-        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpiMonthly">0</h3>
-        <small class="text-primary fw-semibold mt-1 d-block"><i class="fa-solid fa-chart-column me-1"></i>kWh Cumulative Monthly</small>
+        <div class="energy-progress-track">
+          <div class="energy-progress-fill" style="width: 100%; background: #3b82f6;"></div>
+        </div>
+        <small class="text-primary energy-kpi-meta d-block" title="Cumulative Monthly"><i class="fa-solid fa-chart-column me-1"></i>Cumulative Monthly</small>
       </div>
     </div>
 
-    <div class="col-md-4">
-      <div class="kpi-card">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <span class="text-muted small fw-bold text-uppercase">Sum Yearly Generation</span>
-          <div class="kpi-icon-bubble bg-warning-subtle text-warning"><i class="fa-solid fa-sun"></i></div>
+    <div class="kpi-card energy-kpi-card energy-kpi-accent-amber" title="Cumulative yearly generation (kWh)">
+      <div class="energy-kpi-head">
+        <span class="energy-kpi-title">Sum Yearly Gen</span>
+        <div class="kpi-icon-bubble bg-warning-subtle text-warning"><i class="fa-solid fa-sun"></i></div>
+      </div>
+      <div class="energy-kpi-body">
+        <div class="energy-kpi-value-row">
+          <h3 class="fw-bold text-dark font-monospace energy-kpi-value" id="kpiYearly">0</h3>
+          <span class="energy-kpi-unit">kWh</span>
         </div>
-        <h3 class="fw-bold text-dark mb-0 font-monospace" id="kpiYearly">0</h3>
-        <small class="text-warning fw-semibold mt-1 d-block"><i class="fa-solid fa-chart-line me-1"></i>kWh Cumulative Yearly</small>
+        <div class="energy-progress-track">
+          <div class="energy-progress-fill" style="width: 100%; background: #f59e0b;"></div>
+        </div>
+        <small class="text-warning energy-kpi-meta d-block" title="Cumulative Yearly"><i class="fa-solid fa-chart-line me-1"></i>Cumulative Yearly</small>
+      </div>
+    </div>
+
+    <div class="kpi-card energy-kpi-card energy-kpi-accent-indigo" id="cardPR" title="PR (%) = (Actual energy generated / Theoretical energy based on irradiation) × 100">
+      <div class="energy-kpi-head">
+        <span class="energy-kpi-title">Performance Ratio (PR)</span>
+        <div class="kpi-icon-bubble bg-primary-subtle text-primary"><i class="fa-solid fa-gauge-high"></i></div>
+      </div>
+      <div class="energy-kpi-body">
+        <div class="energy-kpi-value-row">
+          <h3 class="fw-bold text-dark font-monospace energy-kpi-value" id="kpiPR">--</h3>
+          <span class="energy-kpi-unit text-primary" id="kpiPRSource">PR</span>
+        </div>
+        <div class="energy-progress-track">
+          <div id="barPR" class="energy-progress-fill" style="background: #6366f1;"></div>
+        </div>
+        <small class="energy-kpi-meta d-block" style="color: #4f46e5;" id="kpiPRMeta" title="Awaiting irradiation data">Awaiting irradiation data</small>
+      </div>
+    </div>
+
+    <div class="kpi-card energy-kpi-card energy-kpi-accent-teal" id="cardSpecificYield" title="Specific Yield = Energy generated (kWh) / Installed capacity (kWp)">
+      <div class="energy-kpi-head">
+        <span class="energy-kpi-title">Specific Yield</span>
+        <div class="kpi-icon-bubble bg-info-subtle text-info"><i class="fa-solid fa-solar-panel"></i></div>
+      </div>
+      <div class="energy-kpi-body">
+        <div class="energy-kpi-value-row">
+          <h3 class="fw-bold text-dark font-monospace energy-kpi-value" id="kpiSpecificYield">--</h3>
+          <span class="energy-kpi-unit" id="kpiSpecificYieldUnit">kWh/kWp</span>
+        </div>
+        <div class="energy-progress-track">
+          <div id="barSpecificYield" class="energy-progress-fill" style="background: #0d9488;"></div>
+        </div>
+        <small class="energy-kpi-meta d-block" style="color: #0d9488;" id="kpiSpecificYieldMeta" title="Awaiting installed capacity data">Awaiting capacity data</small>
       </div>
     </div>
   </div>
@@ -128,6 +284,8 @@
               <th class="text-end">Daily Generation (kWh)</th>
               <th class="text-end">Monthly Generation (kWh)</th>
               <th class="text-end">Yearly Generation (kWh)</th>
+              <th class="text-end">PR (%)</th>
+              <th class="text-end">Specific Yield (kWh/kWp)</th>
             </tr>
           </thead>
           <tbody id="tableBody"></tbody>
@@ -159,11 +317,11 @@ const genPaginator = SolarTablePaginator.create({
   paginationNavId: "genPagination",
   csvBtnId: "genCsvBtn",
   csvFilename: "solar_generation_data.csv",
-  csvHeaders: ["Date", "Site", "Solar Location", "Daily Generation (kWh)", "Monthly Generation (kWh)", "Yearly Generation (kWh)"],
-  getCsvRow: (r) => [r.date, r.site, r.location || r.site, r.daily_generation, r.monthly_generation, r.yearly_generation],
+  csvHeaders: ["Date", "Site", "Solar Location", "Daily Generation (kWh)", "Monthly Generation (kWh)", "Yearly Generation (kWh)", "PR (%)", "Specific Yield (kWh/kWp)"],
+  getCsvRow: (r) => [r.date, r.site, r.location || r.site, r.daily_generation, r.monthly_generation, r.yearly_generation, r.pr ?? "", r.specific_yield ?? ""],
   getSearchText: (r) => `${r.date} ${r.site} ${r.location || ""}`,
   defaultPageSize: 25,
-  emptyColspan: 6,
+  emptyColspan: 8,
   emptyMessage: "No records found.",
   renderRow: (r, _idx, esc) => `
     <tr>
@@ -173,6 +331,8 @@ const genPaginator = SolarTablePaginator.create({
       <td class="text-end font-monospace fw-bold text-success">${Number(r.daily_generation || 0).toLocaleString()}</td>
       <td class="text-end font-monospace">${Number(r.monthly_generation || 0).toLocaleString()}</td>
       <td class="text-end font-monospace">${Number(r.yearly_generation || 0).toLocaleString()}</td>
+      <td class="text-end font-monospace fw-semibold text-primary">${r.pr != null ? Number(r.pr).toFixed(2) + "%" : "-"}</td>
+      <td class="text-end font-monospace fw-semibold" style="color: #0d9488;">${r.specific_yield != null ? Number(r.specific_yield).toFixed(2) : "-"}</td>
     </tr>`,
 });
 
@@ -188,9 +348,59 @@ async function fetchData() {
   const data = await res.json();
   cachedGenData = data;
 
-  document.getElementById("kpiDaily").textContent = fmtNum(data.kpis?.daily);
-  document.getElementById("kpiMonthly").textContent = fmtNum(data.kpis?.monthly);
-  document.getElementById("kpiYearly").textContent = fmtNum(data.kpis?.yearly);
+  const kpis = data.kpis || {};
+  document.getElementById("kpiDaily").textContent = fmtNum(kpis.daily);
+  document.getElementById("kpiMonthly").textContent = fmtNum(kpis.monthly);
+  document.getElementById("kpiYearly").textContent = fmtNum(kpis.yearly);
+
+  const prVal = kpis.pr;
+  const prEl = document.getElementById("kpiPR");
+  const prBar = document.getElementById("barPR");
+  const prSrcEl = document.getElementById("kpiPRSource");
+  const prMetaEl = document.getElementById("kpiPRMeta");
+  const prCard = document.getElementById("cardPR");
+  if (prVal != null) {
+    prEl.textContent = Number(prVal).toFixed(2) + "%";
+    prBar.style.width = Math.min(100, Math.max(0, Number(prVal))) + "%";
+    const srcShort = kpis.pr_source === "Tilted (POA)" ? "POA" : (kpis.pr_source === "Horizontal (GHI)" ? "GHI" : "PR");
+    prSrcEl.textContent = srcShort;
+    const recCnt = Number(kpis.pr_records || 0).toLocaleString();
+    const avgDailyPr = kpis.pr_avg_daily != null ? `Avg ${Number(kpis.pr_avg_daily).toFixed(1)}%` : "";
+    const metaShort = `${avgDailyPr ? avgDailyPr + " • " : ""}${recCnt} days`;
+    const metaFull = `PR (%) = (Actual Energy / Theoretical Energy) × 100\n${kpis.pr_source || "Irradiation"}: ${fmtNum(kpis.pr_actual_energy_kwh)} / ${fmtNum(kpis.pr_theoretical_energy_kwh)} kWh (${recCnt} days)${kpis.pr_avg_daily != null ? ` • Avg Daily ${Number(kpis.pr_avg_daily).toFixed(2)}%` : ""}`;
+    prMetaEl.textContent = metaShort;
+    prMetaEl.title = metaFull;
+    if (prCard) prCard.title = metaFull;
+  } else {
+    prEl.textContent = "N/A";
+    prBar.style.width = "0%";
+    prSrcEl.textContent = "";
+    prMetaEl.textContent = "No irradiation data";
+    prMetaEl.title = "Irradiation and installed capacity required to calculate PR";
+  }
+
+  const syVal = kpis.specific_yield;
+  const syEl = document.getElementById("kpiSpecificYield");
+  const syBar = document.getElementById("barSpecificYield");
+  const syMetaEl = document.getElementById("kpiSpecificYieldMeta");
+  const syCard = document.getElementById("cardSpecificYield");
+  if (syVal != null) {
+    syEl.textContent = Number(syVal).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const dailyAvgSy = Number(kpis.specific_yield_daily_avg || 0);
+    syBar.style.width = Math.min(100, Math.max(0, (dailyAvgSy / 7) * 100)) + "%";
+    const capSrcLabel = kpis.capacity_source === "derived_from_plf" ? " (derived)" : "";
+    const capText = kpis.installed_capacity_kwp ? `${Number(kpis.installed_capacity_kwp).toLocaleString()} kWp${capSrcLabel}` : "-";
+    const metaShort = `${dailyAvgSy.toFixed(2)}/day • ${kpis.installed_capacity_kwp ? Number(kpis.installed_capacity_kwp).toLocaleString() + " kWp" : "-"}`;
+    const metaFull = `Specific Yield = Energy generated (kWh) / Installed capacity (kWp)\nAvg ${dailyAvgSy.toFixed(2)} kWh/kWp/day • Installed Capacity: ${capText} (${Number(kpis.specific_yield_records || 0).toLocaleString()} days)`;
+    syMetaEl.textContent = metaShort;
+    syMetaEl.title = metaFull;
+    if (syCard) syCard.title = metaFull;
+  } else {
+    syEl.textContent = "N/A";
+    syBar.style.width = "0%";
+    syMetaEl.textContent = "No capacity data";
+    syMetaEl.title = "Installed capacity required to calculate Specific Yield";
+  }
 
   renderCharts(data);
   genPaginator.setRows(data.table_rows || []);

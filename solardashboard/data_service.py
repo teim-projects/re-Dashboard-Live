@@ -367,6 +367,24 @@ def inspect_solar_table_cols(table_name: str) -> dict:
             col_map,
             "horizontal_radiation_in_kwh_m2", "tilted_radiation_in_kwh_m2", "radiation", "ghi", "poa",
         ),
+        "tilted_radiation": pick_column(
+            col_map,
+            "tilted_radiation_in_kwh_m2", "tilted_radiation", "poa", "poa_radiation", "plane_of_array_radiation", "irradiation_poa",
+        ),
+        "horizontal_radiation": pick_column(
+            col_map,
+            "horizontal_radiation_in_kwh_m2", "horizontal_radiation", "ghi", "ghi_radiation", "global_horizontal_radiation",
+        ),
+        "capacity_kwp": pick_column(
+            col_map,
+            "capacity_kwp", "installed_capacity_kwp", "plant_capacity_kwp",
+            "capacity_kw", "installed_capacity_kw", "dc_capacity_kwp", "dc_capacity",
+        ),
+        "capacity_mw": pick_column(
+            col_map,
+            "capacity_mw", "installed_capacity_mw", "plant_capacity_mw",
+            "ac_capacity_mw", "ac_capacity",
+        ),
         "provider": pick_column(col_map, "provider", "oem", "make", "firm"),
         "uploaded_by": pick_column(col_map, "uploaded_by", "uploader", "uploaded_user"),
     }
@@ -1083,6 +1101,184 @@ def _finalize_scope_summaries(site_acc, loc_acc, finalize_fn, sort_key):
     return site_summary, location_summary
 
 
+def _clean_radiation(value):
+    """Parse solar irradiation (kWh/m²) safely, handling comma-decimal typos like '3,44'."""
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        if math.isnan(value) or math.isinf(value):
+            return None
+        val = float(value)
+    else:
+        s = str(value).strip()
+        if not s or s.lower() in {"none", "null", "-", "na", "nan"}:
+            return None
+        if re.fullmatch(r"\d+,\d{1,2}", s):
+            s = s.replace(",", ".")
+        val = clean_num(s, default=None)
+    if val is None or val <= 0 or val > 20:
+        return None
+    return val
+
+
+def _pick_row_radiation(rec: dict) -> tuple:
+    """Return `(irradiation_kwh_m2, source_label)` preferring Tilted/POA over Horizontal/GHI."""
+    for key, label in (
+        ("tilted_radiation", "Tilted (POA)"),
+        ("horizontal_radiation", "Horizontal (GHI)"),
+        ("radiation", "Irradiation"),
+    ):
+        val = _clean_radiation(rec.get(key))
+        if val is not None:
+            return val, label
+    return None, ""
+
+
+def _load_solar_capacity_lookup(user) -> tuple:
+    """
+    Read installed capacity (converted from MW to kWp) from `installation_summary_solar`
+    when available, returning `(by_loc_kwp, by_customer_kwp)`.
+    """
+    ttl = _solar_meta_ttl()
+    is_restricted = bool(user and user.is_authenticated and not (user.is_superuser or user.is_staff))
+    uname = user.username.lower().strip() if (user and user.is_authenticated) else ""
+    cache_key = None
+    if ttl > 0:
+        ver = get_solar_meta_version()
+        cache_key = f"solar:cap_lookup:v{ver}:{uname if is_restricted else '_all_'}"
+        cached = safe_cache_get(cache_key)
+        if cached is not None:
+            return cached
+
+    by_loc = {}
+    by_customer_vals = defaultdict(float)
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SHOW COLUMNS FROM `installation_summary_solar`;")
+            cols = {r[0].lower() for r in cursor.fetchall()}
+            cap_col = "capacity_mw" if "capacity_mw" in cols else None
+            if not cap_col:
+                return {}, {}
+            loc_col = "solar_location_no" if "solar_location_no" in cols else None
+            cust_col = "customer" if "customer" in cols else None
+            where_sql = ""
+            params = []
+            if cust_col and is_restricted:
+                where_sql = f"WHERE LOWER(`{cust_col}`) = %s"
+                params.append(uname)
+            sel_loc = f"`{loc_col}`" if loc_col else "NULL"
+            sel_cust = f"`{cust_col}`" if cust_col else "NULL"
+            cursor.execute(
+                f"SELECT `{cap_col}`, {sel_loc}, {sel_cust} FROM `installation_summary_solar` {where_sql}",
+                params,
+            )
+            for cap_raw, loc_raw, cust_raw in cursor.fetchall():
+                cap_mw = clean_num(cap_raw, default=None)
+                if cap_mw is None or cap_mw <= 0:
+                    continue
+                cap_kwp = cap_mw * 1000.0
+                loc = _clean_label(loc_raw)
+                if loc:
+                    by_loc[loc.lower()] = cap_kwp
+                cust = _clean_label(cust_raw)
+                if cust:
+                    by_customer_vals[cust.lower()] += cap_kwp
+    except Exception:
+        pass
+
+    result = (by_loc, dict(by_customer_vals))
+    if cache_key:
+        safe_cache_set(cache_key, result, timeout=ttl)
+    return result
+
+
+def _median(vals: list):
+    if not vals:
+        return None
+    s = sorted(vals)
+    n = len(s)
+    mid = n // 2
+    return (s[mid - 1] + s[mid]) / 2.0 if n % 2 == 0 else s[mid]
+
+
+def _build_solar_capacity_maps(rows: list, user=None) -> dict:
+    """
+    Build installed-capacity lookup maps (kWp) for a set of solar rows.
+    Priority:
+      1. Explicit `capacity_kwp` / `capacity_mw` column on the row
+      2. `installation_summary_solar` (`capacity_mw * 1000`) by location/site/customer
+      3. Derived median `daily_gen / ((daily_plf / 100) * 24)` per (site, location)
+    """
+    if not rows:
+        return {
+            "summary_by_loc": {},
+            "summary_by_cust": {},
+            "derived_by_pair": {},
+            "derived_by_site": {},
+        }
+    needs_summary = any(
+        (clean_num(r.get("capacity_kwp"), default=None) or 0) <= 0
+        and (clean_num(r.get("capacity_mw"), default=None) or 0) <= 0
+        for r in rows
+    )
+    by_loc, by_cust = _load_solar_capacity_lookup(user) if needs_summary else ({}, {})
+    derived_pair = defaultdict(list)
+    derived_site = defaultdict(list)
+
+    for r in rows:
+        g = clean_num(r.get("daily_gen"), default=None)
+        p = clean_num(r.get("daily_plf"), default=None)
+        if g is not None and g > 0 and p is not None and 0.1 <= p <= 100.0:
+            est_kwp = g / ((p / 100.0) * 24.0)
+            if est_kwp > 0:
+                site_k = (r.get("site_clean") or "Unknown").lower()
+                loc_k = (r.get("location_clean") or r.get("site_clean") or "Unknown").lower()
+                derived_pair[(site_k, loc_k)].append(est_kwp)
+                derived_site[site_k].append(est_kwp)
+
+    return {
+        "summary_by_loc": by_loc,
+        "summary_by_cust": by_cust,
+        "derived_by_pair": {k: _median(v) for k, v in derived_pair.items()},
+        "derived_by_site": {k: _median(v) for k, v in derived_site.items()},
+    }
+
+
+def _resolve_row_capacity_kwp(rec: dict, cap_maps: dict) -> tuple:
+    """Return `(capacity_kwp, source_key)` for a single solar row."""
+    cap_kwp = clean_num(rec.get("capacity_kwp"), default=None)
+    if cap_kwp is not None and cap_kwp > 0:
+        return cap_kwp, "table"
+
+    cap_mw = clean_num(rec.get("capacity_mw"), default=None)
+    if cap_mw is not None and cap_mw > 0:
+        return cap_mw * 1000.0, "table"
+
+    site_k = (rec.get("site_clean") or "Unknown").lower()
+    loc_k = (rec.get("location_clean") or rec.get("site_clean") or "Unknown").lower()
+    cust_k = (rec.get("customer_clean") or "").lower()
+
+    summary_by_loc = cap_maps.get("summary_by_loc") or {}
+    if loc_k in summary_by_loc:
+        return summary_by_loc[loc_k], "installation_summary"
+    if site_k in summary_by_loc:
+        return summary_by_loc[site_k], "installation_summary"
+
+    derived_by_pair = cap_maps.get("derived_by_pair") or {}
+    if (site_k, loc_k) in derived_by_pair:
+        return derived_by_pair[(site_k, loc_k)], "derived_from_plf"
+
+    derived_by_site = cap_maps.get("derived_by_site") or {}
+    if site_k in derived_by_site:
+        return derived_by_site[site_k], "derived_from_plf"
+
+    summary_by_cust = cap_maps.get("summary_by_cust") or {}
+    if cust_k and cust_k in summary_by_cust and summary_by_cust[cust_k] > 0:
+        return summary_by_cust[cust_k], "installation_summary"
+
+    return None, ""
+
+
 def get_solar_generation_data(
     user,
     site=None,
@@ -1094,7 +1290,11 @@ def get_solar_generation_data(
 ) -> dict:
     rows = _fetch_solar_rows(
         user,
-        ["site", "location", "daily_gen", "monthly_gen", "yearly_gen"],
+        [
+            "site", "location", "daily_gen", "monthly_gen", "yearly_gen",
+            "daily_plf", "tilted_radiation", "horizontal_radiation", "radiation",
+            "capacity_kwp", "capacity_mw",
+        ],
         site=site,
         year=year,
         month=month,
@@ -1104,6 +1304,8 @@ def get_solar_generation_data(
         **filter_kwargs,
     )
 
+    cap_maps = _build_solar_capacity_maps(rows, user=user)
+
     distinct_sites, distinct_locations = set(), set()
     treemap_sum = defaultdict(float)
     monthly_sum = defaultdict(float)
@@ -1112,6 +1314,16 @@ def get_solar_generation_data(
     kpi_daily = kpi_monthly = kpi_yearly = 0.0
     rows_out = []
 
+    # PR & Specific Yield accumulators
+    asset_caps = {}
+    cap_sources = set()
+    sy_energy_sum = 0.0
+    sy_daily_vals = []
+    pr_actual_sum = 0.0
+    pr_theo_sum = 0.0
+    pr_daily_vals = []
+    pr_source_counts = defaultdict(int)
+
     for r in rows:
         dt = r["dt"]
         site_val = r.get("site_clean") or "Unknown"
@@ -1119,9 +1331,37 @@ def get_solar_generation_data(
         distinct_sites.add(site_val)
         distinct_locations.add(loc_val)
 
-        dval = clean_num(r.get("daily_gen"), default=0.0)
+        dval_opt = clean_num(r.get("daily_gen"), default=None)
+        dval = dval_opt if dval_opt is not None else 0.0
         mval = clean_num(r.get("monthly_gen"), default=0.0)
         yval = clean_num(r.get("yearly_gen"), default=0.0)
+
+        cap_kwp, cap_src = _resolve_row_capacity_kwp(r, cap_maps)
+        rad_val, rad_src = _pick_row_radiation(r)
+
+        row_sy = None
+        row_pr = None
+        if cap_kwp and cap_kwp > 0:
+            asset_key = (site_val.lower(), loc_val.lower())
+            if asset_key not in asset_caps:
+                asset_caps[asset_key] = cap_kwp
+            if cap_src:
+                cap_sources.add(cap_src)
+
+            if dval_opt is not None and dval_opt >= 0:
+                sy_energy_sum += dval_opt
+                row_sy = dval_opt / cap_kwp
+                sy_daily_vals.append(row_sy)
+
+            if dval_opt is not None and dval_opt > 0 and rad_val is not None and rad_val > 0:
+                theo_kwh = cap_kwp * rad_val
+                cand_pr = (dval_opt / theo_kwh) * 100.0 if theo_kwh > 0 else None
+                if cand_pr is not None and 0 < cand_pr <= 150.0:
+                    pr_actual_sum += dval_opt
+                    pr_theo_sum += theo_kwh
+                    pr_daily_vals.append(cand_pr)
+                    pr_source_counts[rad_src] += 1
+                    row_pr = cand_pr
 
         kpi_daily += dval
         kpi_monthly += mval
@@ -1142,7 +1382,22 @@ def get_solar_generation_data(
             "daily_generation": round(dval, 2),
             "monthly_generation": round(mval, 2),
             "yearly_generation": round(yval, 2),
+            "radiation": round(rad_val, 2) if rad_val is not None else None,
+            "pr": round(row_pr, 2) if row_pr is not None else None,
+            "specific_yield": round(row_sy, 3) if row_sy is not None else None,
         })
+
+    total_cap_kwp = sum(asset_caps.values())
+    pr_pct = round((pr_actual_sum / pr_theo_sum) * 100.0, 2) if pr_theo_sum > 0 else None
+    pr_avg_daily = round(sum(pr_daily_vals) / len(pr_daily_vals), 2) if pr_daily_vals else None
+    pr_source = max(pr_source_counts.items(), key=lambda x: x[1])[0] if pr_source_counts else ""
+    specific_yield_total = round(sy_energy_sum / total_cap_kwp, 2) if total_cap_kwp > 0 and sy_daily_vals else None
+    specific_yield_daily_avg = round(sum(sy_daily_vals) / len(sy_daily_vals), 2) if sy_daily_vals else None
+    cap_source_label = (
+        "table" if "table" in cap_sources
+        else ("installation_summary" if "installation_summary" in cap_sources
+              else ("derived_from_plf" if "derived_from_plf" in cap_sources else ""))
+    )
 
     site_summary, location_summary = _finalize_scope_summaries(
         site_acc,
@@ -1174,6 +1429,17 @@ def get_solar_generation_data(
             "daily": round(kpi_daily, 2),
             "monthly": round(kpi_monthly, 2),
             "yearly": round(kpi_yearly, 2),
+            "pr": pr_pct,
+            "pr_avg_daily": pr_avg_daily,
+            "pr_records": len(pr_daily_vals),
+            "pr_source": pr_source,
+            "pr_actual_energy_kwh": round(pr_actual_sum, 2),
+            "pr_theoretical_energy_kwh": round(pr_theo_sum, 2),
+            "specific_yield": specific_yield_total,
+            "specific_yield_daily_avg": specific_yield_daily_avg,
+            "specific_yield_records": len(sy_daily_vals),
+            "installed_capacity_kwp": round(total_cap_kwp, 2),
+            "capacity_source": cap_source_label,
         },
         "treemap": treemap_list,
         "monthly": monthly_list,
@@ -1191,12 +1457,12 @@ def _avg_pos(vals) -> float:
 def get_solar_plf_data(user, site=None, year=None, month=None, day=None, **filter_kwargs) -> dict:
     rows = _fetch_solar_rows(
         user,
-        ["site", "location", "daily_plf", "monthly_plf", "yearly_plf"],
+        ["site", "location", "daily_plf", "monthly_plf", "yearly_plf", "daily_gen", "capacity_kwp", "capacity_mw"],
         site=site,
         year=year,
         month=month,
         day=day,
-        require_cols=["daily_plf", "monthly_plf", "yearly_plf"],
+        require_cols=["daily_plf", "monthly_plf", "yearly_plf", "daily_gen"],
         **filter_kwargs,
     )
 
@@ -1207,6 +1473,13 @@ def get_solar_plf_data(user, site=None, year=None, month=None, day=None, **filte
                 "monthly": 0,
                 "yearly": 0,
                 "peak_daily": 0,
+                "cuf": None,
+                "peak_cuf": None,
+                "cuf_actual_gen_kwh": 0,
+                "cuf_capacity_kwp": 0,
+                "cuf_total_hours": 0,
+                "cuf_records": 0,
+                "capacity_source": "",
                 "total_records": 0,
                 "site_count": 0,
                 "location_count": 0,
@@ -1221,6 +1494,8 @@ def get_solar_plf_data(user, site=None, year=None, month=None, day=None, **filte
             "sites": [],
             "locations": [],
         }
+
+    cap_maps = _build_solar_capacity_maps(rows, user=user)
 
     distinct_sites = {r["site_clean"] for r in rows}
     distinct_locations = {(r.get("location_clean") or r["site_clean"]) for r in rows}
@@ -1241,6 +1516,14 @@ def get_solar_plf_data(user, site=None, year=None, month=None, day=None, **filte
     loc_map = defaultdict(lambda: {"site": "", "daily": [], "monthly": [], "days": 0})
     table_rows = []
 
+    # CUF accumulators: CUF(%) = Actual generation / (Plant capacity × Total hours) × 100
+    asset_caps = {}
+    cap_sources = set()
+    cuf_gen_sum = 0.0
+    cuf_cap_hrs_sum = 0.0
+    cuf_daily_vals = []
+    cuf_total_hours = 0
+
     for r in rows:
         dt = r["dt"]
         site_val = r["site_clean"]
@@ -1248,6 +1531,23 @@ def get_solar_plf_data(user, site=None, year=None, month=None, day=None, **filte
         d_plf = clean_num(r.get("daily_plf"), default=0.0)
         m_plf = clean_num(r.get("monthly_plf"), default=0.0)
         y_plf = clean_num(r.get("yearly_plf"), default=0.0)
+        d_gen = clean_num(r.get("daily_gen"), default=None)
+
+        cap_kwp, cap_src = _resolve_row_capacity_kwp(r, cap_maps)
+        row_cuf = None
+        if cap_kwp and cap_kwp > 0:
+            asset_key = (site_val.lower(), loc_val.lower())
+            if asset_key not in asset_caps:
+                asset_caps[asset_key] = cap_kwp
+            if cap_src:
+                cap_sources.add(cap_src)
+            if d_gen is not None and d_gen >= 0:
+                cap_hrs = cap_kwp * 24.0
+                cuf_gen_sum += d_gen
+                cuf_cap_hrs_sum += cap_hrs
+                cuf_total_hours += 24
+                row_cuf = (d_gen / cap_hrs) * 100.0
+                cuf_daily_vals.append(row_cuf)
 
         q = (dt.month - 1) // 3 + 1
         q_val = d_plf if d_plf > 0 else m_plf
@@ -1278,7 +1578,17 @@ def get_solar_plf_data(user, site=None, year=None, month=None, day=None, **filte
             "daily_plf": round(d_plf, 2) if d_plf > 0 else None,
             "monthly_plf": round(m_plf, 2) if m_plf > 0 else None,
             "yearly_plf": round(y_plf, 2) if y_plf > 0 else None,
+            "cuf": round(row_cuf, 2) if row_cuf is not None else None,
         })
+
+    cuf_pct = round((cuf_gen_sum / cuf_cap_hrs_sum) * 100.0, 2) if cuf_cap_hrs_sum > 0 else None
+    peak_cuf = round(max(cuf_daily_vals), 2) if cuf_daily_vals else None
+    total_cap_kwp = sum(asset_caps.values())
+    cap_source_label = (
+        "table" if "table" in cap_sources
+        else ("installation_summary" if "installation_summary" in cap_sources
+              else ("derived_from_plf" if "derived_from_plf" in cap_sources else ""))
+    )
 
     site_summary = []
     for s_name, st in site_map.items():
@@ -1310,6 +1620,13 @@ def get_solar_plf_data(user, site=None, year=None, month=None, day=None, **filte
             "monthly": kpi_monthly,
             "yearly": kpi_yearly,
             "peak_daily": peak_daily,
+            "cuf": cuf_pct,
+            "peak_cuf": peak_cuf,
+            "cuf_actual_gen_kwh": round(cuf_gen_sum, 2),
+            "cuf_capacity_kwp": round(total_cap_kwp, 2),
+            "cuf_total_hours": cuf_total_hours,
+            "cuf_records": len(cuf_daily_vals),
+            "capacity_source": cap_source_label,
             "total_records": len(table_rows),
             "site_count": len(distinct_sites),
             "location_count": len(distinct_locations),
