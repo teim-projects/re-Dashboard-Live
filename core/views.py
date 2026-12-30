@@ -642,9 +642,12 @@ def upload_files(request):
 
                     values = [tuple(sanitize_value(v) for v in row) for row in df.values]
 
+                    inserted = 0
                     with connection.cursor() as cursor:
-                        cursor.executemany(sql, values)
-                        inserted = cursor.rowcount
+                        for start in range(0, len(values), 250):
+                            cursor.executemany(sql, values[start:start + 250])
+                            if cursor.rowcount > 0:
+                                inserted += cursor.rowcount
 
                     if inserted > 0:
                         UploadMetadata.objects.update_or_create(

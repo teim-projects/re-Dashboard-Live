@@ -366,7 +366,7 @@ def _validate_table_name(table_name):
 
 
 def _claim_pending_jobs(batch_size):
-    now = timezone.now()
+    now = timezone.now().replace(microsecond=0)
     expired_before = now - PROCESSING_LEASE
     BreakdownClassificationJob.objects.filter(
         status=BreakdownClassificationJob.Status.PROCESSING,
@@ -381,20 +381,24 @@ def _claim_pending_jobs(batch_size):
             status=BreakdownClassificationJob.Status.PENDING
         ).order_by("created_at", "id").values_list("id", flat=True)[:batch_size]
     )
-    claimed_ids = []
-    for job_id in candidates:
-        claimed = BreakdownClassificationJob.objects.filter(
-            id=job_id,
-            status=BreakdownClassificationJob.Status.PENDING,
-        ).update(
-            status=BreakdownClassificationJob.Status.PROCESSING,
-            attempts=F("attempts") + 1,
-            updated_at=now,
-        )
-        if claimed:
-            claimed_ids.append(job_id)
+    if not candidates:
+        return []
+    claimed_count = BreakdownClassificationJob.objects.filter(
+        id__in=candidates,
+        status=BreakdownClassificationJob.Status.PENDING,
+    ).update(
+        status=BreakdownClassificationJob.Status.PROCESSING,
+        attempts=F("attempts") + 1,
+        updated_at=now,
+    )
+    if not claimed_count:
+        return []
     return list(
-        BreakdownClassificationJob.objects.filter(id__in=claimed_ids).order_by("id")
+        BreakdownClassificationJob.objects.filter(
+            id__in=candidates,
+            status=BreakdownClassificationJob.Status.PROCESSING,
+            updated_at=now,
+        ).order_by("id")
     )
 
 
@@ -471,18 +475,126 @@ def _classify_job(job, match_catalog):
     return classification_status.lower()
 
 
+def _classify_table_jobs(table_name, table_jobs, match_catalog):
+    _validate_table_name(table_name)
+    record_ids = [job.record_id for job in table_jobs]
+    records_by_id = {}
+    with connection.cursor() as cursor:
+        cursor.execute(f"SHOW COLUMNS FROM `{table_name}`")
+        columns = {row[0].lower() for row in cursor.fetchall()}
+        required = {
+            "id", "breakdown_remarks", "rds_code", "system_name",
+            "standard_component", "classification_status",
+            "classification_confidence", "classification_processed_at",
+        }
+        missing = required - columns
+        if missing:
+            raise ValueError(
+                f"Breakdown table is missing classification columns: {', '.join(sorted(missing))}"
+            )
+        optional_fields = ("event_category", "duration_hrs")
+        selected_fields = ["`id`", "`breakdown_remarks`"]
+        for field in optional_fields:
+            selected_fields.append(
+                f"`{field}`" if field in columns else f"NULL AS `{field}`"
+            )
+        chunk_size = 500
+        for start in range(0, len(record_ids), chunk_size):
+            chunk_ids = record_ids[start:start + chunk_size]
+            in_sql = ", ".join(["%s"] * len(chunk_ids))
+            cursor.execute(
+                f"SELECT {', '.join(selected_fields)} "
+                f"FROM `{table_name}` WHERE `id` IN ({in_sql})",
+                chunk_ids,
+            )
+            for rec in cursor.fetchall():
+                records_by_id[rec[0]] = (rec[1], rec[2], rec[3])
+
+        present_jobs = [job for job in table_jobs if job.record_id in records_by_id]
+        remarks = [records_by_id[job.record_id][0] for job in present_jobs]
+        batch_match = (
+            match_catalog.__dict__.get("match_many")
+            if hasattr(match_catalog, "__dict__")
+            else None
+        )
+        if callable(batch_match):
+            matched_results = batch_match(remarks)
+        else:
+            matched_results = [match_catalog(remark) for remark in remarks]
+
+        processed_at = timezone.now()
+        has_event_category = "event_category" in columns
+        assignments = [
+            "`rds_code` = %s",
+            "`system_name` = %s",
+            "`standard_component` = %s",
+            "`classification_status` = %s",
+            "`classification_confidence` = %s",
+            "`classification_processed_at` = %s",
+        ]
+        if has_event_category:
+            assignments.append("`event_category` = %s")
+        update_sql = (
+            f"UPDATE `{table_name}` SET {', '.join(assignments)} "
+            "WHERE `id` = %s"
+        )
+
+        classified = 0
+        low_confidence = 0
+        updates = []
+        for job, (entry, confidence) in zip(present_jobs, matched_results):
+            remark, event_category, duration_hrs = records_by_id[job.record_id]
+            classification_status = (
+                "CLASSIFIED"
+                if confidence >= AUTO_CLASSIFICATION_THRESHOLD
+                else "LOW_CONFIDENCE"
+            )
+            if classification_status == "LOW_CONFIDENCE":
+                low_confidence += 1
+            else:
+                classified += 1
+            params = [
+                entry.rds_code,
+                entry.system_name,
+                entry.standard_component,
+                classification_status,
+                confidence,
+                processed_at,
+            ]
+            if has_event_category:
+                params.append(
+                    resolve_event_category(
+                        event_category,
+                        entry.rds_code,
+                        remark,
+                        duration_hrs,
+                    )
+                )
+            params.append(job.record_id)
+            updates.append(tuple(params))
+
+        for start in range(0, len(updates), 250):
+            cursor.executemany(update_sql, updates[start:start + 250])
+
+    return classified, low_confidence
+
+
 def process_classification_batch(batch_size=100):
     jobs = _claim_pending_jobs(batch_size)
     if not jobs:
         return {"claimed": 0, "classified": 0, "low_confidence": 0, "failed": 0}
 
-    job_energy_types = {
-        job.id: (
+    jobs_by_table = {}
+    for job in jobs:
+        jobs_by_table.setdefault(job.table_name, []).append(job)
+
+    table_energy_types = {
+        table_name: (
             "solar"
-            if re.search(r"_solar_breakdowndata$", job.table_name, re.IGNORECASE)
+            if re.search(r"_solar_breakdowndata$", table_name, re.IGNORECASE)
             else "wind"
         )
-        for job in jobs
+        for table_name in jobs_by_table
     }
     catalog_entries_by_energy = {
         energy_type: list(
@@ -491,7 +603,7 @@ def process_classification_batch(batch_size=100):
                 energy_type=energy_type,
             ).order_by("rds_code")
         )
-        for energy_type in set(job_energy_types.values())
+        for energy_type in set(table_energy_types.values())
     }
     matchers = {}
     matcher_errors = {}
@@ -505,31 +617,47 @@ def process_classification_batch(batch_size=100):
             matcher_errors[energy_type] = error
 
     counts = {"claimed": len(jobs), "classified": 0, "low_confidence": 0, "failed": 0}
-    for job in jobs:
+    completed_ids = []
+    now = timezone.now()
+    for table_name, table_jobs in jobs_by_table.items():
         try:
-            energy_type = job_energy_types[job.id]
+            energy_type = table_energy_types[table_name]
             if energy_type in matcher_errors:
                 raise matcher_errors[energy_type]
-            result = _classify_job(job, matchers[energy_type])
-            job.status = BreakdownClassificationJob.Status.COMPLETED
-            job.last_error = ""
-            job.save(update_fields=["status", "last_error", "updated_at"])
-            if result == "low_confidence":
-                counts["low_confidence"] += 1
-            elif result == "classified":
-                counts["classified"] += 1
+            classified, low_confidence = _classify_table_jobs(
+                table_name,
+                table_jobs,
+                matchers[energy_type],
+            )
+            counts["classified"] += classified
+            counts["low_confidence"] += low_confidence
+            completed_ids.extend(job.id for job in table_jobs)
         except Exception as error:
             logger.exception(
-                "Breakdown classification failed for %s record %s",
-                job.table_name,
-                job.record_id,
+                "Breakdown classification failed for table %s",
+                table_name,
             )
-            job.last_error = str(error)[:4000]
-            job.status = (
-                BreakdownClassificationJob.Status.FAILED
-                if job.attempts >= MAX_JOB_ATTEMPTS
-                else BreakdownClassificationJob.Status.PENDING
-            )
-            job.save(update_fields=["status", "last_error", "updated_at"])
-            counts["failed"] += 1
+            err_msg = str(error)[:4000]
+            failed_ids = [job.id for job in table_jobs if job.attempts >= MAX_JOB_ATTEMPTS]
+            retry_ids = [job.id for job in table_jobs if job.attempts < MAX_JOB_ATTEMPTS]
+            if failed_ids:
+                BreakdownClassificationJob.objects.filter(id__in=failed_ids).update(
+                    status=BreakdownClassificationJob.Status.FAILED,
+                    last_error=err_msg,
+                    updated_at=now,
+                )
+            if retry_ids:
+                BreakdownClassificationJob.objects.filter(id__in=retry_ids).update(
+                    status=BreakdownClassificationJob.Status.PENDING,
+                    last_error=err_msg,
+                    updated_at=now,
+                )
+            counts["failed"] += len(table_jobs)
+
+    if completed_ids:
+        BreakdownClassificationJob.objects.filter(id__in=completed_ids).update(
+            status=BreakdownClassificationJob.Status.COMPLETED,
+            last_error="",
+            updated_at=now,
+        )
     return counts

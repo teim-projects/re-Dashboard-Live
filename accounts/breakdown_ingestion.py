@@ -173,25 +173,30 @@ def enqueue_breakdown_classification_jobs(table_name, record_ids):
     if not record_ids:
         return
 
-    BreakdownClassificationJob.objects.bulk_create(
-        [
-            BreakdownClassificationJob(
-                table_name=table_name,
-                record_id=record_id,
-            )
-            for record_id in record_ids
-        ],
-        ignore_conflicts=True,
-    )
-    BreakdownClassificationJob.objects.filter(
-        table_name=table_name,
-        record_id__in=record_ids,
-    ).update(
-        status=BreakdownClassificationJob.Status.PENDING,
-        attempts=0,
-        last_error="",
-        updated_at=timezone.now(),
-    )
+    chunk_size = 500
+    now = timezone.now()
+    for start in range(0, len(record_ids), chunk_size):
+        chunk = record_ids[start:start + chunk_size]
+        BreakdownClassificationJob.objects.bulk_create(
+            [
+                BreakdownClassificationJob(
+                    table_name=table_name,
+                    record_id=record_id,
+                )
+                for record_id in chunk
+            ],
+            batch_size=chunk_size,
+            ignore_conflicts=True,
+        )
+        BreakdownClassificationJob.objects.filter(
+            table_name=table_name,
+            record_id__in=chunk,
+        ).update(
+            status=BreakdownClassificationJob.Status.PENDING,
+            attempts=0,
+            last_error="",
+            updated_at=now,
+        )
 
 
 def ensure_breakdown_deduplication(table_name):
@@ -363,19 +368,68 @@ def insert_canonical_breakdown_rows(table_name, dataframe):
         columns_sql = ", ".join(f"`{column}`" for column in final_columns)
         placeholders = ", ".join(["%s"] * len(final_columns))
         insert_sql = (
-            f"INSERT INTO `{table_name}` ({columns_sql}) "
-            f"VALUES ({placeholders}) "
-            "ON DUPLICATE KEY UPDATE `record_fingerprint` = `record_fingerprint`"
+            f"INSERT IGNORE INTO `{table_name}` ({columns_sql}) "
+            f"VALUES ({placeholders})"
         )
+        use_solar_key = (
+            is_solar_breakdown_table(table_name)
+            and "solar_record_key" in final_columns
+        )
+        fp_idx = final_columns.index("record_fingerprint")
+        sk_idx = final_columns.index("solar_record_key") if use_solar_key else None
+        key_col = "solar_record_key" if use_solar_key else "record_fingerprint"
+        key_idx = sk_idx if use_solar_key else fp_idx
+
+        all_rows = [
+            tuple(None if pd.isna(value) else value for value in row)
+            for row in rows[final_columns].itertuples(index=False, name=None)
+        ]
+
+        chunk_size = 250
         with connection.cursor() as cursor:
-            for row in rows[final_columns].itertuples(index=False, name=None):
-                values = tuple(
-                    None if pd.isna(value) else value
-                    for value in row
-                )
-                cursor.execute(insert_sql, values)
-                if cursor.rowcount == 1:
-                    inserted_ids.append(cursor.lastrowid)
+            for start in range(0, len(all_rows), chunk_size):
+                chunk = all_rows[start:start + chunk_size]
+                chunk_fps = [row[fp_idx] for row in chunk if row[fp_idx] is not None]
+                existing_fps = set()
+                if chunk_fps:
+                    in_sql = ", ".join(["%s"] * len(chunk_fps))
+                    cursor.execute(
+                        f"SELECT `record_fingerprint` FROM `{table_name}` "
+                        f"WHERE `record_fingerprint` IN ({in_sql})",
+                        chunk_fps,
+                    )
+                    existing_fps = {row[0] for row in cursor.fetchall()}
+
+                existing_sks = set()
+                if use_solar_key:
+                    chunk_sks = [row[sk_idx] for row in chunk if row[sk_idx] is not None]
+                    if chunk_sks:
+                        in_sql = ", ".join(["%s"] * len(chunk_sks))
+                        cursor.execute(
+                            f"SELECT `solar_record_key` FROM `{table_name}` "
+                            f"WHERE `solar_record_key` IN ({in_sql})",
+                            chunk_sks,
+                        )
+                        existing_sks = {row[0] for row in cursor.fetchall()}
+
+                new_rows = [
+                    row for row in chunk
+                    if row[fp_idx] not in existing_fps
+                    and (not use_solar_key or row[sk_idx] not in existing_sks)
+                ]
+                if not new_rows:
+                    continue
+
+                cursor.executemany(insert_sql, new_rows)
+                new_keys = [row[key_idx] for row in new_rows if row[key_idx] is not None]
+                if new_keys:
+                    in_sql = ", ".join(["%s"] * len(new_keys))
+                    cursor.execute(
+                        f"SELECT `id` FROM `{table_name}` "
+                        f"WHERE `{key_col}` IN ({in_sql})",
+                        new_keys,
+                    )
+                    inserted_ids.extend(row[0] for row in cursor.fetchall())
 
         if inserted_ids:
             enqueue_breakdown_classification_jobs(table_name, inserted_ids)
