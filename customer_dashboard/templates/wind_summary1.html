@@ -894,22 +894,26 @@ document.addEventListener("DOMContentLoaded", function () {
           borderRadius: 8,
           horizontal: true,
           barHeight: '62%',
-          distributed: false
+          distributed: false,
+          dataLabels: { position: 'top', hideOverflowingLabels: false }
         }
       },
       dataLabels: {
         enabled: true,
+        textAnchor: 'start',
         formatter: function (val) {
           return Number(val).toLocaleString() + ' kWh';
         },
         style: {
           fontSize: '11px',
-          fontWeight: 600,
-          colors: ['#065f46']
+          fontWeight: 700,
+          colors: ['#1e293b']
         },
-        offsetX: -6
+        offsetX: 8
       },
       xaxis: {
+        min: 0,
+        max: (typeof wtgValues !== 'undefined' && wtgValues.length) ? Math.ceil(Math.max(...wtgValues.map(Number)) * 1.18) : undefined,
         categories: wtgLabels,
         labels: {
           formatter: function (val) {
@@ -919,7 +923,8 @@ document.addEventListener("DOMContentLoaded", function () {
       },
       grid: {
         borderColor: '#f8fafc',
-        strokeDashArray: 3
+        strokeDashArray: 3,
+        padding: { right: 28, left: 8 }
       },
       tooltip: {
         y: {

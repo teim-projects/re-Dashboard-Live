@@ -494,6 +494,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const categories = subset.map(d => d.wtg);
     const seriesData = subset.map(d => d.generation);
+    const maxVal = seriesData.length ? Math.max(...seriesData) : 0;
+    const xaxisMax = maxVal > 0 ? Math.ceil(maxVal * 1.14) : undefined;
 
     const options = {
       series: [{ name: 'Generation (kWh)', data: seriesData }],
@@ -508,7 +510,7 @@ document.addEventListener("DOMContentLoaded", function () {
           horizontal: true,
           borderRadius: 6,
           barHeight: '65%',
-          dataLabels: { position: 'top' }
+          dataLabels: { position: 'top', hideOverflowingLabels: false }
         }
       },
       colors: [isBottomMode ? '#fda4af' : '#818cf8'],
@@ -524,15 +526,18 @@ document.addEventListener("DOMContentLoaded", function () {
       },
       dataLabels: {
         enabled: true,
+        textAnchor: 'start',
         formatter: function (val) {
           if (val >= 1e6) return (val / 1e6).toFixed(2) + ' M';
           if (val >= 1e3) return (val / 1e3).toFixed(1) + ' k';
           return val.toLocaleString();
         },
-        offsetX: 28,
-        style: { fontSize: '11px', fontWeight: 700, colors: ['#334155'] }
+        offsetX: 8,
+        style: { fontSize: '11px', fontWeight: 700, colors: ['#1e293b'] }
       },
       xaxis: {
+        min: 0,
+        max: xaxisMax,
         categories: categories,
         labels: {
           formatter: function (val) {
@@ -544,7 +549,7 @@ document.addEventListener("DOMContentLoaded", function () {
         }
       },
       yaxis: { labels: { style: { fontSize: '12px', fontWeight: 600, colors: '#1e293b' } } },
-      grid: { borderColor: '#f1f5f9', strokeDashArray: 4 },
+      grid: { borderColor: '#f1f5f9', strokeDashArray: 4, padding: { right: 24, left: 8 } },
       tooltip: {
         theme: 'light',
         y: { formatter: function (val) { return val.toLocaleString() + ' kWh'; } }

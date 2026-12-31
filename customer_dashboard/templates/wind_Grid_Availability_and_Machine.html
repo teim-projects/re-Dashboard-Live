@@ -680,16 +680,16 @@
           enabled: true,
           enabledOnSeries: [3],
           formatter: (val) => val > 0 ? val.toFixed(1) + "%" : "",
-          offsetY: -8,
-          style: { fontSize: "11px", fontWeight: 700, colors: ["#6b21a8"] },
+          offsetY: -10,
+          style: { fontSize: "11px", fontWeight: 700, colors: ["#fef2f2"] },
           background: {
             enabled: true,
-            foreColor: "#6b21a8",
+            foreColor: "#b91c1c",
             padding: 4,
             borderRadius: 4,
             borderWidth: 1,
-            borderColor: "#e9d5ff",
-            opacity: 0.95
+            borderColor: "#fecaca",
+            opacity: 0.98
           }
         },
         xaxis: {
@@ -821,6 +821,8 @@
       };
     } else {
       // MODERN HORIZONTAL BENCHMARK BAR
+      const axisSpan = Math.max(1, 100 - dynamicMin);
+      const axisMax = 100 + axisSpan * 0.16;
       options = {
         series: [
           { name: "Machine Availability (%)", data: maSeries },
@@ -839,7 +841,7 @@
             horizontal: true,
             barHeight: "72%",
             borderRadius: 6,
-            dataLabels: { position: "top" }
+            dataLabels: { position: "top", hideOverflowingLabels: false }
           }
         },
         colors: ["#818cf8", "#38bdf8", "#34d399", "#c084fc"],
@@ -858,16 +860,17 @@
         },
         dataLabels: {
           enabled: true,
+          textAnchor: "start",
           formatter: (val) => val > 0 ? val.toFixed(1) + "%" : "",
-          offsetX: 24,
-          style: { fontSize: "10px", colors: ["#475569"], fontWeight: 600 }
+          offsetX: 6,
+          style: { fontSize: "10px", colors: ["#1e293b"], fontWeight: 700 }
         },
         stroke: { show: true, width: 1, colors: ["#fff"] },
         xaxis: {
           categories: categories,
           min: dynamicMin,
-          max: 100,
-          labels: { formatter: (v) => v.toFixed(0) + "%" },
+          max: axisMax,
+          labels: { formatter: (v) => v <= 100.01 ? v.toFixed(0) + "%" : "" },
           title: { text: "Availability (%)" }
         },
         yaxis: {
@@ -896,7 +899,7 @@
             return generateCustomTooltip(subset[dataPointIndex]);
           }
         },
-        grid: { borderColor: "#f1f5f9" }
+        grid: { borderColor: "#f1f5f9", padding: { right: 24, left: 8 } }
       };
     }
 

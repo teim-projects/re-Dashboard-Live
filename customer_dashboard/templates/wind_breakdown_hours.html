@@ -398,6 +398,8 @@
 
     const categories = subset.map(d => d.wtg);
     const seriesData = subset.map(d => Number(d.total_hrs !== undefined ? d.total_hrs : (d.hours !== undefined ? d.hours : 0)));
+    const maxHours = seriesData.length ? Math.max(...seriesData) : 0;
+    const xaxisMax = maxHours > 0 ? Math.ceil(maxHours * 1.16) : undefined;
 
     const options = {
       series: [{ name: "Downtime (hours)", data: seriesData }],
@@ -412,7 +414,7 @@
           barHeight: "68%",
           borderRadius: 6,
           distributed: false,
-          dataLabels: { position: "top" }
+          dataLabels: { position: "top", hideOverflowingLabels: false }
         }
       },
       colors: [isBottomMode ? '#fda4af' : '#818cf8'],
@@ -431,11 +433,14 @@
       },
       dataLabels: {
         enabled: true,
+        textAnchor: "start",
         formatter: (val) => val > 0 ? Number(val).toLocaleString() + " hrs" : "",
-        offsetX: 24,
-        style: { fontSize: "11px", colors: ["#334155"], fontWeight: 700 }
+        offsetX: 8,
+        style: { fontSize: "11px", colors: ["#1e293b"], fontWeight: 700 }
       },
       xaxis: {
+        min: 0,
+        max: xaxisMax,
         categories: categories,
         title: { text: "Downtime (hours)" }
       },
@@ -446,7 +451,7 @@
       tooltip: {
         y: { formatter: (v) => v != null ? Number(v).toLocaleString() + " hrs downtime" : "" }
       },
-      grid: { borderColor: "#f1f5f9" }
+      grid: { borderColor: "#f1f5f9", padding: { right: 28, left: 8 } }
     };
 
     if (rankingChartInstance) {
@@ -656,6 +661,8 @@
 
     const categories = subset.map(d => d.wtg);
     const seriesData = subset.map(d => Number(d.total_hrs !== undefined ? d.total_hrs : (d.hours !== undefined ? d.hours : 0)));
+    const maxHours = seriesData.length ? Math.max(...seriesData) : 0;
+    const xaxisMax = maxHours > 0 ? Math.ceil(maxHours * 1.16) : undefined;
 
     const options = {
       series: [{ name: "Downtime (hours)", data: seriesData }],
@@ -670,7 +677,7 @@
           barHeight: "68%",
           borderRadius: 6,
           distributed: false,
-          dataLabels: { position: "top" }
+          dataLabels: { position: "top", hideOverflowingLabels: false }
         }
       },
       colors: [isBottomMode ? '#fda4af' : '#818cf8'],
@@ -689,11 +696,14 @@
       },
       dataLabels: {
         enabled: true,
+        textAnchor: "start",
         formatter: (val) => val > 0 ? Number(val).toLocaleString() + " hrs" : "",
-        offsetX: 24,
-        style: { fontSize: "11px", colors: ["#334155"], fontWeight: 700 }
+        offsetX: 8,
+        style: { fontSize: "11px", colors: ["#1e293b"], fontWeight: 700 }
       },
       xaxis: {
+        min: 0,
+        max: xaxisMax,
         categories: categories,
         title: { text: "Downtime (hours)" },
         labels: {
@@ -707,7 +717,7 @@
       tooltip: {
         y: { formatter: (v) => v != null ? Number(v).toLocaleString() + " hrs" : "" }
       },
-      grid: { borderColor: "#f1f5f9" }
+      grid: { borderColor: "#f1f5f9", padding: { right: 28, left: 8 } }
     };
 
     if (rankingChartInstance) {

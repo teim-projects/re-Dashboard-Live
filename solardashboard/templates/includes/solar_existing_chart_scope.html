@@ -29,11 +29,15 @@ window.SolarExistingScope = (function () {
     const horizontal = cfg.horizontal !== false;
     const height = cfg.height || 320;
     const fmt = cfg.formatter || ((v) => Math.round(v).toLocaleString());
+    const allVals = series.flatMap((s) => s.data.map((v) => Number(v) || 0));
+    const maxVal = allVals.length ? Math.max(...allVals) : 0;
+    const horizMax = horizontal && maxVal > 0 ? Math.ceil(maxVal * 1.16) : undefined;
 
     const chart = new ApexCharts(el, {
       chart: { type: "bar", height: height, toolbar: { show: false }, fontFamily: "inherit" },
       series: series,
       xaxis: {
+        ...(horizontal ? { min: 0, max: horizMax } : {}),
         categories: categories,
         labels: {
           style: { colors: "#475569", fontSize: "11px", fontWeight: 600 },
@@ -54,19 +58,20 @@ window.SolarExistingScope = (function () {
           barHeight: "62%",
           columnWidth: "46%",
           distributed: distributed,
-          dataLabels: { position: "top" },
+          dataLabels: { position: "top", hideOverflowingLabels: false },
         },
       },
       colors: cfg.colors || PASTEL,
       dataLabels: {
         enabled: cfg.dataLabels !== false,
+        textAnchor: horizontal ? "start" : "middle",
         formatter: cfg.dataLabelFormatter || fmt,
-        offsetX: horizontal ? 10 : 0,
+        offsetX: horizontal ? 8 : 0,
         offsetY: horizontal ? 0 : -18,
         style: { colors: ["#1e293b"], fontSize: "11px", fontWeight: 700 },
       },
       legend: { show: !distributed, position: "top", horizontalAlign: "right", fontWeight: 600, fontSize: "12px" },
-      grid: { borderColor: "#f1f5f9", strokeDashArray: 4 },
+      grid: { borderColor: "#f1f5f9", strokeDashArray: 4, ...(horizontal ? { padding: { right: 28, left: 8 } } : {}) },
       tooltip: {
         shared: !distributed,
         intersect: distributed,

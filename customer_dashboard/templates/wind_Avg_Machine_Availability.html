@@ -708,7 +708,7 @@
             }
           }]
         },
-        grid: { borderColor: "#f1f5f9", strokeDashArray: 3 },
+        grid: { borderColor: "#f1f5f9", strokeDashArray: 3, padding: { right: 24, left: 8 } },
         tooltip: getCustomTooltip(subset)
       };
 
@@ -772,13 +772,15 @@
             }
           }]
         },
-        grid: { borderColor: "#f1f5f9", strokeDashArray: 3 },
+        grid: { borderColor: "#f1f5f9", strokeDashArray: 3, padding: { right: 24, left: 8 } },
         tooltip: getCustomTooltip(subset)
       };
 
     } else {
       // 3. Precision Horizontal Pro with Pastel Palette
       const barColors = subset.map(d => Number(d.ma) >= 98.0 ? "#34d399" : (Number(d.ma) >= 95.0 ? "#818cf8" : "#fda4af"));
+      const axisSpan = Math.max(1, 100 - dynamicMin);
+      const axisMax = 100 + axisSpan * 0.16;
 
       options = {
         series: [{ name: "Machine Availability (%)", data: seriesMa }],
@@ -796,7 +798,7 @@
             borderRadius: 8,
             borderRadiusApplication: 'end',
             distributed: false,
-            dataLabels: { position: "top" }
+            dataLabels: { position: "top", hideOverflowingLabels: false }
           }
         },
         colors: [isBottomMode ? '#fda4af' : '#818cf8'],
@@ -815,15 +817,16 @@
         },
         dataLabels: {
           enabled: true,
+          textAnchor: "start",
           formatter: (val) => Number(val).toFixed(1) + "%",
-          offsetX: 24,
-          style: { fontSize: "11px", colors: ["#334155"], fontWeight: 700 }
+          offsetX: 8,
+          style: { fontSize: "11px", colors: ["#1e293b"], fontWeight: 700 }
         },
         xaxis: {
           categories: categories,
           min: dynamicMin,
-          max: 100,
-          labels: { formatter: (v) => v.toFixed(0) + "%", style: { fontSize: "11px", fontWeight: 600 } },
+          max: axisMax,
+          labels: { formatter: (v) => v <= 100.01 ? v.toFixed(0) + "%" : "", style: { fontSize: "11px", fontWeight: 600 } },
           title: { text: "Machine Availability (%)", style: { fontSize: "11px", fontWeight: 700, color: "#64748b" } }
         },
         yaxis: {
@@ -843,7 +846,7 @@
             }
           }]
         },
-        grid: { borderColor: "#f1f5f9", strokeDashArray: 3 },
+        grid: { borderColor: "#f1f5f9", strokeDashArray: 3, padding: { right: 24, left: 8 } },
         tooltip: getCustomTooltip(subset)
       };
     }

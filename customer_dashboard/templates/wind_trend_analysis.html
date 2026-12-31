@@ -1218,6 +1218,7 @@
         chart: { height: 340, type: "line", toolbar: { show: false }, fontFamily: "inherit" },
         colors: ["#38bdf8", "#fbbf24"],
         stroke: { width: [0, 3.5], curve: "smooth" },
+        dataLabels: { enabled: false },
         plotOptions: {
           bar: {
             columnWidth: "45%",
@@ -1270,6 +1271,7 @@
         series: chartsData.quarterly_gen_series,
         chart: { type: "bar", height: 320, toolbar: { show: false }, fontFamily: "inherit" },
         colors: pastelPalette,
+        dataLabels: { enabled: false },
         plotOptions: {
           bar: {
             horizontal: false,
@@ -1305,14 +1307,10 @@
             borderRadiusApplication: 'end'
           }
         },
-        dataLabels: {
-          enabled: true,
-          style: { fontSize: '11px', fontWeight: 700, colors: ['#0f172a'] },
-          formatter: v => v ? v.toFixed(1) + "%" : ""
-        },
+        dataLabels: { enabled: false },
         xaxis: { categories: chartsData.yearly_categories || [] },
         yaxis: { min: 80, max: 100, title: { text: "Availability (%)" } },
-        tooltip: { theme: "light", y: { formatter: v => v.toFixed(1) + "%" } },
+        tooltip: { theme: "light", shared: true, intersect: false, y: { formatter: v => v.toFixed(1) + "%" } },
         legend: { position: "top" },
         grid: { borderColor: "#f1f5f9" }
       };
@@ -1326,6 +1324,7 @@
         series: chartsData.yearly_loss_series,
         chart: { type: "bar", height: 300, stacked: true, toolbar: { show: false }, fontFamily: "inherit" },
         colors: ["#fb7185", "#fb923c", "#cbd5e1"],
+        dataLabels: { enabled: false },
         plotOptions: {
           bar: {
             columnWidth: "45%",
@@ -1629,6 +1628,7 @@
           if (value >= 90.0) return "#fbbf24";
           return "#fb7185";
         }],
+        dataLabels: { enabled: false },
         plotOptions: {
           bar: {
             borderRadius: 8,
@@ -1663,6 +1663,7 @@
         series: [{ name: "Efficiency / PLF (%)", data: chartsData.wtg_plf_vals || [] }],
         chart: { type: "bar", height: 320, toolbar: { show: false }, fontFamily: "inherit" },
         colors: ["#fbbf24"],
+        dataLabels: { enabled: false },
         plotOptions: {
           bar: {
             borderRadius: 8,
@@ -1685,6 +1686,7 @@
         series: chartsData.wtg_hours_series,
         chart: { type: "bar", height: 340, stacked: true, toolbar: { show: false }, fontFamily: "inherit" },
         colors: ["#2dd4bf", "#fb7185"],
+        dataLabels: { enabled: false },
         plotOptions: {
           bar: {
             columnWidth: "55%",
@@ -1728,6 +1730,7 @@
       series: [{ name: wtg + " Generation", data: info.monthly_gen || [] }],
       chart: { type: "area", height: 280, toolbar: { show: false }, fontFamily: "inherit" },
       colors: ["#38bdf8"],
+      dataLabels: { enabled: false },
       stroke: { curve: "smooth", width: 3 },
       fill: {
         type: "gradient",

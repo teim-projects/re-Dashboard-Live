@@ -326,15 +326,16 @@ document.addEventListener("DOMContentLoaded", () => {
     const subEl = document.getElementById("execRankSub");
     if (titleEl) titleEl.textContent = useLocations ? "Location-wise Generation Ranking" : "Site-wise Generation Ranking";
     if (subEl) subEl.textContent = useLocations ? "Total energy yield distribution across Solar Locations" : "Total energy yield distribution across sites";
+    const maxVal = vals.length ? Math.max(...vals.map(Number)) : 0;
     rankChart = new ApexCharts(document.querySelector("#solarSiteRankChart"), {
       chart: { type: "bar", height: 350, toolbar: { show: false } },
       series: [{ name: "Generation (kWh)", data: vals }],
-      xaxis: { categories: lbls },
-      plotOptions: { bar: { horizontal: true, borderRadius: 6, barHeight: "60%", distributed: true } },
+      xaxis: { min: 0, max: maxVal > 0 ? Math.ceil(maxVal * 1.16) : undefined, categories: lbls },
+      plotOptions: { bar: { horizontal: true, borderRadius: 6, barHeight: "60%", distributed: true, dataLabels: { position: "top", hideOverflowingLabels: false } } },
       colors: pastelColors,
-      dataLabels: { enabled: true, formatter: v => Math.round(v).toLocaleString() },
+      dataLabels: { enabled: true, textAnchor: "start", offsetX: 8, style: { colors: ["#1e293b"], fontSize: "11px", fontWeight: 700 }, formatter: v => Math.round(v).toLocaleString() },
       legend: { show: false },
-      grid: { borderColor: "#f1f5f9" },
+      grid: { borderColor: "#f1f5f9", padding: { right: 28, left: 8 } },
       noData: { text: "No location generation data available" }
     });
     rankChart.render();

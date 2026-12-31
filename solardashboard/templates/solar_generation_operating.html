@@ -494,14 +494,19 @@ function renderBenchmarkChart() {
     subEl.textContent = "Side-by-side grouped horizontal comparison isolating available operating runtime vs active generation hours";
   }
 
+  const opVals = slice.map((r) => Math.round(r.total_op || 0));
+  const genVals = slice.map((r) => Math.round(r.total_gen || 0));
+  const maxHrs = Math.max(...opVals, ...genVals, 0);
   const chartHeight = Math.max(300, slice.length * 64 + 110);
   siteChart = new ApexCharts(document.querySelector("#siteHoursChart"), {
     chart: { type: "bar", height: chartHeight, toolbar: { show: false }, fontFamily: "inherit" },
     series: [
-      { name: "Operating Hours", data: slice.map((r) => Math.round(r.total_op || 0)) },
-      { name: "Generation Hours", data: slice.map((r) => Math.round(r.total_gen || 0)) },
+      { name: "Operating Hours", data: opVals },
+      { name: "Generation Hours", data: genVals },
     ],
     xaxis: {
+      min: 0,
+      max: maxHrs > 0 ? Math.ceil(maxHrs * 1.18) : undefined,
       categories: cats,
       title: { text: "Hours (hrs)", style: { color: "#475569", fontSize: "12px", fontWeight: 700 } },
       labels: { formatter: (v) => Number(v || 0).toLocaleString(), style: { colors: "#64748b", fontSize: "11px" } },
@@ -514,18 +519,19 @@ function renderBenchmarkChart() {
         horizontal: true,
         borderRadius: 6,
         barHeight: "72%",
-        dataLabels: { position: "top" },
+        dataLabels: { position: "top", hideOverflowingLabels: false },
       },
     },
     colors: ["#5b8def", "#34d399"],
     dataLabels: {
       enabled: true,
+      textAnchor: "start",
       formatter: (v) => Number(v || 0).toLocaleString() + " hrs",
-      offsetX: 34,
-      style: { colors: ["#1e293b"], fontSize: "11px", fontWeight: 600 },
+      offsetX: 8,
+      style: { colors: ["#1e293b"], fontSize: "11px", fontWeight: 700 },
     },
     legend: { position: "top", horizontalAlign: "right", fontWeight: 600, fontSize: "12px", markers: { radius: 4 } },
-    grid: { borderColor: "#f1f5f9", strokeDashArray: 4, xaxis: { lines: { show: true } }, yaxis: { lines: { show: false } } },
+    grid: { borderColor: "#f1f5f9", strokeDashArray: 4, padding: { right: 28, left: 8 }, xaxis: { lines: { show: true } }, yaxis: { lines: { show: false } } },
     tooltip: {
       shared: true,
       intersect: false,

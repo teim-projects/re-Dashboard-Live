@@ -136,16 +136,18 @@ function renderWbBreakdownChart() {
   if (titleEl) titleEl.textContent = "Frequently Occurring Breakdowns";
   if (subEl) subEl.textContent = "Top 15 fault counts";
   const bData = cachedWbData.breakdown_data || [];
+  const bVals = bData.map(x => Number(x.count || 0));
+  const bMax = bVals.length ? Math.max(...bVals) : 0;
   const bHeight = Math.max(540, bData.length * 38);
   bChart = new ApexCharts(document.querySelector("#breakdown-chart"), {
     chart: { type: "bar", height: bHeight, toolbar: { show: false } },
-    series: [{ name: "Occurrences", data: bData.map(x => x.count) }],
-    xaxis: { categories: bData.map(x => x.label) },
+    series: [{ name: "Occurrences", data: bVals }],
+    xaxis: { min: 0, max: bMax > 0 ? Math.ceil(bMax * 1.16) : undefined, categories: bData.map(x => x.label) },
     yaxis: { labels: { maxWidth: 210, style: { fontSize: "12px", fontWeight: 600 } } },
-    plotOptions: { bar: { horizontal: true, borderRadius: 6, barHeight: "65%", distributed: true, dataLabels: { position: "top" } } },
-    dataLabels: { enabled: true, offsetX: 8, style: { colors: ["#1e293b"], fontSize: "11px", fontWeight: 700 } },
+    plotOptions: { bar: { horizontal: true, borderRadius: 6, barHeight: "65%", distributed: true, dataLabels: { position: "top", hideOverflowingLabels: false } } },
+    dataLabels: { enabled: true, textAnchor: "start", offsetX: 8, style: { colors: ["#1e293b"], fontSize: "11px", fontWeight: 700 } },
     colors: ["#ffb3ba", "#ffcc4d", "#94a3ff", "#45caff", "#4ce3b6", "#b894f6"],
-    grid: { borderColor: "#f1f5f9" },
+    grid: { borderColor: "#f1f5f9", padding: { right: 24, left: 8 } },
     legend: { show: false },
     noData: { text: "No breakdown details recorded" }
   });
@@ -165,16 +167,18 @@ async function loadPage() {
   if (wChart) wChart.destroy();
 
   const wData = data.weather_data || [];
+  const wVals = wData.map(x => Number(x.value || 0));
+  const wMax = wVals.length ? Math.max(...wVals) : 0;
   const wHeight = Math.max(540, wData.length * 38);
   wChart = new ApexCharts(document.querySelector("#weather-chart"), {
     chart: { type: "bar", height: wHeight, toolbar: { show: false } },
-    series: [{ name: "Generation", data: wData.map(x => x.value) }],
-    xaxis: { categories: wData.map(x => x.label) },
+    series: [{ name: "Generation", data: wVals }],
+    xaxis: { min: 0, max: wMax > 0 ? Math.ceil(wMax * 1.16) : undefined, categories: wData.map(x => x.label) },
     yaxis: { labels: { maxWidth: 210, style: { fontSize: "12px", fontWeight: 600 } } },
-    plotOptions: { bar: { horizontal: true, borderRadius: 6, barHeight: "65%", distributed: true, dataLabels: { position: "top" } } },
-    dataLabels: { enabled: true, offsetX: 8, style: { colors: ["#1e293b"], fontSize: "11px", fontWeight: 700 } },
+    plotOptions: { bar: { horizontal: true, borderRadius: 6, barHeight: "65%", distributed: true, dataLabels: { position: "top", hideOverflowingLabels: false } } },
+    dataLabels: { enabled: true, textAnchor: "start", offsetX: 8, style: { colors: ["#1e293b"], fontSize: "11px", fontWeight: 700 } },
     colors: ["#94a3ff", "#4ce3b6", "#ffcc4d", "#45caff", "#ffb3ba", "#b894f6"],
-    grid: { borderColor: "#f1f5f9" },
+    grid: { borderColor: "#f1f5f9", padding: { right: 24, left: 8 } },
     legend: { show: false },
     noData: { text: "No weather data" }
   });

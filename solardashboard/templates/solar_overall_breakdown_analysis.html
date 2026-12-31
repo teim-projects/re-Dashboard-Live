@@ -458,16 +458,18 @@ function drawCausesChart(items) {
   if (titleEl) titleEl.textContent = "Top Breakdown Causes";
   if (subEl) subEl.textContent = "Most frequent fault events ranked by count";
   const top = (items || []).slice(0, 10);
+  const counts = top.map(x => Number(x.count || 0));
+  const maxCount = counts.length ? Math.max(...counts) : 0;
   const h = Math.max(360, top.length * 36);
   causesChart = new ApexCharts(document.querySelector("#causes-chart"), {
     chart: { type: "bar", height: h, toolbar: { show: false } },
-    series: [{ name: "Events", data: top.map(x => x.count) }],
-    xaxis: { categories: top.map(x => x.label.length > 36 ? x.label.slice(0, 34) + "…" : x.label) },
+    series: [{ name: "Events", data: counts }],
+    xaxis: { min: 0, max: maxCount > 0 ? Math.ceil(maxCount * 1.16) : undefined, categories: top.map(x => x.label.length > 36 ? x.label.slice(0, 34) + "…" : x.label) },
     yaxis: { labels: { maxWidth: 220, style: { fontSize: "11px", fontWeight: 600 } } },
-    plotOptions: { bar: { horizontal: true, borderRadius: 6, barHeight: "62%", distributed: true, dataLabels: { position: "top" } } },
-    dataLabels: { enabled: true, offsetX: 8, style: { colors: ["#1e293b"], fontSize: "11px", fontWeight: 700 } },
+    plotOptions: { bar: { horizontal: true, borderRadius: 6, barHeight: "62%", distributed: true, dataLabels: { position: "top", hideOverflowingLabels: false } } },
+    dataLabels: { enabled: true, textAnchor: "start", offsetX: 8, style: { colors: ["#1e293b"], fontSize: "11px", fontWeight: 700 } },
     colors: ["#ffb3ba", "#ffcc4d", "#94a3ff", "#45caff", "#4ce3b6"],
-    grid: { borderColor: "#f1f5f9" },
+    grid: { borderColor: "#f1f5f9", padding: { right: 24, left: 8 } },
     legend: { show: false },
     tooltip: { x: { formatter: (_, opts) => top[opts.dataPointIndex]?.label || "" } },
     noData: { text: "No breakdown causes recorded" }

@@ -847,6 +847,8 @@
 
     } else {
       // 4. MODERN HORIZONTAL PRO
+      const axisSpan = Math.max(1, 100 - dynamicMin);
+      const axisMax = 100 + axisSpan * 0.16;
       options = {
         series: [
           { name: "Internal Grid Availability (%)", data: intSeries },
@@ -864,7 +866,7 @@
             horizontal: true,
             barHeight: "72%",
             borderRadius: 6,
-            dataLabels: { position: "top" }
+            dataLabels: { position: "top", hideOverflowingLabels: false }
           }
         },
         colors: ["#818cf8", "#38bdf8", "#34d399"],
@@ -883,16 +885,17 @@
         },
         dataLabels: {
           enabled: true,
+          textAnchor: "start",
           formatter: (val) => val > 0 ? val.toFixed(1) + "%" : "",
-          offsetX: 24,
-          style: { fontSize: "10px", colors: ["#475569"], fontWeight: 600 }
+          offsetX: 6,
+          style: { fontSize: "10px", colors: ["#1e293b"], fontWeight: 700 }
         },
         stroke: { show: true, width: 1, colors: ["#fff"] },
         xaxis: {
           categories: categories,
           min: dynamicMin,
-          max: 100,
-          labels: { formatter: (v) => v.toFixed(0) + "%" },
+          max: axisMax,
+          labels: { formatter: (v) => v <= 100.01 ? v.toFixed(0) + "%" : "" },
           title: { text: "Availability (%)" }
         },
         yaxis: {
@@ -921,7 +924,7 @@
             return generateCustomTooltip(subset[dataPointIndex]);
           }
         },
-        grid: { borderColor: "#f1f5f9" }
+        grid: { borderColor: "#f1f5f9", padding: { right: 24, left: 8 } }
       };
     }
 

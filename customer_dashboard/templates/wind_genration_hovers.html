@@ -381,6 +381,8 @@
     const categories = subset.map(d => d.wtg);
     const oprData = subset.map(d => Number(d.opr_hrs !== undefined ? d.opr_hrs : d.total_hrs));
     const genData = subset.map(d => Number(d.gen_hrs !== undefined ? d.gen_hrs : d.total_hrs));
+    const maxHours = Math.max(...oprData, ...genData, 0);
+    const xaxisMax = maxHours > 0 ? Math.ceil(maxHours * 1.16) : undefined;
 
     const options = {
       series: [
@@ -397,17 +399,20 @@
           horizontal: true,
           barHeight: "72%",
           borderRadius: 4,
-          dataLabels: { position: "top" }
+          dataLabels: { position: "top", hideOverflowingLabels: false }
         }
       },
       colors: isBottomMode ? ["#fb923c", "#f87171"] : ["#3b82f6", "#10b981"],
       dataLabels: {
         enabled: true,
+        textAnchor: "start",
         formatter: (val) => val > 0 ? Math.round(val).toLocaleString() + " hrs" : "",
-        offsetX: 20,
-        style: { fontSize: "10px", colors: ["#334155"], fontWeight: 700 }
+        offsetX: 6,
+        style: { fontSize: "10px", colors: ["#1e293b"], fontWeight: 700 }
       },
       xaxis: {
+        min: 0,
+        max: xaxisMax,
         categories: categories,
         title: { text: "Hours (hrs)" },
         labels: { formatter: (v) => Math.round(v).toLocaleString() }
@@ -429,7 +434,7 @@
           formatter: (v) => Math.round(v).toLocaleString() + " hrs"
         }
       },
-      grid: { borderColor: "#f1f5f9" }
+      grid: { borderColor: "#f1f5f9", padding: { right: 28, left: 8 } }
     };
 
     if (rankingChartInstance) {
