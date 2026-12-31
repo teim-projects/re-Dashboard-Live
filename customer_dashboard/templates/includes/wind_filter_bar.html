@@ -248,12 +248,25 @@
         <h5 class="modal-title fw-bold"><i class="fa-solid fa-bolt text-secondary me-2"></i>Select Turbine WTG(s)</h5>
         <button type="button" class="btn-close close" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Close"></button>
       </div>
+      {% if wtgs %}
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 px-4 py-2 border-bottom bg-white">
+        <div class="d-flex align-items-center gap-2">
+          <button type="button" class="btn btn-outline-primary btn-sm px-3" id="wtgSelectAllBtn">
+            <i class="fa-solid fa-check-double me-1"></i>Select All
+          </button>
+          <button type="button" class="btn btn-outline-secondary btn-sm px-3" id="wtgDeselectAllBtn">
+            <i class="fa-regular fa-square me-1"></i>Deselect All
+          </button>
+        </div>
+        <span class="badge bg-light text-dark border font-monospace" id="wtgSelectedCount"></span>
+      </div>
+      {% endif %}
       <div class="modal-body p-4" style="max-height: 400px; overflow-y: auto;">
         <div class="row">
           {% for w in wtgs %}
             <div class="col-md-4 col-sm-6 mb-2">
               <div class="form-check">
-                <input class="form-check-input" type="checkbox" name="wtg" value="{{ w }}" id="filter_wtg_{{ forloop.counter }}"
+                <input class="form-check-input wtg-filter-checkbox" type="checkbox" name="wtg" value="{{ w }}" id="filter_wtg_{{ forloop.counter }}"
                   {% if not selected_wtgs or w in selected_wtgs %}checked{% endif %}>
                 <label class="form-check-label font-monospace fw-semibold" for="filter_wtg_{{ forloop.counter }}">{{ w }}</label>
               </div>
@@ -275,3 +288,59 @@
     </form>
   </div>
 </div>
+
+<script>
+(function () {
+  function initWtgBulkControls() {
+    var modal = document.getElementById("wtgModal");
+    if (!modal || modal.dataset.bulkBound) return;
+    modal.dataset.bulkBound = "1";
+
+    var selectAllBtn = document.getElementById("wtgSelectAllBtn");
+    var deselectAllBtn = document.getElementById("wtgDeselectAllBtn");
+    var countBadge = document.getElementById("wtgSelectedCount");
+
+    function getBoxes() {
+      return modal.querySelectorAll("input.wtg-filter-checkbox");
+    }
+
+    function updateCount() {
+      if (!countBadge) return;
+      var boxes = getBoxes();
+      var checked = 0;
+      boxes.forEach(function (box) {
+        if (box.checked) checked += 1;
+      });
+      countBadge.textContent = checked + " / " + boxes.length + " selected";
+    }
+
+    if (selectAllBtn) {
+      selectAllBtn.addEventListener("click", function () {
+        getBoxes().forEach(function (box) { box.checked = true; });
+        updateCount();
+      });
+    }
+
+    if (deselectAllBtn) {
+      deselectAllBtn.addEventListener("click", function () {
+        getBoxes().forEach(function (box) { box.checked = false; });
+        updateCount();
+      });
+    }
+
+    modal.addEventListener("change", function (event) {
+      if (event.target && event.target.classList.contains("wtg-filter-checkbox")) {
+        updateCount();
+      }
+    });
+
+    updateCount();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initWtgBulkControls);
+  } else {
+    initWtgBulkControls();
+  }
+})();
+</script>
