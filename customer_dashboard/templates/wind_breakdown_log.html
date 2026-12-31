@@ -351,47 +351,6 @@
 
 <div class="container-fluid px-4 py-3" style="margin-top: 75px; max-width: 1440px;">
 
-  <!-- ==================== HERO HEADER (PASTEL LIGHT GRADIENT) ==================== -->
-  <div class="hero-pastel-card mb-4 position-relative">
-    <div class="row align-items-center">
-      <div class="col-lg-8">
-        <div class="d-inline-flex align-items-center gap-2 mb-3">
-          <span class="pastel-badge-pill">
-            <i class="fa-solid fa-triangle-exclamation text-danger"></i>
-            <span>Breakdown Audit & Downtime Log</span>
-          </span>
-          <span class="badge rounded-pill px-3 py-1 fw-bold" style="background:#fef2f2; color:#dc2626; border:1px solid #fecaca;">
-            <i class="fa-solid fa-clock-rotate-left me-1"></i> Incident Telemetry
-          </span>
-        </div>
-        <h2 class="fw-bold mb-2 text-dark" style="letter-spacing: -0.5px;">Turbine Breakdown & Outage Log</h2>
-        <p class="text-secondary mb-0" style="max-width: 680px; font-size: 0.95rem; line-height: 1.6;">
-          Audit trail of turbine outage records, machine trip diagnostics, OEM loss hour tracking,
-          and site-level breakdown incident histories.
-        </p>
-      </div>
-
-      <div class="col-lg-4 text-lg-end mt-4 mt-lg-0">
-        <div class="d-inline-flex flex-column align-items-lg-end gap-2">
-          <div class="bg-white rounded-4 p-3 shadow-sm border d-inline-flex align-items-center gap-3">
-            <div class="kpi-icon-pastel" style="background-color: var(--pastel-rose-bg); color: var(--pastel-rose-text);">
-              <i class="fa-solid fa-stopwatch-24"></i>
-            </div>
-            <div class="text-start">
-              <span class="small text-muted fw-bold text-uppercase d-block" style="font-size: 0.72rem;">Total Outage Hours</span>
-              <h4 class="fw-bold text-dark mb-0 font-monospace">{{ total_hours|floatformat:1 }} <span style="font-size: 0.95rem; color: #dc2626;">hrs</span></h4>
-            </div>
-          </div>
-          <div class="d-flex align-items-center gap-2 text-muted small px-2">
-            <span><i class="fa-solid fa-clipboard-list text-primary me-1"></i> {{ total_records|default:data|length }} Logged Incidents</span>
-            <span>•</span>
-            <span><i class="fa-solid fa-fan text-warning me-1"></i> {{ total_wtgs_affected|default:"-" }} WTGs</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- ==================== 4 PASTEL KPI STAT CARDS ==================== -->
   <div class="row g-3 mb-4">
     <!-- Card 1: Total Breakdown Incidents -->

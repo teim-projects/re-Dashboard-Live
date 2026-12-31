@@ -5,8 +5,7 @@
 {% include "analysis_filter_styles.html" %}
 <div class="container-fluid py-4" style="margin-top: 60px;">
     <div class="mb-4">
-        <h1 class="h3 fw-bold mb-1">Predictive Analysis</h1>
-        <form method="get" action="{% url 'predictive_analysis' %}" class="analysis-filter-shell analysis-filter-toolbar mt-3">
+        <form method="get" action="{% url 'predictive_analysis' %}" class="analysis-filter-shell analysis-filter-toolbar">
             <input type="hidden" name="energy_type" value="{{ energy_type }}">
             <div class="analysis-filter-pill">
                 <i class="fa-solid fa-chart-line text-primary" aria-hidden="true"></i>

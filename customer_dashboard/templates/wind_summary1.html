@@ -309,47 +309,6 @@
 {% block content %}
 <div class="container-fluid px-4 py-3" style="margin-top: 75px;">
 
-  <!-- ==================== HERO HEADER (PASTEL LIGHT GRADIENT) ==================== -->
-  <div class="hero-pastel-card mb-4 position-relative">
-    <div class="row align-items-center">
-      <div class="col-lg-8">
-        <div class="d-inline-flex align-items-center gap-2 mb-3">
-          <span class="pastel-badge-pill">
-            <i class="fa-solid fa-wind text-primary"></i>
-            <span>Installation Portfolio</span>
-          </span>
-          <span class="badge badge-pastel-mint rounded-pill px-3 py-1 fw-bold">
-            <i class="fa-solid fa-circle-check me-1"></i> Active Fleet
-          </span>
-        </div>
-        <h2 class="fw-bold mb-2 text-dark" style="letter-spacing: -0.5px;">Project Installation Details</h2>
-        <p class="text-secondary mb-0" style="max-width: 680px; font-size: 0.95rem; line-height: 1.6;">
-          Asset distribution across operating states, utility offtake agreements,
-          land tenure classifications, and turbine-level generation performance benchmarks.
-        </p>
-      </div>
-
-      <div class="col-lg-4 text-lg-end mt-4 mt-lg-0">
-        <div class="d-inline-flex flex-column align-items-lg-end">
-          <div class="bg-white rounded-4 p-3 shadow-sm border mb-2 d-inline-flex align-items-center gap-3">
-            <div class="kpi-icon-pastel" style="background-color: var(--pastel-indigo-bg); color: var(--pastel-indigo-text);">
-              <i class="fa-solid fa-bolt-lightning"></i>
-            </div>
-            <div class="text-start">
-              <span class="small text-muted fw-bold text-uppercase d-block" style="font-size: 0.72rem;">Portfolio Capacity</span>
-              <h4 class="fw-bold text-dark mb-0 font-monospace">{{ total_capacity }} <span style="font-size: 1rem; color: #6366f1;">MW</span></h4>
-            </div>
-          </div>
-          <div class="d-flex align-items-center gap-2 text-muted small px-2">
-            <span><i class="fa-solid fa-fan text-success me-1"></i> {{ total_wtgs }} WTG Units</span>
-            <span>•</span>
-            <span><i class="fa-solid fa-location-dot text-warning me-1"></i> {{ state_count }} States</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- ==================== 4 PASTEL STAT KPI CARDS ==================== -->
   <div class="row g-3 mb-4">
     <!-- Card 1: Total Portfolio Capacity -->

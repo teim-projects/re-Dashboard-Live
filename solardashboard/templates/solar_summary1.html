@@ -93,23 +93,6 @@
 {% block content %}
 <div class="container-fluid px-4 py-3" style="margin-top: 85px;">
 
-  <!-- PASTEL HERO HEADER -->
-  <div class="hero-pastel-card mb-4">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-      <div>
-        <div class="d-flex align-items-center gap-2 mb-2">
-          <span class="pastel-badge-pill"><i class="fa-solid fa-solar-panel text-warning"></i> Solar Asset Portfolio</span>
-          <span class="pastel-badge-pill"><i class="fa-solid fa-database text-primary"></i> {{ table_name }}</span>
-        </div>
-        <h2 class="fw-bold text-dark mb-1">Solar Installation Project Details</h2>
-        <p class="text-muted mb-0">State-wise installed capacity, land classification, estimated location yield &amp; power offtake agreements</p>
-      </div>
-      <a href="{% url 'solar_installation_summary2' %}" class="btn btn-dark rounded-pill px-4 py-2 fw-semibold shadow-sm">
-        <i class="fa-solid fa-chart-column me-2"></i>Capacity View
-      </a>
-    </div>
-  </div>
-
   {% include "includes/solar_filter_bar.html" %}
 
   <!-- 4 PASTEL KPI CARDS -->

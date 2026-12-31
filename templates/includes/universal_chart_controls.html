@@ -9,10 +9,14 @@
   ============================ */
   :root {
     --ui-font: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    --ui-card-radius: 12px;
-    --ui-card-border: #e2e8f0;
-    --ui-card-shadow: 0 3px 14px -4px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.03);
-    --ui-card-hover-shadow: 0 10px 22px -8px rgba(15, 23, 42, 0.11), 0 2px 5px rgba(15, 23, 42, 0.04);
+    --ui-card-radius: 14px;
+    --ui-card-border: rgba(255, 255, 255, 0.85);
+    --ui-glass-bg: rgba(255, 255, 255, 0.62);
+    --ui-glass-bg-hover: rgba(255, 255, 255, 0.78);
+    --ui-glass-header: rgba(255, 255, 255, 0.45);
+    --ui-glass-blur: blur(14px) saturate(160%);
+    --ui-card-shadow: 0 8px 28px -8px rgba(30, 58, 138, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 0 0 1px rgba(203, 213, 225, 0.42);
+    --ui-card-hover-shadow: 0 14px 34px -10px rgba(30, 58, 138, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 0 0 1px rgba(147, 197, 253, 0.55);
   }
 
   /* Balanced fluid scale — crisp on laptops, spacious on wide monitors, legible on mobile */
@@ -26,15 +30,28 @@
     html { font-size: 14px !important; }
   }
 
-  /* Harmonious page containers, gutters & vertical rhythm */
+  /* Harmonious, IDENTICAL alignment across EVERY Wind, Solar, PM & SCADA page */
   .content-wrapper > .container-fluid,
   .content-wrapper > .dash-container,
   .content-wrapper > .solar-page-wrap,
   .content-wrapper > .ba-page-wrap,
   .content-wrapper > .pa-page-wrap {
+    max-width: 100% !important;
+    margin-top: 62px !important;
+    padding-top: 16px !important;
     padding-left: 20px !important;
     padding-right: 20px !important;
     padding-bottom: 28px !important;
+  }
+
+  /* Hide top hero/title header banners across every Wind, Solar, PM & SCADA page */
+  .content-wrapper .hero-pastel-card,
+  .content-wrapper .intel-hero,
+  .content-wrapper .page-header-card,
+  .content-wrapper .trend-header-banner,
+  .content-wrapper .pa-header,
+  .content-wrapper .exec-banner {
+    display: none !important;
   }
 
   @media (max-width: 767.98px) {
@@ -188,11 +205,35 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* Clean plain WHITE page background across ALL pages */
   body {
-    background: #f8fafc !important;
+    background: #ffffff !important;
+    background-image: none !important;
   }
 
-  /* 2. UNIFORM CRISP WHITE KPI CARDS WITH 4px TOP ACCENT BAR (Matches Reference UI) */
+  /* Keep page wrappers clean white */
+  .content-wrapper .pa-page-wrap,
+  .content-wrapper .ba-page-wrap,
+  .content-wrapper .solar-page-wrap,
+  .content-wrapper .dash-container {
+    background: #ffffff !important;
+  }
+
+  /* Keep filter bars & toolbars clean white (NO glass change) */
+  .content-wrapper .ba-filter-card,
+  .content-wrapper .pa-filter-bar,
+  .content-wrapper .analysis-filter-shell,
+  .content-wrapper .wind-filter-container > div:first-child,
+  .content-wrapper .uc-toolbar,
+  .content-wrapper .uc-pager {
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 1px solid #e2e8f0 !important;
+    box-shadow: 0 2px 10px -4px rgba(15, 23, 42, 0.05) !important;
+  }
+
+  /* 2. KEEP KPI CARDS CLEAN WHITE (NO glass effect) */
   .content-wrapper .kpi-card,
   .content-wrapper .kpi-card-pastel,
   .content-wrapper .kpi-stat-card,
@@ -204,9 +245,11 @@
   .content-wrapper .kpi.gradient-dark {
     background: #ffffff !important;
     background-image: none !important;
-    border: 1px solid var(--ui-card-border) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 1px solid #e2e8f0 !important;
     border-radius: var(--ui-card-radius) !important;
-    box-shadow: var(--ui-card-shadow) !important;
+    box-shadow: 0 4px 16px -4px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.03) !important;
     position: relative;
     overflow: hidden;
     color: #0f172a !important;
@@ -224,8 +267,9 @@
   .content-wrapper .kpi.gradient-orange:hover,
   .content-wrapper .kpi.gradient-dark:hover {
     transform: translateY(-2px);
+    background: #ffffff !important;
     border-color: #cbd5e1 !important;
-    box-shadow: var(--ui-card-hover-shadow) !important;
+    box-shadow: 0 10px 22px -8px rgba(15, 23, 42, 0.11) !important;
   }
 
   /* Standard 4px top bar for cards that don't already define ::before */
@@ -300,60 +344,135 @@
     padding: 12px 13px !important;
   }
 
-  /* 3. UNIFORM CHART & LIST CARDS */
+  /* 3. FROSTED GLASS ONLY ON CHART & TABLE CARDS */
   .content-wrapper .chart-box,
   .content-wrapper .visual-card,
   .content-wrapper .chart-card,
+  .content-wrapper .detail-card-pastel,
   .content-wrapper .ba-chart-card,
   .content-wrapper .pa-chart-card,
   .content-wrapper .table-card,
   .content-wrapper .ba-table-card,
   .content-wrapper .pa-table-card {
-    background: #ffffff;
-    border: 1px solid var(--ui-card-border) !important;
+    background: rgba(255, 255, 255, 0.72) !important;
+    backdrop-filter: var(--ui-glass-blur);
+    -webkit-backdrop-filter: var(--ui-glass-blur);
+    border: 1px solid rgba(226, 232, 240, 0.9) !important;
     border-radius: var(--ui-card-radius) !important;
     box-shadow: var(--ui-card-shadow) !important;
     transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, border-color 0.2s ease;
     overflow: hidden;
   }
 
+  /* Keep non-chart generic Bootstrap .card clean white */
+  .content-wrapper .card:not(.chart-card):not(.visual-card):not(.table-card):not(.modal .card) {
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: var(--ui-card-radius) !important;
+    box-shadow: 0 4px 16px -4px rgba(15, 23, 42, 0.06) !important;
+  }
+
   .content-wrapper .chart-box:hover,
   .content-wrapper .visual-card:hover,
   .content-wrapper .chart-card:hover,
+  .content-wrapper .detail-card-pastel:hover,
   .content-wrapper .ba-chart-card:hover,
-  .content-wrapper .pa-chart-card:hover {
+  .content-wrapper .pa-chart-card:hover,
+  .content-wrapper .table-card:hover,
+  .content-wrapper .ba-table-card:hover,
+  .content-wrapper .pa-table-card:hover {
     transform: translateY(-2px);
+    background: rgba(255, 255, 255, 0.86) !important;
     border-color: #cbd5e1 !important;
     box-shadow: var(--ui-card-hover-shadow) !important;
   }
 
   .content-wrapper .chart-box-header,
   .content-wrapper .visual-card-header,
-  .content-wrapper .chart-header {
-    background: #ffffff !important;
-    border-bottom: 1px solid #f1f5f9 !important;
+  .content-wrapper .chart-header,
+  .content-wrapper .chart-card-header,
+  .content-wrapper .detail-card-header-pastel,
+  .content-wrapper .ba-chart-header,
+  .content-wrapper .pa-chart-header,
+  .content-wrapper .ba-table-card-header,
+  .content-wrapper .pa-table-header {
+    background: rgba(255, 255, 255, 0.55) !important;
+    border-bottom: 1px solid rgba(226, 232, 240, 0.8) !important;
+  }
+
+  .content-wrapper .ba-chart-controls,
+  .content-wrapper .ba-chart-pager,
+  .content-wrapper .ba-table-card-footer,
+  .content-wrapper .pa-chart-controls,
+  .content-wrapper .pa-chart-pager,
+  .content-wrapper .pa-table-controls,
+  .content-wrapper .pa-table-footer {
+    background: rgba(248, 250, 252, 0.65) !important;
+    border-color: rgba(226, 232, 240, 0.8) !important;
+  }
+
+  .content-wrapper .table {
+    --bs-table-bg: transparent;
+  }
+
+  /* Consistent balanced chart sizes & alignment inside glass cards */
+  .content-wrapper .predictive-chart-frame,
+  .content-wrapper .prescriptive-chart-frame {
+    height: 310px !important;
+  }
+
+  .content-wrapper .detail-card-body-pastel > div:has(canvas),
+  .content-wrapper .visual-card .card-body > div[id]:not(.uc-toolbar):not(.uc-pager),
+  .content-wrapper .chart-box .card-body > div[id]:not(.uc-toolbar):not(.uc-pager) {
+    min-height: 300px;
+  }
+
+  /* Equal-height card alignment across every Bootstrap grid row */
+  .content-wrapper .row > [class*="col-"] > .chart-box,
+  .content-wrapper .row > [class*="col-"] > .chart-card,
+  .content-wrapper .row > [class*="col-"] > .visual-card,
+  .content-wrapper .row > [class*="col-"] > .detail-card-pastel,
+  .content-wrapper .row > [class*="col-"] > .ba-chart-card,
+  .content-wrapper .row > [class*="col-"] > .pa-chart-card {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .content-wrapper .chart-box > .card-body,
+  .content-wrapper .chart-card > .card-body,
+  .content-wrapper .visual-card > .card-body,
+  .content-wrapper .detail-card-pastel > .detail-card-body-pastel {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
   }
 
   /* 4. STRONG DEPTH & HIGH-CLARITY VIEW ON ALL CHART ENGINES */
   .content-wrapper .apexcharts-bar-area {
-    filter: drop-shadow(0 4px 10px rgba(15, 23, 42, 0.18));
-    transition: filter 0.18s ease, opacity 0.18s ease;
+    filter: drop-shadow(0 3px 6px rgba(148, 163, 184, 0.24));
+    transition: filter 0.2s ease, opacity 0.2s ease;
   }
   .content-wrapper .apexcharts-bar-area:hover {
-    filter: drop-shadow(0 7px 16px rgba(15, 23, 42, 0.28)) brightness(1.04);
+    filter: drop-shadow(0 6px 12px rgba(148, 163, 184, 0.36)) brightness(1.03);
   }
 
-  .content-wrapper .apexcharts-line-series path.apexcharts-line,
+  .content-wrapper .apexcharts-line-series path.apexcharts-line {
+    filter: drop-shadow(0 4px 8px rgba(239, 68, 68, 0.28));
+  }
   .content-wrapper .apexcharts-area-series path.apexcharts-area {
-    filter: drop-shadow(0 6px 12px rgba(37, 99, 235, 0.28));
+    filter: drop-shadow(0 4px 8px rgba(148, 163, 184, 0.2));
   }
 
   .content-wrapper .apexcharts-pie-area {
-    filter: drop-shadow(0 6px 14px rgba(15, 23, 42, 0.2));
-    transition: transform 0.18s ease, filter 0.18s ease;
+    filter: drop-shadow(0 4px 10px rgba(148, 163, 184, 0.24));
+    transition: transform 0.2s ease, filter 0.2s ease;
   }
   .content-wrapper .apexcharts-pie-area:hover {
-    filter: drop-shadow(0 8px 18px rgba(15, 23, 42, 0.28)) brightness(1.05);
+    filter: drop-shadow(0 6px 14px rgba(148, 163, 184, 0.34)) brightness(1.03);
   }
 
   .content-wrapper .apexcharts-text,
@@ -361,27 +480,27 @@
   .content-wrapper .apexcharts-legend-text {
     font-family: var(--ui-font) !important;
     font-weight: 600 !important;
-    fill: #1e293b;
+    fill: #334155;
   }
 
   .content-wrapper .js-plotly-plot .bars path {
-    filter: drop-shadow(0 4px 10px rgba(15, 23, 42, 0.18));
-    transition: opacity 0.18s ease, filter 0.18s ease;
+    filter: drop-shadow(0 3px 6px rgba(148, 163, 184, 0.24));
+    transition: opacity 0.2s ease, filter 0.2s ease;
   }
   .content-wrapper .js-plotly-plot .bars path:hover {
-    filter: drop-shadow(0 7px 16px rgba(15, 23, 42, 0.28)) brightness(1.04);
+    filter: drop-shadow(0 6px 12px rgba(148, 163, 184, 0.34)) brightness(1.03);
   }
 
   .content-wrapper .js-plotly-plot .scatterlayer .js-line {
-    filter: drop-shadow(0 6px 12px rgba(37, 99, 235, 0.3));
+    filter: drop-shadow(0 4px 8px rgba(239, 68, 68, 0.3));
   }
 
   .content-wrapper .js-plotly-plot .pielayer .slice path {
-    filter: drop-shadow(0 6px 14px rgba(15, 23, 42, 0.2));
+    filter: drop-shadow(0 4px 10px rgba(148, 163, 184, 0.24));
   }
 
   .content-wrapper canvas {
-    filter: drop-shadow(0 6px 14px rgba(15, 23, 42, 0.11));
+    filter: drop-shadow(0 4px 10px rgba(148, 163, 184, 0.14));
   }
 
   /* Clean uniform table styling */
@@ -389,21 +508,21 @@
     border-radius: 12px;
   }
   .content-wrapper .table thead th {
-    background: #f8fafc;
+    background: rgba(248, 250, 252, 0.72);
     color: #475569;
     font-size: 0.72rem;
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid rgba(226, 232, 240, 0.85);
     white-space: nowrap;
   }
   .content-wrapper .table tbody td {
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid rgba(226, 232, 240, 0.55);
     font-variant-numeric: tabular-nums;
   }
   .content-wrapper .table tbody tr:hover td {
-    background-color: #f8fafc !important;
+    background-color: rgba(255, 255, 255, 0.72) !important;
   }
 
   .content-wrapper .card-header.bg-primary,
@@ -633,9 +752,15 @@
   window.__ucUniversalLoaded = true;
 
   var SKIP_IDS = { execRankingChart: true, topWtgTable: true, entriesTable: true };
+  var UC_TREND_RED = "#ef4444";
+  var UC_TREND_RED_FILL = "rgba(239, 68, 68, 0.14)";
+  var UC_MULTI_LINE_PALETTE = [
+    "#60a5fa", "#34d399", "#a78bfa", "#f59e0b", "#f87171",
+    "#38bdf8", "#fb923c", "#c084fc", "#4ade80", "#f472b6"
+  ];
   var UC_LIGHT_PALETTE = [
-    "#3b82f6", "#14b8a6", "#8b5cf6", "#f59e0b", "#f43f5e",
-    "#06b6d4", "#10b981", "#a855f7", "#fb923c", "#6366f1"
+    "#93c5fd", "#86efac", "#c4b5fd", "#fde68a", "#a5f3fc",
+    "#fed7aa", "#d9f99d", "#f5d0fe", "#bae6fd", "#cbd5e1"
   ];
   var apexRegistry = new WeakMap();
   var chartJsRegistry = new WeakMap();
@@ -1033,12 +1158,12 @@
     if (rgb.a === 0) return color;
     var hsl = rgbToHsl(rgb.r, rgb.g, rgb.b);
     /* Leave near-white / very light tints untouched */
-    if (hsl.l >= 0.86) return color;
-    /* Keep crisp strong semantic contrast (refined, not washed out) */
+    if (hsl.l >= 0.88) return color;
+    /* Soft attractive LIGHT pastel (not dark) while preserving semantic hue */
     var targetL = mode === "stroke"
-      ? Math.min(Math.max(hsl.l, 0.44), 0.56)
-      : Math.min(Math.max(hsl.l, 0.56), 0.66);
-    var targetS = hsl.s < 0.12 ? Math.min(hsl.s, 0.18) : Math.min(Math.max(hsl.s, 0.62), 0.84);
+      ? Math.min(Math.max(hsl.l, 0.62), 0.72)
+      : Math.min(Math.max(hsl.l, 0.74), 0.82);
+    var targetS = hsl.s < 0.12 ? Math.min(hsl.s, 0.16) : Math.min(Math.max(hsl.s, 0.52), 0.74);
     var out = hslToRgb(hsl.h, targetS, targetL);
     if (rgb.a < 1) {
       return "rgba(" + out.r + ", " + out.g + ", " + out.b + ", " + rgb.a + ")";
@@ -1062,35 +1187,60 @@
     if (opts.chart && opts.chart.sparkline && opts.chart.sparkline.enabled) return;
     if (["heatmap", "candlestick", "boxPlot", "boxplot"].indexOf(type) !== -1) return;
 
+    var seriesCount = Array.isArray(opts.series) ? opts.series.length : 0;
+    var hasBarSeries = Array.isArray(opts.series) && opts.series.some(function (s) {
+      return s && (s.type === "column" || s.type === "bar");
+    });
+    var isSingleLineChart = (type === "line" && !hasBarSeries && seriesCount === 1);
+    var isMultiLineChart = (type === "line" && !hasBarSeries && seriesCount > 1);
+
     opts.chart = opts.chart || {};
     opts.chart.fontFamily = "'Inter', system-ui, -apple-system, sans-serif";
-    if (!opts.chart.dropShadow) {
-      opts.chart.dropShadow = {
-        enabled: true,
-        top: 4,
-        left: 0,
-        blur: 8,
-        color: "#0f172a",
-        opacity: type === "bar" ? 0.18 : 0.22
-      };
-    }
-    if (!opts.chart.animations) {
-      opts.chart.animations = { enabled: true, easing: "easeinout", speed: 750 };
-    }
+    opts.chart.dropShadow = {
+      enabled: true,
+      top: 3,
+      left: 0,
+      blur: 7,
+      color: isSingleLineChart ? "#ef4444" : "#64748b",
+      opacity: isSingleLineChart ? 0.22 : 0.16
+    };
+    opts.chart.animations = {
+      enabled: true,
+      easing: "easeinout",
+      speed: 900,
+      animateGradually: { enabled: true, delay: 80 },
+      dynamicAnimation: { enabled: true, speed: 450 }
+    };
 
-    if (!opts.colors || !opts.colors.length) {
+    if (isSingleLineChart) {
+      /* ONLY single trend line gets crisp red color */
+      opts.colors = [UC_TREND_RED];
+    } else if (isMultiLineChart) {
+      /* Multi-series line charts (e.g. 2024 vs 2025) get DISTINCT light pastel colors */
+      opts.colors = UC_MULTI_LINE_PALETTE.slice();
+    } else if (!opts.colors || !opts.colors.length) {
       opts.colors = UC_LIGHT_PALETTE.slice();
     } else {
-      opts.colors = opts.colors.map(function (c) {
-        return toPastelColor(c, type === "line" ? "stroke" : "fill");
+      opts.colors = opts.colors.map(function (c, idx) {
+        var s = Array.isArray(opts.series) ? opts.series[idx] : null;
+        if (s && s.type === "line" && hasBarSeries) {
+          return UC_TREND_RED;
+        }
+        return toPastelColor(c, "fill");
       });
     }
 
-    /* Also soften inline per-series / per-point colors */
+    /* Soften inline per-series / per-point colors */
     if (Array.isArray(opts.series)) {
-      opts.series.forEach(function (s) {
+      opts.series.forEach(function (s, si) {
         if (s && typeof s === "object") {
-          if (s.color) s.color = toPastelColor(s.color, type === "line" ? "stroke" : "fill");
+          if (isSingleLineChart || (hasBarSeries && s.type === "line")) {
+            s.color = UC_TREND_RED;
+          } else if (isMultiLineChart) {
+            s.color = UC_MULTI_LINE_PALETTE[si % UC_MULTI_LINE_PALETTE.length];
+          } else if (s.color) {
+            s.color = toPastelColor(s.color, "fill");
+          }
           if (Array.isArray(s.data)) {
             s.data.forEach(function (pt) {
               if (pt && typeof pt === "object" && pt.fillColor) {
@@ -1102,13 +1252,13 @@
       });
     }
 
-    opts.grid = Object.assign({ borderColor: "#eef2f7", strokeDashArray: 4 }, opts.grid || {});
-    if (type === "bar") {
+    opts.grid = Object.assign({ borderColor: "#f1f5f9", strokeDashArray: 4 }, opts.grid || {});
+    if (type === "bar" || hasBarSeries) {
       opts.plotOptions = opts.plotOptions || {};
       opts.plotOptions.bar = Object.assign({ borderRadius: 7, borderRadiusApplication: "end" }, opts.plotOptions.bar || {});
     }
     if (type === "line" || type === "area") {
-      opts.stroke = Object.assign({ curve: "smooth", width: 3.4 }, opts.stroke || {});
+      opts.stroke = Object.assign({ curve: "smooth", width: isPureLineChart ? 3 : 2.6 }, opts.stroke || {});
       opts.markers = Object.assign({ size: 4, strokeWidth: 2, strokeColors: "#ffffff", hover: { size: 7 } }, opts.markers || {});
     }
     if (!opts.fill && (type === "bar" || type === "area")) {
@@ -1117,16 +1267,19 @@
         gradient: {
           shade: "light",
           type: opts.plotOptions && opts.plotOptions.bar && opts.plotOptions.bar.horizontal ? "horizontal" : "vertical",
-          shadeIntensity: 0.24,
-          opacityFrom: type === "area" ? 0.42 : 0.98,
-          opacityTo: type === "area" ? 0.06 : 0.78,
-          stops: [0, 90, 100]
+          shadeIntensity: 0.16,
+          opacityFrom: type === "area" ? 0.36 : 0.96,
+          opacityTo: type === "area" ? 0.04 : 0.78,
+          stops: [0, 92, 100]
         }
       };
     }
     opts.xaxis = opts.xaxis || {};
-    opts.xaxis.labels = Object.assign({ style: { colors: "#334155", fontWeight: 600 } }, opts.xaxis.labels || {});
-    opts.legend = Object.assign({ fontWeight: 600, labels: { colors: "#1e293b" } }, opts.legend || {});
+    opts.xaxis.labels = Object.assign({ style: { colors: "#475569", fontWeight: 600 } }, opts.xaxis.labels || {});
+    if (opts.legend && opts.legend.position === "top" && opts.legend.horizontalAlign === "right" && (!opts.chart.toolbar || opts.chart.toolbar.show !== false)) {
+      opts.legend.horizontalAlign = "left";
+    }
+    opts.legend = Object.assign({ fontWeight: 600, labels: { colors: "#334155" } }, opts.legend || {});
     opts.tooltip = Object.assign({ theme: "light" }, opts.tooltip || {});
   }
 
@@ -1152,6 +1305,8 @@
     try {
       if (!chart || !chart.canvas) return;
       var canvas = chart.canvas;
+      if (canvas.id && /^gauge_/i.test(canvas.id)) return;
+      if (canvas.clientHeight > 0 && canvas.clientHeight < 150) return;
       if (chartJsRegistry.has(canvas) || hasExistingControls(canvas)) return;
       var type = String((chart.config && chart.config.type) || "").toLowerCase();
       if (["bar", "line", "pie", "doughnut", "polararea", "radar"].indexOf(type) === -1) return;
@@ -1244,32 +1399,39 @@
       chart.__ucPolished = true;
       var type = String((chart.config && chart.config.type) || "").toLowerCase();
       var datasets = (chart.data && chart.data.datasets) || [];
+      var lineDatasetCount = datasets.filter(function (d) { return String(d.type || type).toLowerCase() === "line"; }).length;
       datasets.forEach(function (ds, idx) {
         var c = UC_LIGHT_PALETTE[idx % UC_LIGHT_PALETTE.length];
-        if (type === "bar") {
+        var effType = String(ds.type || type).toLowerCase();
+        if (effType === "line") {
+          /* Single line -> crisp red; multi-line -> distinct light pastel colors */
+          var lineTone = lineDatasetCount === 1
+            ? UC_TREND_RED
+            : UC_MULTI_LINE_PALETTE[idx % UC_MULTI_LINE_PALETTE.length];
+          ds.borderColor = lineTone;
+          ds.pointBackgroundColor = lineTone;
+          ds.pointBorderColor = "#ffffff";
+          ds.pointBorderWidth = 2;
+          if (ds.fill && lineDatasetCount === 1) ds.backgroundColor = UC_TREND_RED_FILL;
+          ds.borderWidth = Math.max(Number(ds.borderWidth) || 0, 2.8);
+          if (ds.tension == null) ds.tension = 0.34;
+          if (ds.pointRadius == null) ds.pointRadius = 3.5;
+          if (ds.pointHoverRadius == null) ds.pointHoverRadius = 6.5;
+        } else if (effType === "bar") {
           ds.borderRadius = Math.max(Number(ds.borderRadius) || 0, 7);
           ds.backgroundColor = ds.backgroundColor
             ? pastelizeColorValue(ds.backgroundColor, "fill")
             : c;
-          ds.borderColor = ds.borderColor ? pastelizeColorValue(ds.borderColor, "stroke") : "#ffffff";
-          if (!ds.borderWidth) ds.borderWidth = 1;
-        } else if (type === "line") {
-          ds.borderColor = ds.borderColor ? pastelizeColorValue(ds.borderColor, "stroke") : c;
-          if (ds.backgroundColor && typeof ds.backgroundColor === "string") {
-            ds.backgroundColor = toPastelColor(ds.backgroundColor, "fill");
-          }
-          ds.borderWidth = Math.max(Number(ds.borderWidth) || 0, 3);
-          if (ds.tension == null) ds.tension = 0.34;
-          if (ds.pointRadius == null) ds.pointRadius = 3.5;
-          if (ds.pointHoverRadius == null) ds.pointHoverRadius = 6;
-        } else if (type === "pie" || type === "doughnut" || type === "polararea") {
+          ds.borderColor = "#ffffff";
+          ds.borderWidth = 1.5;
+        } else if (effType === "pie" || effType === "doughnut" || effType === "polararea") {
           ds.backgroundColor = ds.backgroundColor
             ? pastelizeColorValue(ds.backgroundColor, "fill")
             : UC_LIGHT_PALETTE.slice();
           ds.borderColor = "#ffffff";
           if (!ds.borderWidth || ds.borderWidth < 2) ds.borderWidth = 3;
           ds.hoverOffset = Math.max(Number(ds.hoverOffset) || 0, 10);
-        } else if (type === "scatter" || type === "bubble") {
+        } else if (effType === "scatter" || effType === "bubble") {
           ds.backgroundColor = ds.backgroundColor
             ? pastelizeColorValue(ds.backgroundColor, "fill")
             : c;
@@ -1282,25 +1444,23 @@
         Object.keys(chart.options.scales).forEach(function (axis) {
           var sc = chart.options.scales[axis];
           if (!sc) return;
-          if (sc.grid && sc.grid.display !== false && !sc.grid.color) sc.grid.color = "#e2e8f0";
-          sc.ticks = Object.assign({ color: "#334155" }, sc.ticks || {});
+          if (sc.grid && sc.grid.display !== false && !sc.grid.color) sc.grid.color = "#f1f5f9";
+          sc.ticks = Object.assign({ color: "#475569" }, sc.ticks || {});
           sc.ticks.font = Object.assign({ weight: "600" }, sc.ticks.font || {});
         });
       }
       if (chart.options && chart.options.plugins) {
         if (chart.options.plugins.legend) {
-          chart.options.plugins.legend.labels = Object.assign({ color: "#1e293b", usePointStyle: true }, chart.options.plugins.legend.labels || {});
+          chart.options.plugins.legend.labels = Object.assign({ color: "#334155", usePointStyle: true }, chart.options.plugins.legend.labels || {});
           chart.options.plugins.legend.labels.font = Object.assign({ weight: "600" }, chart.options.plugins.legend.labels.font || {});
         }
         if (chart.options.plugins.tooltip) {
-          chart.options.plugins.tooltip.backgroundColor = "rgba(15, 23, 42, 0.94)";
+          chart.options.plugins.tooltip.backgroundColor = "rgba(15, 23, 42, 0.92)";
           chart.options.plugins.tooltip.cornerRadius = 9;
           chart.options.plugins.tooltip.padding = 10;
         }
       }
-      if (chart.options && chart.options.animation === false) {
-        chart.options.animation = { duration: 750, easing: "easeOutQuart" };
-      }
+      chart.options.animation = { duration: 900, easing: "easeOutQuart" };
       chart.update();
     } catch (e) {}
   }
@@ -1445,20 +1605,40 @@
           l[ax].gridcolor = "#eef2f7";
         }
       });
+      l.transition = l.transition || { duration: 650, easing: "cubic-in-out" };
       if (Array.isArray(data)) {
+        var plotlyLineCount = data.filter(function (tr) {
+          return tr && ((tr.mode && String(tr.mode).indexOf("lines") !== -1) || (tr.type === "scatter" && !tr.mode));
+        }).length;
+        var lineIdx = 0;
         data.forEach(function (tr, i) {
           if (!tr || typeof tr !== "object") return;
           var fallback = UC_LIGHT_PALETTE[i % UC_LIGHT_PALETTE.length];
+          var isLineTrace = (tr.mode && String(tr.mode).indexOf("lines") !== -1) || (tr.type === "scatter" && !tr.mode);
           if (tr.type === "pie") {
             tr.marker = tr.marker || {};
             tr.marker.colors = Array.isArray(tr.marker.colors)
               ? tr.marker.colors.map(function (c) { return toPastelColor(c, "fill"); })
               : UC_LIGHT_PALETTE.slice();
             tr.marker.line = { color: "#ffffff", width: 2.5 };
+          } else if (isLineTrace) {
+            var pLineColor = plotlyLineCount === 1
+              ? UC_TREND_RED
+              : UC_MULTI_LINE_PALETTE[lineIdx % UC_MULTI_LINE_PALETTE.length];
+            lineIdx += 1;
+            tr.line = Object.assign({}, tr.line || {}, {
+              color: pLineColor,
+              width: Math.max(Number((tr.line && tr.line.width) || 0), 3)
+            });
+            if (tr.fill && plotlyLineCount === 1) tr.fillcolor = UC_TREND_RED_FILL;
+            if (tr.marker) {
+              tr.marker.color = pLineColor;
+              tr.marker.line = Object.assign({ color: "#ffffff", width: 1.5 }, tr.marker.line || {});
+            }
           } else {
             if (tr.line) {
               if (tr.line.color) tr.line.color = toPastelColor(tr.line.color, "stroke");
-              tr.line.width = Math.max(Number(tr.line.width) || 0, 3);
+              tr.line.width = Math.max(Number(tr.line.width) || 0, 2);
             }
             if (typeof tr.fillcolor === "string") tr.fillcolor = toPastelColor(tr.fillcolor, "fill");
             if (tr.marker) {
@@ -1469,9 +1649,9 @@
               } else if (tr.type === "bar" || !tr.type) {
                 tr.marker.color = fallback;
               }
-              if (tr.marker.opacity == null) tr.marker.opacity = 0.95;
+              if (tr.marker.opacity == null) tr.marker.opacity = 0.94;
             } else if (tr.type === "bar" || !tr.type) {
-              tr.marker = { color: fallback, opacity: 0.95 };
+              tr.marker = { color: fallback, opacity: 0.94 };
             }
           }
         });
@@ -1640,6 +1820,16 @@
     scanAll();
     setTimeout(scanAll, 350);
     setTimeout(scanAll, 1100);
+    /* Auto-resize charts when switching tabs so nothing renders squished */
+    document.addEventListener("click", function (ev) {
+      var btn = ev.target && ev.target.closest && ev.target.closest('[data-bs-toggle="tab"], [data-bs-toggle="pill"], .trend-tab-btn, .solar-tab-btn');
+      if (btn) {
+        setTimeout(function () {
+          try { window.dispatchEvent(new Event("resize")); } catch (e) {}
+          scanAll();
+        }, 120);
+      }
+    });
   });
   window.addEventListener("load", function () {
     setTimeout(scanAll, 250);

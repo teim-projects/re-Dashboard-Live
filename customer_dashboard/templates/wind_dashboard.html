@@ -103,37 +103,6 @@
 {% block content %}
 <div class="container-fluid px-4 py-3" style="margin-top: 85px;">
 
-  <!-- EXECUTIVE BANNER -->
-  <div class="exec-banner">
-    <div class="row align-items-center">
-      <div class="col-lg-8 col-md-7">
-        <div class="d-flex align-items-center gap-2 mb-2">
-          <span class="badge bg-primary px-3 py-1 fw-bold" style="font-size: 11px;">
-            <i class="fa-solid fa-gauge-high me-1"></i> EXECUTIVE FLEET OVERVIEW
-          </span>
-          <span class="text-white-50 small">Wind Turbine Intelligence</span>
-        </div>
-        <h2 class="fw-bold mb-1">
-          Welcome back, {{ request.user.username }}!
-          <i class="fa-solid fa-fan spin-blade ms-2 text-info opacity-75"></i>
-        </h2>
-        <p class="text-white-50 mb-0 small">
-          Comprehensive multi-site fleet monitoring for 50+ WTGs across Senvion, Regen, Gamesa, Inox, Suzlon &amp; Windworld.
-        </p>
-      </div>
-      <div class="col-lg-4 col-md-5 text-md-end mt-3 mt-md-0">
-        <div class="d-inline-flex gap-2">
-          <a href="{% url 'wind_generation_kwh' %}" class="btn btn-primary btn-sm px-3 py-2 rounded-pill shadow-sm">
-            <i class="fa-solid fa-bolt-lightning me-1"></i> Energy Analysis
-          </a>
-          <a href="{% url 'breakdown_analysis' %}" class="btn btn-outline-light btn-sm px-3 py-2 rounded-pill">
-            <i class="fa-solid fa-screwdriver-wrench me-1"></i> Breakdown
-          </a>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- UNIFIED 6-PILL FILTER BAR -->
   {% include "includes/wind_filter_bar.html" %}
 

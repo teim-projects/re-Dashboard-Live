@@ -166,20 +166,6 @@
 
 <div class="dash-container">
 
-  <!-- HEADER -->
-  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
-    <div>
-      <div class="d-flex align-items-center gap-2">
-        <h3 class="fw-bold text-dark m-0">Grid &amp; Machine Availability Matrix</h3>
-        <span class="badge bg-primary-subtle text-primary fw-semibold px-2 py-1 rounded-pill" style="font-size: 0.75rem;">
-          Integrated Availability
-        </span>
-      </div>
-      <p class="text-muted small m-0 mt-1">Side-by-side clustered availability benchmarking isolating Machine Uptime vs Grid Transmission Reliability</p>
-    </div>
-
-  </div>
-
   <!-- UNIFIED 6-PILL FILTER BAR -->
   {% include "includes/wind_filter_bar.html" %}
 
@@ -248,36 +234,36 @@
 
   <!-- CLUSTERED AVAILABILITY MATRIX CHART -->
   <div class="chart-card">
-    <div class="chart-header flex-wrap gap-2">
-      <div>
-        <h5 class="chart-title">
+    <div class="chart-header d-flex flex-wrap flex-xl-nowrap justify-content-between align-items-center gap-2">
+      <div class="min-w-0">
+        <h5 class="chart-title text-truncate">
           <i class="fas fa-chart-column text-primary"></i>
-          Turbine-Wise Machine vs Internal GA vs External GA Comparison
+          Machine vs Internal &amp; External GA
         </h5>
-        <div class="chart-subtitle">Direct comparison isolating whether machine or grid is the primary driver of downtime</div>
+        <div class="chart-subtitle text-truncate">Isolating whether machine or grid drives downtime</div>
       </div>
-      <div class="d-flex align-items-center gap-2 flex-wrap">
-        <div class="chart-view-pill-group" id="chartTypeSwitcher">
-          <button type="button" class="btn-view-pill active" data-type="combo" title="Modern Clustered Columns with Net Combined Spline Curve">
-            <i class="fas fa-chart-column text-primary"></i> <span>Clustered &amp; Net Line</span>
+      <div class="d-flex align-items-center gap-2 flex-wrap flex-xl-nowrap flex-shrink-0">
+        <div class="chart-view-pill-group flex-nowrap" id="chartTypeSwitcher">
+          <button type="button" class="btn-view-pill active text-nowrap" data-type="combo" title="Modern Clustered Columns with Net Combined Spline Curve">
+            <i class="fas fa-chart-column text-primary"></i> <span>Clustered</span>
           </button>
-          <button type="button" class="btn-view-pill" data-type="heatmap" title="SCADA Diagnostic Heatmap Matrix">
-            <i class="fas fa-table-cells text-success"></i> <span>Heatmap Matrix</span>
+          <button type="button" class="btn-view-pill text-nowrap" data-type="heatmap" title="SCADA Diagnostic Heatmap Matrix">
+            <i class="fas fa-table-cells text-success"></i> <span>Heatmap</span>
           </button>
-          <button type="button" class="btn-view-pill" data-type="bar" title="Modern Horizontal Grouped Bars">
+          <button type="button" class="btn-view-pill text-nowrap" data-type="bar" title="Modern Horizontal Grouped Bars">
             <i class="fas fa-bars-progress text-warning"></i> <span>Horizontal</span>
           </button>
         </div>
 
-        <div class="d-flex gap-1" id="rankingSwitcher">
-          <button type="button" class="btn-filter-toggle active" data-view="top10">Top 10</button>
-          <button type="button" class="btn-filter-toggle" data-view="bottom10">Bottom 10</button>
-          <button type="button" class="btn-filter-toggle" data-view="top25">Top 25</button>
-          <button type="button" class="btn-filter-toggle" data-view="all">All WTGs</button>
+        <div class="d-flex gap-1 flex-nowrap" id="rankingSwitcher">
+          <button type="button" class="btn-filter-toggle active text-nowrap" data-view="top10">Top 10</button>
+          <button type="button" class="btn-filter-toggle text-nowrap" data-view="bottom10">Bottom 10</button>
+          <button type="button" class="btn-filter-toggle text-nowrap" data-view="top25">Top 25</button>
+          <button type="button" class="btn-filter-toggle text-nowrap" data-view="all">All</button>
         </div>
-        <div class="d-flex align-items-center gap-1 ms-1">
-          <span class="small text-muted fw-bold">Page Size:</span>
-          <select id="chartPageSize" class="form-select form-select-sm" style="width: auto; font-size: 11px; padding: 2px 24px 2px 8px;">
+        <div class="d-flex align-items-center gap-1 flex-nowrap">
+          <span class="small text-muted fw-bold text-nowrap">Page:</span>
+          <select id="chartPageSize" class="form-select form-select-sm" style="width: auto; min-width: 92px; font-size: 11px; padding: 3px 30px 3px 10px;">
             <option value="10" selected>10 WTGs</option>
             <option value="15">15 WTGs</option>
             <option value="25">25 WTGs</option>

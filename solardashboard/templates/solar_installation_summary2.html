@@ -69,21 +69,6 @@
 {% block content %}
 <div class="container-fluid px-4 py-3" style="margin-top: 85px;">
 
-  <div class="hero-pastel-card mb-4">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-      <div>
-        <div class="d-flex align-items-center gap-2 mb-2">
-          <span class="pastel-badge-pill"><i class="fa-solid fa-chart-column"></i> Capacity &amp; OEM Intelligence</span>
-        </div>
-        <h2 class="fw-bold text-dark mb-1">Solar Capacity &amp; Land Overview</h2>
-        <p class="text-muted mb-0">Power sale distribution, land footprint, solar location yield &amp; OEM portfolio breakup</p>
-      </div>
-      <a href="{% url 'solar_summary1' %}" class="btn btn-dark rounded-pill px-4 py-2 fw-semibold shadow-sm">
-        <i class="fa-solid fa-diagram-project me-2"></i>Project Details
-      </a>
-    </div>
-  </div>
-
   {% include "includes/solar_filter_bar.html" %}
 
   <div class="row g-4">
@@ -96,7 +81,7 @@
           </div>
         </div>
         <div class="detail-card-body-pastel">
-          <div style="height:260px;"><canvas id="powerSaleChart"></canvas></div>
+          <div style="height:300px;"><canvas id="powerSaleChart"></canvas></div>
         </div>
       </div>
     </div>
@@ -110,7 +95,7 @@
           </div>
         </div>
         <div class="detail-card-body-pastel">
-          <div style="height:260px;"><canvas id="landChart"></canvas></div>
+          <div style="height:300px;"><canvas id="landChart"></canvas></div>
         </div>
       </div>
     </div>

@@ -31,33 +31,6 @@
 
 <div class="container-fluid solar-page-wrap">
 
-    <!-- HERO HEADER -->
-    <div class="srr-hero-card">
-      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-        <div>
-          <div class="d-flex align-items-center gap-2 mb-1">
-            <span class="badge bg-warning-subtle text-warning fw-bold px-2 py-1" style="font-size: 11px;">
-              <i class="fa-solid fa-triangle-exclamation me-1"></i> SOLAR RECURRENCE INTELLIGENCE
-            </span>
-            <span class="text-muted small">Repeat Failure Risk &amp; Exposure</span>
-          </div>
-          <h3 class="fw-bold text-dark mt-1 mb-1">Recurrence Risk</h3>
-          <p class="text-muted small mb-0">Asset recurrence tiers, OEM distribution, daylight breakdown frequency &amp; repeat component patterns</p>
-        </div>
-        <div class="d-flex flex-wrap gap-2">
-          <a href="{% url 'solar_breakdown_analysis' %}" class="btn btn-sm btn-outline-dark rounded-pill px-3 fw-semibold">
-            <i class="fa-solid fa-chart-pie me-1"></i> Breakdown Analysis
-          </a>
-          <a href="{% url 'solar_predictive_analysis' %}" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
-            <i class="fa-solid fa-chart-line me-1"></i> Predictive
-          </a>
-          <a href="{% url 'solar_prescriptive_analysis' %}" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-semibold">
-            <i class="fa-solid fa-wand-magic-sparkles me-1"></i> Prescriptive
-          </a>
-        </div>
-      </div>
-    </div>
-
     {% if error_msg %}
     <div class="alert alert-warning rounded-4 border shadow-sm" role="alert">{{ error_msg }}</div>
     {% endif %}

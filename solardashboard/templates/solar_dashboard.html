@@ -11,37 +11,6 @@
 {% block content %}
 <div class="container-fluid solar-page-wrap">
 
-  <!-- EXECUTIVE BANNER -->
-  <div class="exec-banner">
-    <div class="row align-items-center">
-      <div class="col-lg-8 col-md-7">
-        <div class="d-flex align-items-center gap-2 mb-2">
-          <span class="badge bg-warning text-dark px-3 py-1 fw-bold" style="font-size: 11px;">
-            <i class="fa-solid fa-gauge-high me-1"></i> EXECUTIVE FLEET OVERVIEW
-          </span>
-          <span class="text-white-50 small">Solar Plant Intelligence</span>
-        </div>
-        <h2 class="fw-bold mb-1">
-          Welcome back, {{ request.user.username }}!
-          <i class="fa-solid fa-sun spin-sun ms-2 text-warning opacity-75"></i>
-        </h2>
-        <p class="text-white-50 mb-0 small">
-          Unified solar fleet generation monitoring, PLF efficiency tracking, weather impact &amp; outage analytics across active plants.
-        </p>
-      </div>
-      <div class="col-lg-4 col-md-5 text-md-end mt-3 mt-md-0">
-        <div class="d-inline-flex gap-2 flex-wrap">
-          <a href="{% url 'solar_dashboard_genration' %}" class="btn btn-primary btn-sm px-3 py-2 rounded-pill shadow-sm">
-            <i class="fa-solid fa-bolt-lightning me-1"></i> Energy Analysis
-          </a>
-          <a href="{% url 'solar_overall_breakdown_analysis' %}" class="btn btn-outline-light btn-sm px-3 py-2 rounded-pill">
-            <i class="fa-solid fa-screwdriver-wrench me-1"></i> Breakdown
-          </a>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- UNIFIED 6-PILL FILTER BAR (Matches Wind Filter Bar) -->
   {% include "includes/solar_filter_bar.html" %}
 

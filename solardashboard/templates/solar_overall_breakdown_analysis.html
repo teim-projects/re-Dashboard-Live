@@ -165,30 +165,6 @@
 {% block content %}
 <div class="container-fluid solar-page-wrap">
 
-  <!-- HERO HEADER -->
-  <div class="ob-hero-card">
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
-      <div>
-        <div class="d-flex align-items-center gap-2 mb-1">
-          <span class="badge bg-danger-subtle text-danger fw-bold px-2 py-1" style="font-size: 11px;">
-            <i class="fa-solid fa-screwdriver-wrench me-1"></i> BREAKDOWN &amp; WEATHER IMPACT
-          </span>
-          <span class="text-muted small">Solar Outage Intelligence</span>
-        </div>
-        <h3 class="fw-bold text-dark mt-1 mb-1">Overall Breakdown Analysis</h3>
-        <p class="text-muted small mb-0">Breakdown hours percentage, root cause frequency, outage mix &amp; weather condition distribution</p>
-      </div>
-      <div class="d-flex flex-wrap gap-2">
-        <a href="{% url 'solar_weather_breakdown_dashboard' %}" class="btn btn-sm btn-outline-dark rounded-pill px-3 fw-semibold">
-          <i class="fa-solid fa-hourglass-half me-1"></i> Breakdown Hours
-        </a>
-        <a href="{% url 'solar_brekdown_genration_whether_dashboard' %}" class="btn btn-sm btn-outline-primary rounded-pill px-3 fw-semibold">
-          <i class="fa-solid fa-clipboard-list me-1"></i> Breakdown Log
-        </a>
-      </div>
-    </div>
-  </div>
-
   {% include "includes/solar_filter_bar.html" %}
 
   <!-- 4-CARD KPI DECK -->

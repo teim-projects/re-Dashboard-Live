@@ -1775,11 +1775,11 @@ const strongGlowPlugin = {
         if (!meta || meta.hidden) return;
         ctx.save();
         if (chart.config.type === "line") {
-            ctx.shadowColor = "rgba(129, 140, 248, 0.28)";
+            ctx.shadowColor = "rgba(239, 68, 68, 0.28)";
             ctx.shadowBlur = 12;
             ctx.shadowOffsetY = 5;
         } else if (chart.config.type === "bar") {
-            ctx.shadowColor = "rgba(96, 165, 250, 0.2)";
+            ctx.shadowColor = "rgba(148, 163, 184, 0.2)";
             ctx.shadowBlur = 8;
             ctx.shadowOffsetY = 3;
         } else if (chart.config.type === "doughnut") {
@@ -2312,14 +2312,9 @@ function bindPagedController(config) {
         const trendCanvas = document.getElementById("managementTrendChart");
         const trendCtx = trendCanvas.getContext("2d");
         const trendFill = makeLinearGradient(trendCtx, 0, 0, 0, 290, [
-            [0, "rgba(147, 197, 253, 0.34)"],
-            [0.55, "rgba(196, 181, 253, 0.14)"],
-            [1, "rgba(224, 231, 255, 0.01)"]
-        ]);
-        const trendStroke = makeLinearGradient(trendCtx, 0, 0, trendCanvas.parentElement.clientWidth || 600, 0, [
-            [0, "#60a5fa"],
-            [0.5, "#818cf8"],
-            [1, "#a78bfa"]
+            [0, "rgba(239, 68, 68, 0.22)"],
+            [0.55, "rgba(248, 113, 113, 0.10)"],
+            [1, "rgba(254, 226, 226, 0.01)"]
         ]);
         const trendChart = new Chart(trendCanvas, {
             type: "line",
@@ -2328,15 +2323,15 @@ function bindPagedController(config) {
                 datasets: [{
                     label: "Breakdowns",
                     data: [],
-                    borderColor: trendStroke,
+                    borderColor: "#ef4444",
                     borderWidth: 3,
                     backgroundColor: trendFill,
                     fill: true,
-                    tension: 0.32,
+                    tension: 0.34,
                     pointRadius: 4,
                     pointHoverRadius: 7,
-                    pointBackgroundColor: "#818cf8",
-                    pointHoverBackgroundColor: "#60a5fa",
+                    pointBackgroundColor: "#ef4444",
+                    pointHoverBackgroundColor: "#dc2626",
                     pointBorderColor: "#ffffff",
                     pointBorderWidth: 2,
                     pointHoverBorderWidth: 3
